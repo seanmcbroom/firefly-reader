@@ -1,0 +1,25 @@
+{
+  "port": 7272,
+  "openBrowser": true,
+  "ocrLanguage": "ja",
+  "describe": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "maxTokens": 4000,
+    "prompt": "This is a screenshot from a video game I'm playing to learn Japanese. Briefly describe what's happening in the scene and any context that helps me follow the story. Quote any Japanese text visible on screen, give readings for kanji in hiragana, and explain a few useful words or grammar points. Keep it concise."
+  },
+  "autoOcr": true,
+  "overlayRegion": {
+    "x": 14,
+    "y": 312,
+    "w": 915,
+    "h": 717
+  },
+  "hotkeys": {
+    "ocr": "Alt+Q",
+    "describe": "Alt+W",
+    "toggleOverlay": "Backquote",
+    "selectRegion": "Alt+R",
+    "autoOcr": "Alt+A"
+  }
+}

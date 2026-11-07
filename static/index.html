@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Blueberry</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="layout">
+    <section id="left">
+      <div id="toolbar">
+        <select id="source" title="Video source"></select>
+        <button id="btn-ocr" title="OCR the selected region">OCR <kbd data-key="ocr"></kbd></button>
+        <button id="btn-describe" title="Ask Claude to describe the scene">Describe <kbd data-key="describe"></kbd></button>
+        <button id="btn-clear-region" title="Clear the OCR region">Clear region</button>
+        <button id="btn-keys" title="Edit keybinds">Keys</button>
+        <span id="flash" hidden></span>
+        <span id="status"></span>
+      </div>
+      <div id="stage">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+        <div id="stage-hint">Drag on the video to select the text box region</div>
+        <div id="desktop-hint">Desktop overlay is running.<br>Switch to your game, then use the hotkeys (see <b>Keys</b>):<br>select region once, then OCR, and hover the text in the game.</div>
+      </div>
+    </section>
+    <aside id="right">
+      <h2>Scene</h2>
+      <div id="scene" class="panel"></div>
+      <h2>Text <button id="btn-clear-history" class="small">clear</button></h2>
+      <div id="history" class="panel"></div>
+    </aside>
+  </main>
+  <div id="keys-panel" hidden></div>
+  <div id="popup" hidden></div>
+  <script src="/dist/web/main.js" type="module"></script>
+</body>
+</html>

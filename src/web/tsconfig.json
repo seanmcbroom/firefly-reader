@@ -1,0 +1,15 @@
+{
+  // Browser code, compiled to native ES modules in dist/ (served at /dist/web/main.js).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": [],
+    "rootDir": "..",
+    "outDir": "../../dist",
+    "rewriteRelativeImportExtensions": true,
+    "sourceMap": true
+  },
+  "include": [".", "../shared"]
+}

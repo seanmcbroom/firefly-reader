@@ -1,0 +1,88 @@
+:root {
+  --bg: #14161c;
+  --panel: #1d2029;
+  --border: #2c3040;
+  --text: #e6e8ef;
+  --muted: #8a90a2;
+  --accent: #7b8cff;
+  --hl: rgba(123, 140, 255, 0.35);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 14px/1.5 system-ui, "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+#layout { display: flex; height: 100vh; gap: 12px; padding: 12px; }
+#left { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#right { flex: 0 0 420px; display: flex; flex-direction: column; min-height: 0; }
+
+#toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, button {
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.small { padding: 0 8px; font-size: 12px; margin-left: 6px; }
+kbd { font-size: 11px; padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); }
+#flash { font-size: 12px; color: var(--text); }
+#status { color: var(--muted); font-size: 12px; margin-left: auto; }
+.bad, #status .bad { color: #ff8a8a; }
+#status .ok { color: #8fe3a5; }
+
+#stage {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100vh - 70px);
+  background: #000; border-radius: 6px; overflow: hidden; align-self: center;
+}
+#video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+#video { object-fit: fill; }
+#overlay { cursor: crosshair; }
+#stage-hint {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  background: rgba(0,0,0,.6); padding: 4px 10px; border-radius: 4px; color: var(--muted);
+  pointer-events: none; font-size: 12px;
+}
+
+#desktop-hint {
+  display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center;
+  color: var(--muted); line-height: 2; padding: 24px;
+}
+#stage.desktop-mode #desktop-hint { display: flex; }
+#stage.desktop-mode #overlay, #stage.desktop-mode #stage-hint { display: none; }
+
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 4px 0 6px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+  overflow-y: auto;
+}
+#scene { flex: 0 1 45%; min-height: 80px; white-space: pre-wrap; margin-bottom: 12px; }
+#history { flex: 1 1 auto; min-height: 0; }
+.muted { color: var(--muted); margin: 0; }
+.error { color: #ff8a8a; }
+
+.line { font-size: 22px; line-height: 1.6; padding: 6px 0; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.line:last-child { border-bottom: none; }
+.line .meta { display: block; font-size: 11px; color: var(--muted); }
+.jp span.hl { background: var(--hl); border-radius: 2px; }
+
+#keys-panel {
+  position: fixed; z-index: 20; top: 52px; left: 12px; width: 320px; padding: 8px;
+  background: #232735; border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+}
+.keyrow { display: flex; justify-content: space-between; width: 100%; margin-bottom: 4px; }
+.keyrow kbd { font-size: 12px; color: var(--text); }
+.keyfoot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+
+#popup {
+  position: fixed; z-index: 10; max-width: 420px; max-height: 60vh; overflow-y: auto;
+  background: #232735; border: 1px solid var(--accent); border-radius: 6px; padding: 8px 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.5); font-size: 13px;
+}
+#popup .entry + .entry { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+#popup .term { font-size: 20px; }
+#popup .reading { color: var(--accent); margin-left: 6px; }
+#popup .dict { float: right; font-size: 10px; color: var(--muted); }
+#popup ol { margin: 4px 0 0; padding-left: 18px; }
+#popup li { white-space: pre-wrap; }

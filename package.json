@@ -1,0 +1,28 @@
+{
+  "name": "blueberry",
+  "version": "0.2.0",
+  "description": "Lightweight capture card OCR + popup dictionary + AI scene description for learning Japanese with games",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "build": "tsc -p src/web",
+    "start": "npm run build && node src/server/main.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/web --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.6.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.1"
+  }
+}
