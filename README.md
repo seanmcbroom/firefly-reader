@@ -26,7 +26,7 @@ Idle cost is close to zero. Nothing runs until you press a key.
 ## Usage
 
 1. Pick a source: **PC game (desktop overlay)** or your capture card.
-2. PC game: press **Alt+R** and drag over the game's text box (saved in config.json), then press **Alt+Q** to OCR (or **Alt+A** for auto OCR) and hover the text in the game. The first run compiles `native/Overlay.cs` with the .NET Framework `csc.exe` that ships with Windows.
+2. PC game: press **Alt+R** and drag over the game's text box (saved in config.json), then press **Alt+Q** to OCR (or **Alt+A** for auto OCR) and hover the text in the game. The first run compiles the helper in `native/overlay/` with the .NET Framework `csc.exe` that ships with Windows.
 3. Capture card: drag a region on the video; each source remembers its own. Click OCR and hover the text in the side panel.
 4. **Alt+W** (PC game) or the Describe button: scene description.
 
@@ -45,12 +45,16 @@ The server is TypeScript run directly by Node's built-in type stripping, so it h
 
 ```
 config.json            user settings
-scripts/ocr.ps1        persistent Windows OCR worker (stdin/stdout JSON lines)
-static/                index.html, style.css
+static/                index.html, style.css, fonts
 src/shared/api.ts      request/response types shared by server + web
-src/server/            main, http routes, config, ocr worker, overlay launcher, events, zip + dictionary, Claude describe
-native/Overlay.cs      desktop overlay helper (hotkeys, capture, hover layer, popup), built to bin/
-src/web/               main wiring, capture (camera/desktop), region select, text panels, popup
+src/server/            main.ts (wiring), config, events, and one folder per feature, each with its routes.ts:
+  http/                  server, route types, app-wide routes (status, events, hotkeys, theme)
+  ocr/ dictionary/ anki/ lookups/ describe/ overlay/
+src/web/               main.ts (wiring) and:
+  app/                   page controllers: status chips, reading/describe, source picker, tabs, theme
+  capture/ text/ panes/ panels/ lib/
+native/ocr.ps1         persistent Windows OCR worker (stdin/stdout JSON lines)
+native/overlay/        desktop overlay helper in C# (hotkeys, capture, hover layer, popup), built to bin/
 ```
 
 ## Notes
