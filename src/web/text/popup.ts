@@ -2,8 +2,16 @@
 import type { AnkiCardRequest, DictEntry, ErrorResponse, LookupResponse } from '../../shared/api.ts';
 import { isError } from '../../shared/api.ts';
 import { tally } from '../lib/tally.ts';
-import { blockChars } from './jp-block.ts';
 import { errorMessage, esc, getJson } from '../lib/util.ts';
+import { blockChars } from './jp-block.ts';
+import { splitTags, tagGroup } from './pos.ts';
+
+/** One numbered sense: its part-of-speech chips on their own row (flush with the number), then the gloss. */
+function sense(gloss: string, n: number): string {
+  const { tags, text } = splitTags(gloss);
+  const chips = tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag t-${tagGroup(t)}">${esc(t)}</span>`).join('')}</div>` : '';
+  return `<li class="sense">${chips}<span class="n">${n}.</span><span class="gloss">${esc(text)}</span></li>`;
+}
 
 const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆ヵヶ]/;
 const MAX_QUERY = 16;
@@ -125,7 +133,7 @@ export class DictionaryPopup {
         <span class="dict">${esc(en.dict)}</span>
         <span class="term">${esc(en.term)}</span>${en.reading && en.reading !== en.term ? `<span class="reading">${esc(en.reading)}</span>` : ''}${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${tally(en.seen)}</span>` : ''}
         <div class="anki-err" hidden></div>
-        <ol>${en.glosses.map((g) => `<li>${esc(g)}</li>`).join('')}</ol>
+        <ol>${en.glosses.map((g, i) => sense(g, i + 1)).join('')}</ol>
       </div>`).join('');
     popup.hidden = false;
     popup.style.left = '0px'; // measure at its natural width, not squeezed by the old position

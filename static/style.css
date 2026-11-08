@@ -44,6 +44,11 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
+  /* part-of-speech chips (src/web/text/pos.ts groups; the native popup's Palette.Tag* match) */
+  --tag-noun: #2f5d8a;
+  --tag-verb: #2f6b3a;
+  --tag-adj: #7b3d73;
+  --tag-adv: #86560a;
 }
 
 /* ---------- dark: cocoa and cream ---------- */
@@ -72,6 +77,10 @@
   --toast-bg: #3a2b22;
   --toast-fg: #f1e5d3;
   --shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+  --tag-noun: #8fb4dd;
+  --tag-verb: #95c98a;
+  --tag-adj: #d6a2cc;
+  --tag-adv: #e0b04a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -99,6 +108,10 @@
     --toast-bg: #3a2b22;
     --toast-fg: #f1e5d3;
     --shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+    --tag-noun: #8fb4dd;
+    --tag-verb: #95c98a;
+    --tag-adj: #d6a2cc;
+    --tag-adv: #e0b04a;
   }
 }
 
@@ -339,8 +352,21 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .seen { margin-left: 10px; vertical-align: 2px; }
 #popup .seen .cap { margin-right: 6px; font-size: 11px; color: var(--muted); }
 #popup .dict { float: right; margin-left: 12px; font-size: 11px; color: var(--muted); }
-#popup ol { margin: 4px 0 0; padding-left: 20px; color: var(--ink-2); }
-#popup li { white-space: pre-wrap; }
+#popup ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); }
+/* A sense: its chips on their own row, flush with the number column, then "n." and the gloss. */
+#popup .sense { display: grid; grid-template-columns: 22px 1fr; margin-top: 3px; }
+#popup .sense .tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 0 3px; }
+#popup .sense .n { color: var(--muted); }
+#popup .sense .gloss { white-space: pre-wrap; }
+#popup .tag {
+  padding: 0 5px; border: 1px solid currentColor; border-radius: var(--r);
+  font-size: 11.5px; line-height: 15px; color: var(--muted);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+#popup .tag.t-noun { color: var(--tag-noun); }
+#popup .tag.t-verb { color: var(--tag-verb); }
+#popup .tag.t-adj { color: var(--tag-adj); }
+#popup .tag.t-adv { color: var(--tag-adv); }
 #popup .anki-add {
   position: absolute; right: 0; top: 2px; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: var(--r);
   background: var(--page); color: var(--ink); font-size: 18px; line-height: 1; font-weight: 600;

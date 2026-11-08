@@ -34,7 +34,9 @@ static partial class Program
 
     static void OnHover(int i)
     {
-        StopSeen();
+        // Moving onto the popup (to read it or press +) keeps the pending count; moving off into empty space or onto another
+        // character does not: a word you only passed over is not a lookup.
+        if (i >= 0 || !popup.Covers(Cursor.Position)) StopSeen();
         layer.Hover = i; layer.HoverLen = 0;
         lookupId++;
         if (i < 0) { layer.Redraw(); return; } // moved off the text: the popup stays
@@ -163,11 +165,21 @@ static partial class Program
     // ---- lookup history ----
     static void StopSeen() { seenTimer.Stop(); seenEntry = null; }
 
+    /// <summary>The server counted a lookup: update the open popup's "Looked up" tally for that word.</summary>
+    static void OnSeenCount(Dictionary<string, object> m)
+    {
+        popup.SetSeen(Field(m, "term"), Field(m, "reading"), I(m["count"]));
+    }
+
     static string Field(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString() : ""; }
 
+    /// <summary>
+    /// The popup for this word stayed up for the dwell time: count it. Releasing the key does not cancel it (the popup is pinned
+    /// and you are reading it); a new hover, a new read or dismissing the popup does (StopSeen).
+    /// </summary>
     static void ReportSeen()
     {
-        if (seenEntry == null || !layer.Held) return;
+        if (seenEntry == null || !popup.Showing) return;
         string gloss = "";
         object g;
         if (seenEntry.TryGetValue("glosses", out g) && g is object[] && ((object[])g).Length > 0) gloss = ((object[])g)[0].ToString();

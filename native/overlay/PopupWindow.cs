@@ -166,6 +166,21 @@ class PopupWindow : LayeredForm
         if (i < 0 || i >= AddState.Length) return;
         AddState[i] = state;
         AddError[i] = error;
+        Relayout();
+    }
+
+    /// <summary>A lookup was just counted: show the new count on every entry for that word (the line may appear, so re-lay out).</summary>
+    public void SetSeen(string term, string reading, int count)
+    {
+        bool changed = false;
+        foreach (var en in entries)
+            if (Str(en, "term") == term && Str(en, "reading") == reading) { en["seen"] = count; changed = true; }
+        if (changed) Relayout();
+    }
+
+    /// <summary>Re-measure the content after a change and redraw the visible popup (no-op when it is not up).</summary>
+    void Relayout()
+    {
         if (clickHook == IntPtr.Zero) return;
         using (var tmp = new Bitmap(1, 1))
         using (var g = Graphics.FromImage(tmp)) contentH = PaintContent(g, false);
@@ -250,7 +265,7 @@ class PopupWindow : LayeredForm
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 4 * u;
         if (buttons.Length != entries.Count) buttons = new Rectangle[entries.Count];
         using (var ink = new SolidBrush(P.Ink)) using (var ink2 = new SolidBrush(P.Ink2)) using (var muted = new SolidBrush(P.Muted))
-        using (var red = new SolidBrush(P.Red)) using (var rule = new Pen(P.Hair, 1)) using (var tagEdge = new Pen(P.Hair, 1))
+        using (var red = new SolidBrush(P.Red)) using (var rule = new Pen(P.Hair, 1))
         {
             for (int e = 0; e < entries.Count; e++)
             {
@@ -331,16 +346,27 @@ class PopupWindow : LayeredForm
                         float tx = pad + 24 * u;
                         if (tags.Length > 0)
                         {
-                            float cx = tx;
+                            // Part-of-speech chips: flush left with the sense numbers, coloured by group, wrapping when they run out of room.
+                            float cx = pad;
                             foreach (string tag in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
                             {
                                 var tsz = g.MeasureString(tag, fSmall, 100000, sfLine);
+                                float chipW = tsz.Width + 12 * u;
+                                if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
                                 if (draw)
                                 {
-                                    using (var p = Gfx.Rounded(new RectangleF(cx + 0.5f, y + 2 * u + 0.5f, tsz.Width + 12 * u, 16 * u), 2 * u)) g.DrawPath(tagEdge, p);
-                                    g.DrawString(tag, fSmall, ink2, cx + 6 * u, y + 3 * u, sfLine);
+                                    Color c = P.TagColor(tag);
+                                    using (var p = Gfx.Rounded(new RectangleF(cx + 0.5f, y + 2 * u + 0.5f, chipW, 16 * u), 2 * u))
+                                    using (var fill = new SolidBrush(Color.FromArgb(26, c)))
+                                    using (var edge = new Pen(c, 1))
+                                    using (var label = new SolidBrush(c))
+                                    {
+                                        g.FillPath(fill, p);
+                                        g.DrawPath(edge, p);
+                                        g.DrawString(tag, fSmall, label, cx + 6 * u, y + 3 * u, sfLine);
+                                    }
                                 }
-                                cx += tsz.Width + 18 * u;
+                                cx += chipW + 6 * u;
                             }
                             y += 20 * u;
                         }

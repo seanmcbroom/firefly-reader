@@ -26,7 +26,6 @@ static partial class Program
     static void EndHold()
     {
         holdTimer.Stop();
-        StopSeen();
         layer.Conceal(); // the popup stays: it goes away on a click outside it
         if (!popup.Showing) ReleaseFreeCursor(); // with a popup up the cursor stays free, so its buttons can be clicked
     }

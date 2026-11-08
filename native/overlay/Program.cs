@@ -15,6 +15,7 @@
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…]}
 //              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its tally)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -72,7 +73,11 @@ static partial class Program
         layer.Ignore = delegate (Point p) { return popup.Covers(p); };
         popup.OnAdd = AddToAnki;
         shield = new InputShield();
-        popup.OnDismissed = delegate { if (!layer.Held) ReleaseFreeCursor(); }; // the click that dismissed it also gives the game back
+        popup.OnDismissed = delegate
+        {
+            StopSeen(); // dismissed before the dwell time: not a lookup
+            if (!layer.Held) ReleaseFreeCursor(); // the click that dismissed it also gives the game back
+        };
         holdTimer = new System.Windows.Forms.Timer { Interval = 30 };
         holdTimer.Tick += delegate
         {
@@ -124,6 +129,7 @@ static partial class Program
             case "ankiConfig": ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn; break;
             case "ankiChecked": OnAnkiChecked(m); break;
             case "ankiResult": OnAnkiResult(m); break;
+            case "seenCount": OnSeenCount(m); break;
         }
     }
 
