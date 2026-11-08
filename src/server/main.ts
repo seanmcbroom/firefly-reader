@@ -1,16 +1,24 @@
+// Composition root: builds the services, hands them and the route tables to the HTTP server, opens the app window.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from './config.ts';
-import { Dictionary } from './dictionary/dictionary.ts';
-import { Events } from './events.ts';
 import { Anki } from './anki/anki.ts';
+import { ankiRoutes } from './anki/routes.ts';
+import { loadConfig } from './config.ts';
+import { describeRoutes } from './describe/routes.ts';
+import { Dictionary } from './dictionary/dictionary.ts';
+import { dictionaryRoutes } from './dictionary/routes.ts';
+import { Events } from './events.ts';
+import { appRoutes } from './http/app-routes.ts';
 import { createServer } from './http/server.ts';
+import { lookupRoutes } from './lookups/routes.ts';
 import { LookupStore } from './lookups/store.ts';
-import { MeikiOcr } from './ocr/meiki.ts';
 import { OcrManager } from './ocr/manager.ts';
+import { MeikiOcr } from './ocr/meiki.ts';
+import { ocrRoutes } from './ocr/routes.ts';
 import { OcrWorker } from './ocr/windows.ts';
 import { Overlay } from './overlay/overlay.ts';
+import { overlayRoutes } from './overlay/routes.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const config = loadConfig(ROOT);
@@ -43,7 +51,7 @@ const server = createServer({
     '/': path.join(ROOT, 'static'),
     '/dist/': path.join(ROOT, 'dist'),
   },
-});
+}, appRoutes, ocrRoutes, dictionaryRoutes, lookupRoutes, ankiRoutes, overlayRoutes, describeRoutes);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is Blueberry already running?` : e);

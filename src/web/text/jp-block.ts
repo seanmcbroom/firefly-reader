@@ -1,4 +1,4 @@
-// Hoverable Japanese text blocks, the OCR history list and the scene panel.
+// Hoverable Japanese text: one <span> per character, read by the dictionary popup.
 
 /** Characters of each rendered block, so the popup can read text after the hovered char. */
 export const blockChars = new WeakMap<HTMLElement, string[]>();
@@ -18,61 +18,4 @@ export function jpBlock(text: string): HTMLElement {
   });
   el.append(frag);
   return el;
-}
-
-function muted(html: string): HTMLElement {
-  const p = document.createElement('p');
-  p.className = 'muted';
-  p.innerHTML = html;
-  return p;
-}
-
-export class History {
-  lastText = '';
-  readonly #el: HTMLElement;
-  readonly #max: number;
-
-  constructor(el: HTMLElement, max = 200) {
-    this.#el = el;
-    this.#max = max;
-    this.clear();
-  }
-
-  add(text: string, meta: string): void {
-    this.#el.querySelector('.muted')?.remove();
-    this.lastText = text;
-    const line = document.createElement('div');
-    line.className = 'line';
-    const m = document.createElement('span');
-    m.className = 'meta';
-    m.textContent = `${new Date().toLocaleTimeString()} · ${meta}`;
-    line.append(jpBlock(text), m);
-    this.#el.prepend(line);
-    while (this.#el.children.length > this.#max) this.#el.lastElementChild?.remove();
-  }
-
-  clear(): void {
-    this.lastText = '';
-    this.#el.replaceChildren(muted('Lines you read show up here. Hover a word to look it up.'));
-  }
-}
-
-export class ScenePanel {
-  readonly #el: HTMLElement;
-
-  constructor(el: HTMLElement) {
-    this.#el = el;
-    this.#el.replaceChildren(muted('Ask for a scene description to get story context and useful vocabulary.'));
-  }
-
-  loading(): void { this.#el.replaceChildren(muted('Looking at the scene…')); }
-
-  show(text: string): void { this.#el.replaceChildren(jpBlock(text)); }
-
-  error(message: string): void {
-    const p = document.createElement('p');
-    p.className = 'error';
-    p.textContent = message;
-    this.#el.replaceChildren(p);
-  }
 }

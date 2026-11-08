@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { OcrResponse } from '../../shared/api.ts';
 import { MEIKI_FILES, meikiInstalled, meikiRuntime, type MeikiOcr } from './meiki.ts';
-import type { OcrEngine } from './windows.ts';
+import type { OcrEngine } from './engine.ts';
 
 export type EngineName = 'windows' | 'meiki';
 

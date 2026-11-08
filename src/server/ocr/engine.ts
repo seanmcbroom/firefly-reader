@@ -1,0 +1,13 @@
+import type { OcrResponse } from '../../shared/api.ts';
+
+/** What the server needs from an OCR engine. Windows' built-in OCR and MeikiOCR both provide it. */
+export interface OcrEngine {
+  readonly name: string;
+  ready: boolean;
+  error: string | null;
+  maxDim: number;
+  start(): void;
+  stop(): void;
+  /** `image` is the file bytes (PNG or BMP), or the same bytes base64-encoded. */
+  recognize(image: Buffer | string): Promise<OcrResponse>;
+}

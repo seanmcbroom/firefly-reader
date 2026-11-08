@@ -9,6 +9,14 @@ export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ESC[c] ?? c);
 }
 
+/** A muted placeholder paragraph (trusted HTML). */
+export function muted(html: string): HTMLElement {
+  const p = document.createElement('p');
+  p.className = 'muted';
+  p.innerHTML = html;
+  return p;
+}
+
 /** localStorage wrapper that never throws (private windows, blocked storage). */
 export const store = {
   get<T>(key: string, fallback: T): T {

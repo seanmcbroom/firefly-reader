@@ -1,6 +1,7 @@
 // Manages one persistent PowerShell process running native/ocr.ps1 (Windows.Media.Ocr).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
+import type { OcrEngine } from './engine.ts';
 
 interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
 interface RawWord { t: string; x: number; y: number; w: number; h: number }
@@ -30,18 +31,6 @@ export function lineChars(line: RawLine): OcrLine {
   const bottom = Math.max(...chars.map((b) => b.y + b.h));
   for (const b of chars) { b.y = top; b.h = bottom - top; }
   return { text: chars.map((b) => b.c).join(''), chars };
-}
-
-/** What the server needs from an OCR engine. Windows' built-in OCR and MeikiOCR both provide it. */
-export interface OcrEngine {
-  readonly name: string;
-  ready: boolean;
-  error: string | null;
-  maxDim: number;
-  start(): void;
-  stop(): void;
-  /** `image` is the file bytes (PNG or BMP), or the same bytes base64-encoded. */
-  recognize(image: Buffer | string): Promise<OcrResponse>;
 }
 
 export class OcrWorker implements OcrEngine {

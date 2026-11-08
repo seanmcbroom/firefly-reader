@@ -1,4 +1,4 @@
-// Runs native/Overlay.cs (compiled with Windows' own csc.exe): transparent click-through hover overlay over the desktop,
+// Runs the native/overlay/ helper (compiled with Windows' own csc.exe): transparent click-through hover overlay over the desktop,
 // plus global hotkeys and screen capture. Talks JSON lines over stdin/stdout, like OcrWorker.
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
-import type { OcrEngine } from '../ocr/windows.ts';
+import type { OcrEngine } from '../ocr/engine.ts';
 
 type Msg = Record<string, unknown> & { type: string };
 
@@ -99,19 +99,20 @@ export class Overlay {
   }
 
   #build(): string {
-    const src = path.join(this.#d.root, 'native', 'overlay', 'Overlay.cs');
-    const manifest = path.join(this.#d.root, 'native', 'overlay', 'Overlay.manifest');
+    const dir = path.join(this.#d.root, 'native', 'overlay');
+    const sources = fs.readdirSync(dir).filter((f) => f.endsWith('.cs')).sort().map((f) => path.join(dir, f));
+    const manifest = path.join(dir, 'Overlay.manifest');
     const exe = path.join(this.#d.root, 'bin', 'overlay.exe');
-    const newest = Math.max(fs.statSync(src).mtimeMs, fs.statSync(manifest).mtimeMs);
+    const newest = Math.max(...[...sources, manifest].map((f) => fs.statSync(f).mtimeMs));
     if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= newest) return exe;
     const csc = path.join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
     if (!fs.existsSync(csc)) throw new Error('csc.exe (.NET Framework 4) not found; cannot build the overlay helper');
     fs.mkdirSync(path.dirname(exe), { recursive: true });
-    console.log('[overlay] compiling native/Overlay.cs…');
+    console.log(`[overlay] compiling native/overlay/ (${sources.length} files)…`);
     try {
       execFileSync(csc, [
         '/nologo', '/target:winexe', '/optimize+', `/out:${exe}`, `/win32manifest:${manifest}`,
-        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', src,
+        '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', ...sources,
       ], { encoding: 'utf8' });
     } catch (e) {
       throw new Error(`overlay helper failed to compile: ${((e as { stdout?: string }).stdout ?? '').trim()}`, { cause: e });

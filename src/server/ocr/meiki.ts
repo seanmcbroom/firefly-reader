@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
 import { decodeImage, type Raster } from './image.ts';
-import type { OcrEngine } from './windows.ts';
+import type { OcrEngine } from './engine.ts';
 
 export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;
 
