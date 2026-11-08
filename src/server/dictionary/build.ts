@@ -12,17 +12,24 @@ type Gloss =
   | string
   | { type: 'text'; text: string }
   | { type: 'structured-content'; content: ContentNode }
-  | { type: 'image'; [k: string]: unknown };
+  | { type: 'image'; [k: string]: unknown }
+  | [string, string[]]; // a redirect: this term is a form of [term], e.g. ["悪どい", ["redirected from 惡どい"]]
 // [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
 type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
 
-export interface CachedEntry { t: string; r: string; s: number; g: string[]; p?: string }
+/**
+ * One cache line. A redirect (`to`) stands for a form that is only there to be found: Jitendex's search-only spellings
+ * (JMdict sK/sk, e.g. あかーん, あ・うんの呼吸), old kanji forms (惡どい) and irregular ones. A lookup shows the entry it
+ * points to (term `to`, reading `tr` when given) instead of the form itself.
+ */
+export interface CachedEntry { t: string; r: string; s: number; g: string[]; p?: string; to?: string; tr?: string }
 
 const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summary', 'table']);
 const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
 /** Jitendex sections that are noise in a small popup (example sentences, spelling tables, credits…). */
 const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
-export const CACHE_VERSION = 5; // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags
+// 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag
+export const CACHE_VERSION = 6;
 
 const tidy = (s: string): string => s.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
 const isNode = (n: ContentNode | undefined): n is Node => typeof n === 'object' && n !== null && !Array.isArray(n);
@@ -41,9 +48,16 @@ function flattenContent(node: ContentNode | undefined): string {
 
 /**
  * Jitendex's tag kinds, each drawn in its own colour. A part-of-speech tag is stored bare ("noun"); the others carry a
- * kind prefix ("m:kana", "f:food", "d:Kansai") that the popups and Anki strip (see src/web/text/pos.ts).
+ * kind prefix ("m:colloquial", "f:food", "d:Kansai") that the popups and Anki strip (see src/web/text/pos.ts). The misc tag
+ * "kana" (JMdict uk, usually written in kana) gets its own prefix, "u:", so it can stand out.
  */
 const TAG_PREFIX: Record<string, string> = { 'part-of-speech-info': '', 'misc-info': 'm:', 'field-info': 'f:', 'dialect-info': 'd:' };
+
+function tagPrefix(n: Node): string | undefined {
+  const content = n.data?.content;
+  if (content === 'misc-info' && n.data?.code === 'uk') return 'u:';
+  return content === undefined ? undefined : TAG_PREFIX[content];
+}
 
 /** Jitendex layout: sense-group > [part-of-speech-info…, misc-info…, field-info…, sense > glossary > li…]. One output line per sense. */
 function senseLines(node: ContentNode | undefined, out: string[]): void {
@@ -51,7 +65,7 @@ function senseLines(node: ContentNode | undefined, out: string[]): void {
   if (!isNode(node)) return;
   if (node.data?.content === 'sense-group') {
     const pos = kids(node).filter(isNode).flatMap((k) => {
-      const prefix = k.data?.content === undefined ? undefined : TAG_PREFIX[k.data.content];
+      const prefix = tagPrefix(k);
       return prefix === undefined ? [] : [prefix + flattenContent(k)];
     });
     const start = out.length;
@@ -69,6 +83,7 @@ function senseLines(node: ContentNode | undefined, out: string[]): void {
 
 function flattenGloss(g: Gloss): string[] {
   if (typeof g === 'string') return [g];
+  if (Array.isArray(g)) return []; // a redirect: see redirectOf
   if (g.type === 'text') return [g.text];
   if (g.type === 'structured-content') {
     const lines: string[] = [];
@@ -76,6 +91,30 @@ function flattenGloss(g: Gloss): string[] {
     return lines.length ? lines : [tidy(flattenContent(g.content))];
   }
   return [];
+}
+
+/** The first link's href in structured content, e.g. "?query=悪どい&primary_reading=あくどい". */
+function firstHref(node: ContentNode | undefined): string | undefined {
+  if (Array.isArray(node)) {
+    for (const n of node) { const h = firstHref(n); if (h) return h; }
+    return undefined;
+  }
+  if (!isNode(node)) return undefined;
+  if (node.tag === 'a' && typeof node.href === 'string') return node.href;
+  return firstHref(node.content);
+}
+
+/** Where a redirect row points: the term from its [term, reasons] gloss, and the reading from its "⟶ term" link, if any. */
+function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
+  const target = glossary.find((g): g is [string, string[]] => Array.isArray(g));
+  if (!target || typeof target[0] !== 'string' || !target[0]) return null;
+  let tr: string | null = null;
+  for (const g of glossary) {
+    if (typeof g !== 'object' || Array.isArray(g) || g.type !== 'structured-content') continue;
+    const href = firstHref(g.content);
+    if (href) tr = new URLSearchParams(href.replace(/^\?/, '')).get('primary_reading');
+  }
+  return tr ? { to: target[0], tr } : { to: target[0] };
 }
 
 export interface BuildResult { title: string; count: number }
@@ -101,8 +140,11 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
     const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
     const lines: Buffer[] = [];
     for (const [term, reading, , rules, score, glossary] of rows) {
-      const g = (Array.isArray(glossary) ? glossary : []).flatMap(flattenGloss).map(tidy).filter(Boolean);
-      const line = Buffer.from(JSON.stringify({ t: term, r: reading, s: score || 0, g, ...(rules ? { p: rules } : {}) } satisfies CachedEntry) + '\n');
+      const glosses = Array.isArray(glossary) ? glossary : [];
+      const redirect = redirectOf(glosses);
+      const g = redirect ? [] : glosses.flatMap(flattenGloss).map(tidy).filter(Boolean);
+      const entry: CachedEntry = { t: term, r: reading, s: score || 0, g, ...(rules ? { p: rules } : {}), ...redirect };
+      const line = Buffer.from(JSON.stringify(entry) + '\n');
       add(term, offset, line.length - 1);
       if (reading && reading !== term) add(reading, offset, line.length - 1);
       offset += line.length;

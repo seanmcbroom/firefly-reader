@@ -165,22 +165,35 @@ export class Dictionary {
     return this.#rank(this.#collect(noun, 0), [...reasons, 'with する']);
   }
 
-  /** Entries spelled exactly `key`. With a non-zero `mask`, only those whose word class intersects it. */
+  /**
+   * Entries spelled exactly `key`. With a non-zero `mask`, only those whose word class intersects it. A redirect (a
+   * search-only or old spelling, see CachedEntry) is replaced by the entries it points to, so the form itself never shows.
+   */
   #collect(key: string, mask: number): { e: CachedEntry; dict: string }[] {
     const found: { e: CachedEntry; dict: string }[] = [];
     for (const src of this.#sources) {
-      const locs = src.index.get(key);
-      if (!locs) continue;
-      for (let i = 0; i < locs.length; i += 2) {
-        const len = locs[i + 1] ?? 0;
-        const buf = Buffer.alloc(len);
-        fs.readSync(src.fd, buf, 0, len, locs[i] ?? 0);
-        const e = JSON.parse(buf.toString('utf8')) as CachedEntry;
+      for (const e of this.#entries(src, key)) {
         if (mask && !(ruleMask(e.p) & mask)) continue;
-        found.push({ e, dict: src.title });
+        if (e.to === undefined) { found.push({ e, dict: src.title }); continue; }
+        for (const target of this.#entries(src, e.to)) {
+          if (target.to === undefined && target.t === e.to && (!e.tr || target.r === e.tr)) found.push({ e: target, dict: src.title });
+        }
       }
     }
     return found;
+  }
+
+  /** Every cache line in `src` indexed under `key` (as a term or a reading). */
+  #entries(src: Source, key: string): CachedEntry[] {
+    const locs = src.index.get(key) ?? [];
+    const out: CachedEntry[] = [];
+    for (let i = 0; i < locs.length; i += 2) {
+      const len = locs[i + 1] ?? 0;
+      const buf = Buffer.alloc(len);
+      fs.readSync(src.fd, buf, 0, len, locs[i] ?? 0);
+      out.push(JSON.parse(buf.toString('utf8')) as CachedEntry);
+    }
+    return out;
   }
 
   #rank(found: { e: CachedEntry; dict: string }[], reasons: string[]): DictEntry[] {

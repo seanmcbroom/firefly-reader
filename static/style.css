@@ -22,6 +22,7 @@
   --tag-misc: #a52a2a; /* brown */
   --tag-field: #800080; /* purple */
   --tag-dialect: #008000; /* green */
+  --tag-kana: #dc143c; /* crimson: "kana", usually written in kana (Jitendex's own red for special forms) */
   --on-tag: #fff;
   /* the video well and what sits on it: dark in both themes, since it frames video */
   --stage: #121110;
@@ -367,6 +368,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .tag.k-misc { background: var(--tag-misc); }
 #popup .tag.k-field { background: var(--tag-field); }
 #popup .tag.k-dialect { background: var(--tag-dialect); }
+#popup .tag.k-kana { background: var(--tag-kana); }
 #popup .anki-add {
   position: absolute; right: 0; top: 2px; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: var(--r);
   background: var(--page); color: var(--ink); font-size: 18px; line-height: 1; font-weight: 600;

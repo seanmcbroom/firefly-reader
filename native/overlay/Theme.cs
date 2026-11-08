@@ -12,7 +12,8 @@ class Palette
     /// with white labels (--on-tag).
     /// </summary>
     public static readonly Color TagPos = Color.FromArgb(0x56, 0x56, 0x56), TagMisc = Color.FromArgb(0xa5, 0x2a, 0x2a),
-        TagField = Color.FromArgb(0x80, 0x00, 0x80), TagDialect = Color.FromArgb(0x00, 0x80, 0x00), OnTag = Color.White;
+        TagField = Color.FromArgb(0x80, 0x00, 0x80), TagDialect = Color.FromArgb(0x00, 0x80, 0x00),
+        TagKana = Color.FromArgb(0xdc, 0x14, 0x3c), OnTag = Color.White;
 
     public static readonly Palette Light = new Palette
     {
@@ -30,9 +31,9 @@ class Palette
     };
 
     /// <summary>
-    /// A stored tag's chip colour and label: part-of-speech tags are bare ("noun"); misc, field and dialect tags carry
-    /// the prefix the cache builder gives them ("m:kana", "f:food", "d:Kansai"). Keep in step with parseTag() in
-    /// src/web/text/pos.ts.
+    /// A stored tag's chip colour and label: part-of-speech tags are bare ("noun"); misc, field, dialect and "kana" (usually
+    /// written in kana) tags carry the prefix the cache builder gives them ("m:colloquial", "f:food", "d:Kansai", "u:kana").
+    /// Keep in step with parseTag() in src/web/text/pos.ts.
     /// </summary>
     public static Color TagKind(string tag, out string label)
     {
@@ -43,6 +44,7 @@ class Palette
             case 'm': label = tag.Substring(2); return TagMisc;
             case 'f': label = tag.Substring(2); return TagField;
             case 'd': label = tag.Substring(2); return TagDialect;
+            case 'u': label = tag.Substring(2); return TagKana;
         }
         return TagPos;
     }
