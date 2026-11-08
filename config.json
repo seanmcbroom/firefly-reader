@@ -34,11 +34,11 @@
       "glossary": "{glossary}"
     },
     "tags": [
-      "blueberry"
+      "yomiberry"
     ],
     "allowDuplicates": true
   },
-  "theme": "dark",
+  "theme": "auto",
   "freeCursor": "auto",
   "readHeight": 240
 }
