@@ -202,7 +202,7 @@ class PopupWindow : LayeredForm
     void MakeFonts()
     {
         if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); }
-        fTerm = new Font(JpFont, 26 * u, FontStyle.Bold, GraphicsUnit.Pixel);
+        fTerm = new Font(JpFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel);
         fReading = new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fBody = new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
@@ -286,7 +286,8 @@ class PopupWindow : LayeredForm
                     if (draw) g.DrawLine(rule, pad, y, cardW - pad, y);
                     y += 10 * u;
                 }
-                // The headword, with its reading centred above it (like furigana) when the two differ.
+                // The headword: its reading tucked close above it (like furigana) when the two differ, and on the term's own line,
+                // to its right, how it was inflected and how often it was looked up. A single dictionary's name sits top right.
                 string term = Str(en, "term"), reading = Str(en, "reading");
                 bool hasReading = reading.Length > 0 && reading != term;
                 var ts = g.MeasureString(term, fTerm, 100000, sfLine);
@@ -297,7 +298,7 @@ class PopupWindow : LayeredForm
                     readingW = rs.Width; readingH = rs.Height;
                 }
                 float headW = Math.Max(termW, readingW);
-                float termY = hasReading ? y + readingH : y;
+                float termY = hasReading ? y + readingH - 4 * u : y;
                 if (draw)
                 {
                     if (hasReading) g.DrawString(reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
@@ -314,40 +315,38 @@ class PopupWindow : LayeredForm
                 object[] sections = en.TryGetValue("sections", out secsObj) ? secsObj as object[] : null;
                 bool merged = sections != null && sections.Length > 1; // one headword from several dictionaries
                 string dict = Str(en, "dict");
+                float dictLeft = right;
                 if (!merged && dict.Length > 0)
                 {
                     var ds = g.MeasureString(dict, fSmall, 100000, sfLine);
-                    if (pad + headW + 16 * u + ds.Width < right && draw) g.DrawString(dict, fSmall, muted, right - ds.Width, y + 8 * u, sfLine);
+                    if (pad + headW + 16 * u + ds.Width < right)
+                    {
+                        dictLeft = right - ds.Width;
+                        if (draw) g.DrawString(dict, fSmall, muted, dictLeft, y + 4 * u, sfLine);
+                    }
                 }
-                y = termY + termH;
+
+                string how = Reasons(en);
+                int seen = Num(en, "seen");
+                float metaW = MetaWidth(g, how, seen);
+                float metaX = pad + headW + 12 * u;
+                // Without a reading the term row is also the dictionary label's row, so keep clear of the label.
+                float metaLimit = hasReading ? right : dictLeft - 12 * u;
+                bool metaInline = metaW > 0 && metaX + metaW <= metaLimit;
+                if (metaInline && draw) DrawMeta(g, how, seen, metaX, termY + termH - 22 * u, muted, ink);
+                y = termY + termH - 6 * u; // Yu Mincho's line box has a deep descent: pull the next row up
+                if (metaW > 0 && !metaInline)
+                {
+                    if (draw) DrawMeta(g, how, seen, pad, y + 2 * u, muted, ink);
+                    y += 20 * u;
+                }
                 if (e < AddState.Length && AddState[e] == 3 && !string.IsNullOrEmpty(AddError[e]))
                 {
                     var es = g.MeasureString(AddError[e], fSmall, (int)(inner - 34 * u), sfWrap);
                     if (draw) g.DrawString(AddError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4), sfWrap);
                     y += es.Height + 4 * u;
                 }
-
-                string how = Reasons(en);
-                int seen = Num(en, "seen");
-                if (how.Length > 0 || seen > 0)
-                {
-                    y += 2 * u;
-                    float x = pad;
-                    if (how.Length > 0)
-                    {
-                        var hs = g.MeasureString(how, fSmallItalic, 100000, sfLine);
-                        if (draw) g.DrawString(how, fSmallItalic, muted, x, y + 2 * u, sfLine);
-                        x += hs.Width + 14 * u;
-                    }
-                    if (seen > 0)
-                    {
-                        var cs = g.MeasureString("Looked up", fSmall, 100000, sfLine);
-                        if (draw) g.DrawString("Looked up", fSmall, muted, x, y + 2 * u, sfLine);
-                        x += cs.Width + 8 * u;
-                        if (draw) g.DrawString(seen + "×", fSmallBold, ink, x, y + 2 * u, sfLine);
-                    }
-                    y += 22 * u;
-                }
+                y += 2 * u;
 
                 if (merged)
                 {
@@ -370,6 +369,34 @@ class PopupWindow : LayeredForm
             }
         }
         return (int)(y + pad - 4 * u);
+    }
+
+    /// <summary>Width of the "past ← polite   Looked up 3×" line (0 when there is neither).</summary>
+    float MetaWidth(Graphics g, string how, int seen)
+    {
+        float w = 0;
+        if (how.Length > 0) w += g.MeasureString(how, fSmallItalic, 100000, sfLine).Width;
+        if (seen > 0)
+        {
+            if (w > 0) w += 14 * u;
+            w += g.MeasureString("Looked up", fSmall, 100000, sfLine).Width + 5 * u + g.MeasureString(seen + "×", fSmallBold, 100000, sfLine).Width;
+        }
+        return w;
+    }
+
+    void DrawMeta(Graphics g, string how, int seen, float x, float y, Brush muted, Brush ink)
+    {
+        if (how.Length > 0)
+        {
+            g.DrawString(how, fSmallItalic, muted, x, y, sfLine);
+            x += g.MeasureString(how, fSmallItalic, 100000, sfLine).Width + 14 * u;
+        }
+        if (seen > 0)
+        {
+            g.DrawString("Looked up", fSmall, muted, x, y, sfLine);
+            x += g.MeasureString("Looked up", fSmall, 100000, sfLine).Width + 5 * u;
+            g.DrawString(seen + "×", fSmallBold, ink, x, y - 1 * u, sfLine);
+        }
     }
 
     /// <summary>The band that opens one dictionary's part of a merged entry: a tinted strip with an ink bar and the dictionary's name.</summary>
