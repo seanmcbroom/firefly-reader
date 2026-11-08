@@ -1,6 +1,6 @@
 // Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
 import { DEFAULT_HOTKEYS, isError, type ErrorResponse, type Hotkeys } from '../../shared/api.ts';
-import { esc, flash, getJson } from '../lib/util.ts';
+import { errorMessage, esc, flash, getJson, postJson } from '../lib/util.ts';
 
 export type Action = keyof Hotkeys;
 
@@ -30,7 +30,7 @@ export function prettyCombo(combo: string): string {
 }
 
 /** Combo string for a keydown, e.g. "Ctrl+F8"; null for a bare modifier press. */
-export function comboOf(e: KeyboardEvent): string | null {
+function comboOf(e: KeyboardEvent): string | null {
   if (MODIFIER_CODES.test(e.code)) return null;
   return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', keyName(e.code)].filter(Boolean).join('+');
 }
@@ -49,14 +49,18 @@ export class Keybinds {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
       if (row) { this.#listening = row.dataset.action as Action; this.#render(); }
-      else if (t?.closest('[data-reset]')) void this.#reset();
+      else if (t?.closest('[data-reset]')) void this.#save({ ...DEFAULT_HOTKEYS });
     });
     // Capture phase so the key that is being bound never triggers its old action.
     document.addEventListener('keydown', (e) => this.#onBindKey(e), true);
   }
 
   async load(): Promise<void> {
-    this.binds = await getJson<Hotkeys>('/api/hotkeys');
+    try {
+      this.binds = await getJson<Hotkeys>('/api/hotkeys');
+    } catch (e) {
+      flash(`Could not load hotkeys: ${errorMessage(e)}`, true);
+    }
     this.#render();
     this.onChange?.();
   }
@@ -68,7 +72,11 @@ export class Keybinds {
     return (Object.keys(this.binds) as Action[]).find((a) => this.binds[a] === combo) ?? null;
   }
 
-  toggle(): void { this.#panel.hidden = !this.#panel.hidden; this.#listening = null; this.#render(); }
+  toggle(): void {
+    this.#panel.hidden = !this.#panel.hidden;
+    this.#listening = null;
+    this.#render();
+  }
 
   #onBindKey(e: KeyboardEvent): void {
     const action = this.#listening;
@@ -83,17 +91,11 @@ export class Keybinds {
   }
 
   async #save(next: Hotkeys): Promise<void> {
-    const out = await getJson<Hotkeys | ErrorResponse>('/api/hotkeys', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next),
-    });
+    const out = await postJson<Hotkeys | ErrorResponse>('/api/hotkeys', next);
     if (isError(out)) flash(out.error, true);
     else this.binds = out;
     this.#render();
     this.onChange?.();
-  }
-
-  async #reset(): Promise<void> {
-    await this.#save({ ...DEFAULT_HOTKEYS });
   }
 
   #render(): void {

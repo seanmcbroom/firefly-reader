@@ -2,7 +2,7 @@
 // remembered in localStorage (an inline script in index.html applies it before first paint) and sent to the server, so the
 // native overlay popup can follow it too.
 import type { ThemeMode } from '../../shared/api.ts';
-import { store } from '../lib/util.ts';
+import { postJson, store } from '../lib/util.ts';
 
 const NEXT: Record<ThemeMode, ThemeMode> = { auto: 'light', light: 'dark', dark: 'auto' };
 const LABEL: Record<ThemeMode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
@@ -24,23 +24,18 @@ export class ThemeSwitch {
     this.#label = label;
     const saved = store.get<string>('theme', 'auto');
     this.#mode = saved === 'light' || saved === 'dark' ? saved : 'auto';
-    button.addEventListener('click', () => { this.#mode = NEXT[this.#mode]; this.#apply(true); });
+    button.addEventListener('click', () => { this.#mode = NEXT[this.#mode]; this.#apply(); });
+    this.#apply(); // show the saved choice and tell the server (the overlay popup follows it)
   }
 
-  /** Show the saved choice and tell the server (the overlay popup follows it). */
-  init(): void { this.#apply(true); }
-
-  #apply(persist: boolean): void {
+  #apply(): void {
     const root = document.documentElement;
     if (this.#mode === 'auto') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', this.#mode);
     this.#icon.innerHTML = ICON[this.#mode];
     this.#label.textContent = LABEL[this.#mode];
     this.#button.title = `Theme: ${LABEL[this.#mode]} (click to change)`;
-    if (!persist) return;
     store.set('theme', this.#mode);
-    void fetch('/api/theme', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: this.#mode }),
-    }).catch(() => { /* the overlay keeps its previous theme */ });
+    postJson('/api/theme', { theme: this.#mode }).catch(() => { /* the overlay keeps its previous theme */ });
   }
 }

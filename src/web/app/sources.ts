@@ -1,9 +1,9 @@
 // The source picker: a capture card (camera) or Desktop, which hands reading over to the native overlay helper.
-import { isError, type ErrorResponse } from '../../shared/api.ts';
+import type { ErrorResponse } from '../../shared/api.ts';
 import { DESKTOP_SOURCE, type Capture } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { errorMessage, esc, flash, getJson } from '../lib/util.ts';
+import { errorMessage, esc, flash, ok, postJson } from '../lib/util.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { Reader } from './reader.ts';
 import type { Tabs } from './tabs.ts';
@@ -11,15 +11,11 @@ import type { Tabs } from './tabs.ts';
 const DESKTOP_OPTION = `<option value="${DESKTOP_SOURCE}">🖥 Desktop (whole screen)</option>`;
 
 async function setOverlay(enabled: boolean): Promise<void> {
-  const out = await getJson<{ running: boolean } | ErrorResponse>('/api/overlay', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
-  });
-  if (isError(out)) throw new Error(out.error);
+  ok(await postJson<{ running: boolean } | ErrorResponse>('/api/overlay', { enabled }));
 }
 
 export interface SourcesDeps {
   select: HTMLSelectElement;
-  stage: HTMLElement;
   capture: Capture;
   regions: RegionSelector;
   videoText: VideoTextLayer;
@@ -55,24 +51,24 @@ export class Sources {
     select.value = capture.source ?? DESKTOP_SOURCE; // rebuilding the options reset the selection
   }
 
+  /** Switch to a capture card (its deviceId) or to Desktop mode. On failure the previous source stays selected. */
   async select(source: string): Promise<void> {
-    const { select, stage, capture, regions, videoText, popup, reader, tabs } = this.#d;
+    const { select, capture, regions, videoText, popup, reader, tabs } = this.#d;
     const previous = capture.source;
+    const camera = source !== DESKTOP_SOURCE;
     try {
-      if (source === DESKTOP_SOURCE) {
-        capture.useDesktop();
-        await setOverlay(true); // global hotkeys + the transparent hover overlay
-      } else {
+      if (camera) {
         await setOverlay(false); // camera mode: page-level keys, no global hotkeys
         await capture.useCamera(source);
+      } else {
+        capture.useDesktop();
+        await setOverlay(true); // global hotkeys + the transparent hover overlay
       }
       select.value = source;
-      stage.classList.toggle('desktop-mode', source === DESKTOP_SOURCE);
       videoText.clear();
       popup.hide();
       regions.setSource(source);
-      const camera = source !== DESKTOP_SOURCE;
-      document.body.classList.toggle('desktop-mode', !camera); // hides the camera-only controls
+      document.body.classList.toggle('desktop-mode', !camera); // swaps the stage for the Desktop hint, hides camera-only controls
       if (!camera && document.fullscreenElement) void document.exitFullscreen();
       reader.syncAuto();
       tabs.show(camera ? tabs.cameraTab : 'lookups'); // Desktop reads whole screens, so Lines would only collect noise

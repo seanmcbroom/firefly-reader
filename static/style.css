@@ -23,6 +23,18 @@
   --tag-field: #800080; /* purple */
   --tag-dialect: #008000; /* green */
   --on-tag: #fff;
+  /* the video well and what sits on it: dark in both themes, since it frames video */
+  --stage: #121110;
+  --letterbox: #000;
+  --on-stage: #e9e7e1;
+  --on-stage-strong: #fff;
+  --on-stage-2: #c7c5be;
+  --stage-rule: #8e949e;
+  --hint-bg: rgba(11, 13, 16, .88);
+  --hint-fg: #f0efe9;
+  /* the highlighter on video text: a bright yellow that reads on any picture (region.ts outlines the region in it too) */
+  --vt-hl: #ffe14d;
+  --vt-hl-wash: rgba(255, 225, 77, .4);
 }
 
 /* ---------- light: latte and cocoa ---------- */
@@ -150,7 +162,7 @@ kbd:empty { display: none; }
 /* the Auto-read switch: a square toggle */
 .switch { display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 6px; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
 .switch .track { position: relative; width: 34px; height: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); transition: background-color .12s; }
-.switch .knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 1px; background: var(--ink); transition: transform .12s; }
+.switch .knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: var(--r); background: var(--ink); transition: transform .12s; }
 .switch.on { color: var(--ink); }
 .switch.on .track { background: var(--primary); border-color: var(--primary); }
 .switch.on .knob { transform: translateX(16px); background: var(--on-primary); }
@@ -188,14 +200,14 @@ select:hover { background: var(--hover); }
 
 /* the video, the notice above it and the dock below it share one width, so they read as a single unit */
 #deck { display: flex; flex-direction: column; gap: 12px; width: min(100%, calc((100vh - var(--chrome)) * var(--ar))); margin: 0 auto; }
-#stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #121110; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+#stage { position: relative; width: 100%; aspect-ratio: var(--ar); background: var(--stage); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 #video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #video { object-fit: fill; }
 #overlay { cursor: crosshair; }
 #stage-hint {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: none;
   padding: 5px 12px; border-radius: var(--r); max-width: calc(100% - 24px); text-align: center;
-  background: rgba(11, 13, 16, .88); color: #f0efe9; font-size: 12.5px;
+  background: var(--hint-bg); color: var(--hint-fg); font-size: 12.5px;
 }
 
 #dock { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -209,20 +221,20 @@ select:hover { background: var(--hover); }
 #dict-banner span { flex: 1 1 auto; }
 
 /* Desktop mode: the page shows how to use the hotkeys instead of a video (always a dark surface, so light text) */
-#desktop-hint { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 24px; color: #e9e7e1; }
-#desktop-hint h3 { margin: 0 0 14px; font: 700 22px/1.2 var(--display); color: #fff; }
-#desktop-hint p { margin: 0; color: #c7c5be; line-height: 2.1; }
-#desktop-hint kbd { background: transparent; border-color: #8e949e; color: #e9e7e1; }
+#desktop-hint { display: none; position: absolute; inset: 0; padding: 24px; color: var(--on-stage); }
+#desktop-hint h3 { margin: 0 0 14px; font: 700 22px/1.2 var(--display); color: var(--on-stage-strong); }
+#desktop-hint p { margin: 0; color: var(--on-stage-2); line-height: 2.1; }
+#desktop-hint kbd { background: transparent; border-color: var(--stage-rule); color: var(--on-stage); }
 #desktop-hint > * { max-width: 460px; }
-#stage.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; }
-#stage.desktop-mode #overlay, #stage.desktop-mode #stage-hint, #stage.desktop-mode #video-text { display: none; }
+body.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
 
 /* Hoverable OCR text over the capture-card video: invisible, only the lookup highlight shows. */
 #video-text { position: absolute; inset: 0; pointer-events: none; }
 #video-text .jp { position: absolute; inset: 0; }
 #video-text .jp span { position: absolute; pointer-events: auto; color: transparent; font-size: 0; overflow: hidden; }
-#video-text .jp span.hl { background: rgba(255, 225, 77, .4); box-shadow: 0 2px 0 #ffe14d; }
+#video-text .jp span.hl { background: var(--vt-hl-wash); box-shadow: 0 2px 0 var(--vt-hl); }
 
 /* ---------- the reading column ---------- */
 .pane { display: flex; flex-direction: column; min-height: 0; }
@@ -242,7 +254,6 @@ h2 { margin: 0; font: 700 16px/1.2 var(--display); color: var(--ink); }
   padding: 4px 0;
   background-image: linear-gradient(to right, transparent 35px, var(--red) 35px, var(--red) 36px, transparent 36px);
   background-attachment: local;
-  background-color: var(--page);
 }
 .line {
   position: relative; padding: 9px 16px 9px 50px; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -251,13 +262,12 @@ h2 { margin: 0; font: 700 16px/1.2 var(--display); color: var(--ink); }
 .line + .line { border-top: 1px solid var(--hair); }
 .line .meta { display: none; font: 400 11px/1.4 var(--ui); color: var(--muted); }
 .line:hover .meta { display: block; }
-.line:first-child { padding-top: 12px; padding-bottom: 12px; font-size: 28px; font-weight: 700; color: var(--ink); }
+.line:first-child { padding-top: 12px; padding-bottom: 12px; font-size: 28px; font-weight: 700; color: var(--ink); animation: arrive .9s ease-out; }
 .line:first-child .meta { display: block; }
 .line:first-child .jp span { background: linear-gradient(transparent 64%, var(--hl-soft) 64%); }
 .line .jp span.hl { background: linear-gradient(transparent 10%, var(--hl) 10%, var(--hl) 95%, transparent 95%); color: var(--on-hl); }
-.muted + .line, #history > .muted { padding-left: 50px; }
+#history > .muted { padding-left: 50px; }
 @keyframes arrive { from { background-color: var(--hl-soft); } to { background-color: transparent; } }
-.line:first-child { animation: arrive .9s ease-out; }
 
 /* ---------- tabs and the lookup list ---------- */
 .tabs { display: flex; gap: 16px; }
@@ -295,11 +305,11 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .sheet.wide { width: min(460px, calc(100vw - 32px)); }
 .sheet-title { margin-bottom: 10px; font: 700 20px/1.2 var(--display); }
 .setting + .setting { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.setting h3 { margin: 6px 0 6px; font: 700 16px/1.2 var(--display); }
-#ocr-state, #anki-state { padding: 0 0 10px; font-size: 12.5px; }
+.setting h3 { margin: 6px 0; font: 700 16px/1.2 var(--display); }
+#ocr-state, #anki-state { padding: 0; font-size: 12.5px; }
+#anki-state { padding-bottom: 10px; }
 #ocr-state.ok, #anki-state.ok { color: var(--ok); }
 #ocr-state.bad, #anki-state.bad { color: var(--red); }
-#ocr-state { padding: 0; }
 #ocr-meiki .muted { padding: 0; font-size: 12px; }
 #ocr-meiki .formfoot { margin-top: 8px; padding-top: 0; border-top: 0; }
 .form { display: grid; gap: 10px; }
@@ -392,7 +402,6 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
   #right { flex: none; height: 70vh; }
   #deck { width: 100%; }
   #left { overflow: visible; }
-  #dock { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .line:first-child { animation: none; }
@@ -400,7 +409,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 }
 
 /* ---------- fullscreen (capture card): only the letterboxed video and the hoverable text ---------- */
-body.fs { background: #000; }
+body.fs { background: var(--letterbox); }
 body.fs #appbar, body.fs #right, body.fs #dock, body.fs #dict-banner, body.fs .sheet,
 body.fs #overlay, body.fs #stage-hint { display: none; }
 body.fs #layout { padding: 0; gap: 0; }

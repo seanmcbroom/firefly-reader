@@ -2,8 +2,8 @@
 // The spans carry the `.jp` markup that DictionaryPopup already listens for; they are transparent and only the
 // highlight (`.hl`) is visible.
 import type { OcrResult } from '../../shared/api.ts';
-import type { Region } from './capture.ts';
 import { jpBlock } from '../text/jp-block.ts';
+import type { Region } from './capture.ts';
 
 export class VideoTextLayer {
   readonly #el: HTMLElement;
@@ -28,7 +28,6 @@ export class VideoTextLayer {
 
     // One block for all lines (joined by '\n'), so a word that wraps onto the next line can still be looked up.
     const block = jpBlock(flat.map((f) => f.c).join(''));
-    block.classList.add('vt');
     const pct = (v: number): string => `${(v * 100).toFixed(3)}%`;
     flat.forEach((f, i) => {
       const s = block.children[i];

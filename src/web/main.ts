@@ -1,6 +1,6 @@
 // Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
 import type { ServerEvent } from '../shared/api.ts';
-import { Reader } from './app/reader.ts';
+import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
 import { Tabs } from './app/tabs.ts';
@@ -18,7 +18,6 @@ import { ScenePanel } from './panes/scene.ts';
 import { DictionaryPopup } from './text/popup.ts';
 
 const video = $<HTMLVideoElement>('#video');
-const stage = $('#stage');
 const btnOcr = $<HTMLButtonElement>('#btn-ocr');
 const btnDescribe = $<HTMLButtonElement>('#btn-describe');
 const btnAuto = $<HTMLButtonElement>('#btn-auto');
@@ -33,7 +32,7 @@ const keybinds = new Keybinds($('#keys-panel'));
 const dicts = new DictPanel();
 const videoText = new VideoTextLayer($('#video-text'));
 const lookups = new LookupList();
-new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label')).init();
+new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 const settings = new SettingsPanel();
 settings.onSaved = (configured) => { popup.ankiEnabled = configured; };
 const status = new StatusBar($('#status'), popup, dicts);
@@ -42,7 +41,7 @@ const reader = new Reader({
   video, capture, regions, history, scene, videoText, popup, status,
   buttons: { ocr: btnOcr, describe: btnDescribe, auto: btnAuto },
 });
-const sources = new Sources({ select: $<HTMLSelectElement>('#source'), stage, capture, regions, videoText, popup, reader, tabs });
+const sources = new Sources({ select: $<HTMLSelectElement>('#source'), capture, regions, videoText, popup, reader, tabs });
 
 // Things that happen outside the page: the overlay's hotkeys, lookups counted by the helper, dictionary builds.
 new EventSource('/api/events').addEventListener('message', (m: MessageEvent<string>) => {
@@ -62,10 +61,7 @@ new EventSource('/api/events').addEventListener('message', (m: MessageEvent<stri
 });
 
 video.addEventListener('loadedmetadata', () => {
-  if (video.videoWidth && video.videoHeight) {
-    stage.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-    document.documentElement.style.setProperty('--ar', String(video.videoWidth / video.videoHeight));
-  }
+  if (video.videoWidth && video.videoHeight) document.documentElement.style.setProperty('--ar', String(video.videoWidth / video.videoHeight));
   regions.draw();
 });
 
@@ -78,7 +74,7 @@ document.addEventListener('fullscreenchange', () => {
   document.body.classList.toggle('fs', fs);
   holdOverlay(null);
   popup.hide();
-  if (fs && !regions.region) flash('Mark the text region first (leave fullscreen with Esc)', true);
+  if (fs && !regions.region) flash(MARK_REGION_FULLSCREEN, true);
 });
 
 // ---------------- Hotkeys + buttons ----------------
@@ -99,7 +95,7 @@ document.addEventListener('keydown', (e) => {
   else if (action === 'describe') void reader.describe();
   else if (action === 'toggleOverlay') { if (!e.repeat) holdOverlay(e.code); }
   else if (action === 'selectRegion') regions.clear();
-  else if (action === 'autoOcr' && capture.source !== DESKTOP_SOURCE) reader.toggleAuto(); // Desktop mode: the overlay helper handles it
+  else if (action === 'autoOcr') reader.toggleAuto();
 });
 $('#btn-keys').addEventListener('click', () => keybinds.toggle());
 $('#btn-settings').addEventListener('click', () => settings.toggle());

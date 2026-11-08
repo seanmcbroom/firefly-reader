@@ -1,8 +1,11 @@
 // The status chips in the app bar (text reader, dictionary, scene AI), refreshed from /api/status.
-import type { StatusResponse } from '../../shared/api.ts';
-import { esc, getJson } from '../lib/util.ts';
+import { DEFAULT_MAX_DIM, type StatusResponse } from '../../shared/api.ts';
+import { ENGINE_LABEL, esc, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
+
+/** While the text reader starts, the chips are re-checked this often. */
+const STARTING_POLL_MS = 1000;
 
 const chip = (state: 'ok' | 'bad' | 'wait', text: string, title: string): string =>
   `<span class="chip ${state}" title="${esc(title)}"><span class="text">${esc(text)}</span></span>`;
@@ -21,14 +24,15 @@ export class StatusBar {
   }
 
   /** Largest image side the text reader accepts (before the first status, no limit to speak of). */
-  get maxDim(): number { return this.#status?.ocr.maxDim ?? 10000; }
+  get maxDim(): number { return this.#status?.ocr.maxDim ?? DEFAULT_MAX_DIM; }
 
+  /** Fetch /api/status and redraw the chips (again shortly while the text reader is starting). */
   async refresh(): Promise<void> {
     let status: StatusResponse;
     try {
       status = await getJson<StatusResponse>('/api/status');
     } catch {
-      this.#el.innerHTML = '<span class="bad">server not reachable</span>';
+      this.#el.innerHTML = chip('bad', 'Server not reachable', 'Is Blueberry still running?');
       return;
     }
     this.#status = status;
@@ -37,16 +41,17 @@ export class StatusBar {
     this.#popup.ankiEnabled = status.anki.configured;
     this.#dicts.set(dict);
     if (this.#dicts.empty && !this.#dictPromptShown) { this.#dictPromptShown = true; this.#dicts.open(); } // first run: point straight at the fix
+    const engine = ENGINE_LABEL[ocr.engine];
     this.#el.innerHTML = [
-      ocr.ready ? chip('ok', 'Text reader', `${ocr.engine === 'meiki' ? 'MeikiOCR' : 'Windows text recognition'} is ready`)
+      ocr.ready ? chip('ok', 'Text reader', `${engine} is ready`)
         : ocr.error ? chip('bad', `Text reader: ${ocr.error}`, ocr.error)
-          : chip('wait', 'Text reader starting', `Starting ${ocr.engine === 'meiki' ? 'MeikiOCR' : 'Windows text recognition'}`),
+          : chip('wait', 'Text reader starting', `Starting ${engine}`),
       dict.loaded ? chip('ok', 'Dictionary', dict.titles.join(', '))
         : dict.building.length ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
           : chip('bad', 'No dictionary', 'Add one from Dictionaries to look up words'),
       describe.available ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
         : chip('bad', 'No API key', 'Set ANTHROPIC_API_KEY to describe scenes'),
     ].join('');
-    if (!ocr.ready && !ocr.error) setTimeout(() => { void this.refresh(); }, 1000);
+    if (!ocr.ready && !ocr.error) setTimeout(() => { void this.refresh(); }, STARTING_POLL_MS);
   }
 }

@@ -42,7 +42,6 @@ export class AutoOcr {
     this.#hooks = hooks;
   }
 
-  get active(): boolean { return this.#on; }
 
   setActive(on: boolean): void {
     if (on === this.#on) return;

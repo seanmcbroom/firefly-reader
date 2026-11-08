@@ -2,14 +2,15 @@
 import { muted } from '../lib/util.ts';
 import { jpBlock } from '../text/jp-block.ts';
 
+/** Lines kept in the pane; older ones drop off the bottom. */
+const MAX_LINES = 200;
+
 export class History {
   lastText = '';
   readonly #el: HTMLElement;
-  readonly #max: number;
 
-  constructor(el: HTMLElement, max = 200) {
+  constructor(el: HTMLElement) {
     this.#el = el;
-    this.#max = max;
     this.clear();
   }
 
@@ -23,7 +24,7 @@ export class History {
     m.textContent = `${new Date().toLocaleTimeString()} · ${meta}`;
     line.append(jpBlock(text), m);
     this.#el.prepend(line);
-    while (this.#el.children.length > this.#max) this.#el.lastElementChild?.remove();
+    while (this.#el.children.length > MAX_LINES) this.#el.lastElementChild?.remove();
   }
 
   clear(): void {

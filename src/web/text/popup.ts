@@ -1,8 +1,7 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
-import type { AnkiCardRequest, DictEntry, ErrorResponse, LookupResponse } from '../../shared/api.ts';
-import { isError } from '../../shared/api.ts';
-import { lookupCount } from '../lib/count.ts';
-import { errorMessage, esc, getJson } from '../lib/util.ts';
+import { isError, type AnkiCardRequest, type DictEntry, type ErrorResponse, type LookupResponse } from '../../shared/api.ts';
+import { lookupCount, rubyTerm } from '../lib/count.ts';
+import { errorMessage, esc, getJson, ok, postJson } from '../lib/util.ts';
 import { blockChars } from './jp-block.ts';
 import { parseTag, splitTags } from './pos.ts';
 
@@ -16,6 +15,15 @@ function sense(gloss: string, n: number): string {
 
 const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆ヵヶ]/;
 const MAX_QUERY = 16;
+/** Lookups remembered, so hovering back over a word answers at once. */
+const CACHE_MAX = 500;
+/** The add-to-Anki button in each state: its label and tooltip. */
+const ANKI_BUTTON = {
+  add: ['+', 'Add to Anki'],
+  busy: ['…', 'Add to Anki'],
+  added: ['✓', 'In Anki'],
+  error: ['✕', 'Could not add'],
+} as const;
 /** A popup that stays up this long counts as one lookup in the history. */
 const DWELL_MS = 700;
 /** Where a card's sentence ends. */
@@ -78,8 +86,7 @@ export class DictionaryPopup {
     const chars = block && blockChars.get(block);
     if (!span || !block || !chars) return; // not on a word: the popup stays
     const i = Number(span.dataset.i);
-    if (!JP_CHAR.test(chars[i] ?? '')) return;
-    if (!this.enabled) return;
+    if (!this.enabled || !JP_CHAR.test(chars[i] ?? '')) return;
 
     // Text from this char onward, skipping line breaks (game text boxes wrap mid-sentence).
     const idx: number[] = [];
@@ -107,7 +114,7 @@ export class DictionaryPopup {
     if (!p) {
       p = getJson<LookupResponse>(`/api/lookup?q=${encodeURIComponent(q)}`);
       this.#cache.set(q, p);
-      if (this.#cache.size > 500) {
+      if (this.#cache.size > CACHE_MAX) {
         const oldest = this.#cache.keys().next().value;
         if (oldest !== undefined) this.#cache.delete(oldest);
       }
@@ -119,10 +126,8 @@ export class DictionaryPopup {
   #countAfterDwell(entry: DictEntry | undefined): void {
     if (!entry) return;
     this.#seenTimer = window.setTimeout(() => {
-      void fetch('/api/lookups', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ term: entry.term, reading: entry.reading, gloss: entry.glosses[0] ?? '' }),
-      }).catch(() => { /* history is a nicety; ignore a failed report */ });
+      postJson('/api/lookups', { term: entry.term, reading: entry.reading, gloss: entry.glosses[0] ?? '' })
+        .catch(() => { /* history is a nicety; ignore a failed report */ });
     }, DWELL_MS);
   }
 
@@ -132,7 +137,7 @@ export class DictionaryPopup {
       <div class="entry" data-i="${n}">
         ${this.ankiEnabled ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
         <span class="dict">${esc(en.dict)}</span>
-        <ruby class="term">${esc(en.term)}${en.reading && en.reading !== en.term ? `<rt>${esc(en.reading)}</rt>` : ''}</ruby>${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
+        <ruby class="term">${rubyTerm(en.term, en.reading)}</ruby>${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
         <div class="anki-err" hidden></div>
         <ol>${en.glosses.map((g, i) => sense(g, i + 1)).join('')}</ol>
       </div>`).join('');
@@ -150,9 +155,8 @@ export class DictionaryPopup {
   /** Mark entries whose card already exists in Anki. */
   async #markExisting(token: number, entries: DictEntry[]): Promise<void> {
     try {
-      const out = await getJson<{ canAdd: boolean[] } | ErrorResponse>('/api/anki/check', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entries: entries.map((e) => ({ term: e.term, reading: e.reading })) }),
+      const out = await postJson<{ canAdd: boolean[] } | ErrorResponse>('/api/anki/check', {
+        entries: entries.map((e) => ({ term: e.term, reading: e.reading })),
       });
       if (isError(out) || token !== this.#token) return;
       out.canAdd.forEach((can, n) => {
@@ -161,11 +165,10 @@ export class DictionaryPopup {
     } catch { /* Anki closed: leave the buttons as they are */ }
   }
 
-  #setButton(btn: HTMLButtonElement | null, state: 'add' | 'busy' | 'added' | 'error'): void {
+  #setButton(btn: HTMLButtonElement | null, state: keyof typeof ANKI_BUTTON): void {
     if (!btn) return;
     btn.dataset.state = state;
-    btn.textContent = state === 'added' ? '✓' : state === 'error' ? '✕' : state === 'busy' ? '…' : '+';
-    btn.title = state === 'added' ? 'In Anki' : state === 'error' ? 'Could not add' : 'Add to Anki';
+    [btn.textContent, btn.title] = ANKI_BUTTON[state];
   }
 
   async #addToAnki(btn: HTMLButtonElement): Promise<void> {
@@ -183,10 +186,7 @@ export class DictionaryPopup {
     const image = ctx && this.screenshot?.(ctx.block);
     if (image) card.image = image;
     try {
-      const out = await getJson<{ noteId: number } | ErrorResponse>('/api/anki/add', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(card),
-      });
-      if (isError(out)) throw new Error(out.error);
+      ok(await postJson<{ noteId: number } | ErrorResponse>('/api/anki/add', card));
       this.#setButton(btn, 'added');
     } catch (e) {
       this.#setButton(btn, 'error');

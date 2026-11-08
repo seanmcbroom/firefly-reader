@@ -1,25 +1,18 @@
 // Dictionaries panel (add / remove Yomitan zips) and the "no dictionary installed" banner.
-import { isError, type DictsResponse, type ErrorResponse } from '../../shared/api.ts';
-import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
+import type { DictsResponse, ErrorResponse } from '../../shared/api.ts';
+import { $, errorMessage, esc, flash, getJson, ok } from '../lib/util.ts';
 
 export class DictPanel {
-  readonly #panel: HTMLElement;
-  readonly #list: HTMLElement;
-  readonly #banner: HTMLElement;
-  readonly #bannerText: HTMLElement;
-  readonly #button: HTMLElement;
-  readonly #input: HTMLInputElement;
+  readonly #panel = $('#dict-panel');
+  readonly #list = $('#dict-list');
+  readonly #banner = $('#dict-banner');
+  readonly #bannerText = $('#dict-banner-text');
+  readonly #button = $('#btn-dicts');
+  readonly #input = $<HTMLInputElement>('#dict-file');
   #state: DictsResponse = { items: [], building: [] };
   #uploading: string[] = [];
 
   constructor() {
-    this.#panel = $('#dict-panel');
-    this.#list = $('#dict-list');
-    this.#banner = $('#dict-banner');
-    this.#bannerText = $('#dict-banner-text');
-    this.#button = $('#btn-dicts');
-    this.#input = $<HTMLInputElement>('#dict-file');
-
     this.#button.addEventListener('click', () => this.toggle());
     $('#dict-banner-add').addEventListener('click', () => this.open());
     $('#dict-pick').addEventListener('click', () => this.#input.click());
@@ -42,9 +35,7 @@ export class DictPanel {
     this.#render();
   }
 
-  get isOpen(): boolean { return !this.#panel.hidden; }
   open(): void { this.#panel.hidden = false; }
-  close(): void { this.#panel.hidden = true; }
   toggle(): void { this.#panel.hidden = !this.#panel.hidden; }
 
   get empty(): boolean { return this.#state.items.length === 0 && this.#state.building.length === 0; }
@@ -60,8 +51,7 @@ export class DictPanel {
       this.#uploading.push(file.name);
       this.#render();
       try {
-        const res = await fetch(`/api/dicts?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file });
-        if (!res.ok) throw new Error(((await res.json()) as ErrorResponse).error);
+        ok(await getJson<{ id: string } | ErrorResponse>(`/api/dicts?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }));
       } catch (e) {
         flash(`${file.name}: ${errorMessage(e)}`, true);
       } finally {
@@ -72,9 +62,11 @@ export class DictPanel {
   }
 
   async #remove(id: string): Promise<void> {
-    const out = await getJson<DictsResponse | ErrorResponse>(`/api/dicts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (isError(out)) flash(out.error, true);
-    else this.set(out);
+    try {
+      this.set(ok(await getJson<DictsResponse | ErrorResponse>(`/api/dicts?id=${encodeURIComponent(id)}`, { method: 'DELETE' })));
+    } catch (e) {
+      flash(`Could not remove: ${errorMessage(e)}`, true);
+    }
   }
 
   #render(): void {

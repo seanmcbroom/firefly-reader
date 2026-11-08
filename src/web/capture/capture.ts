@@ -3,6 +3,9 @@
 /** Pseudo-source: no video; the native overlay helper captures the real screen. */
 export const DESKTOP_SOURCE = 'desktop';
 
+/** Size of the grayscale thumbnail auto-read compares between frames. */
+const THUMB_W = 160, THUMB_H = 40;
+
 export interface GrabOptions {
   /** Normalized 0..1 crop rectangle; whole frame if omitted. */
   crop?: Region | null;
@@ -41,22 +44,25 @@ export class Capture {
     return cameras;
   }
 
+  /** Open a capture card (by deviceId) at up to 1080p30 and show it, releasing the previous one. */
   async useCamera(deviceId: string): Promise<void> {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
     });
-    this.#setStream(stream, deviceId);
+    this.#stopStream();
+    this.#video.srcObject = stream;
+    this.source = deviceId;
   }
 
   /** Desktop overlay mode: release the camera so other apps can use it. */
   useDesktop(): void {
-    const old = this.#video.srcObject;
-    if (old instanceof MediaStream) old.getTracks().forEach((t) => t.stop());
+    this.#stopStream();
     this.#video.srcObject = null;
     this.source = DESKTOP_SOURCE;
   }
 
+  /** The current frame (or a crop of it) on a new canvas, scaled as asked. Throws before the first frame. */
   grab({ crop, minHeight, maxLong }: GrabOptions = {}): HTMLCanvasElement {
     const v = this.#video;
     const vw = v.videoWidth, vh = v.videoHeight;
@@ -80,10 +86,11 @@ export class Capture {
   }
 
   /** Small grayscale copy of `crop` (0..1 of the frame), for cheap change detection. Null until a frame exists. */
-  thumbnail(crop: Region, w = 160, h = 40): Uint8Array | null {
+  thumbnail(crop: Region): Uint8Array | null {
     const v = this.#video;
+    const w = THUMB_W, h = THUMB_H;
     if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return null;
-    if (!this.#thumb || this.#thumb.canvas.width !== w || this.#thumb.canvas.height !== h) {
+    if (!this.#thumb) {
       const canvas = document.createElement('canvas');
       canvas.width = w;
       canvas.height = h;
@@ -100,16 +107,15 @@ export class Capture {
     return out;
   }
 
-  #setStream(stream: MediaStream, source: string): void {
+  #stopStream(): void {
     const old = this.#video.srcObject;
     if (old instanceof MediaStream) old.getTracks().forEach((t) => t.stop());
-    this.#video.srcObject = stream;
-    this.source = source;
   }
 }
 
-export function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+/** Encode a canvas as an image file (e.g. image/png). */
+export function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not encode frame'))), type, quality);
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not encode frame'))), type);
   });
 }

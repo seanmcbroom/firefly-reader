@@ -1,9 +1,12 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
-import type { LookupItem, ServerEvent } from '../../shared/api.ts';
-import { lookupCount } from '../lib/count.ts';
-import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
+import type { ErrorResponse, LookupItem, ServerEvent } from '../../shared/api.ts';
+import { lookupCount, rubyTerm } from '../lib/count.ts';
+import { $, errorMessage, esc, flash, getJson, ok } from '../lib/util.ts';
 
 type Sort = 'recent' | 'most';
+
+/** "Clear all" waits this long for the confirming second click. */
+const CONFIRM_MS = 4000;
 
 function ago(t: number): string {
   const s = Math.max(0, (Date.now() - t) / 1000);
@@ -18,13 +21,14 @@ export class LookupList {
   onCount: ((n: number) => void) | null = null;
 
   readonly #list = $('#lookup-list');
+  readonly #sortBar = $('#lookup-sort');
   readonly #clear = $('#btn-clear-lookups');
   readonly #items = new Map<string, LookupItem>();
   #sort: Sort = 'recent';
   #confirming = 0;
 
   constructor() {
-    $('#lookup-sort').addEventListener('click', (e) => {
+    this.#sortBar.addEventListener('click', (e) => {
       const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-sort]') : null;
       if (!b) return;
       this.#sort = b.dataset.sort === 'most' ? 'most' : 'recent';
@@ -63,22 +67,23 @@ export class LookupList {
 
   async #remove(key: string): Promise<void> {
     try {
-      await fetch(`/api/lookups?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+      ok(await getJson<object | ErrorResponse>(`/api/lookups?key=${encodeURIComponent(key)}`, { method: 'DELETE' }));
     } catch (e) {
       flash(`Could not remove: ${errorMessage(e)}`, true);
     }
   }
 
-  /** Two clicks: the first arms the button, the second within 4 s clears everything. */
+  /** Two clicks: the first arms the button, the second within CONFIRM_MS clears everything. */
   #clearAll(): void {
     if (!this.#items.size) return;
     if (!this.#confirming) {
       this.#clear.textContent = 'Click again to clear';
-      this.#confirming = window.setTimeout(() => this.#disarm(), 4000);
+      this.#confirming = window.setTimeout(() => this.#disarm(), CONFIRM_MS);
       return;
     }
     this.#disarm();
-    void fetch('/api/lookups', { method: 'DELETE' }).catch((e: unknown) => flash(`Could not clear: ${errorMessage(e)}`, true));
+    getJson<object | ErrorResponse>('/api/lookups', { method: 'DELETE' }).then(ok)
+      .catch((e: unknown) => flash(`Could not clear: ${errorMessage(e)}`, true));
   }
 
   #disarm(): void {
@@ -90,13 +95,11 @@ export class LookupList {
   #render(): void {
     const rows = [...this.#items.values()];
     rows.sort(this.#sort === 'most' ? (a, b) => b.count - a.count || b.last - a.last : (a, b) => b.last - a.last);
-    document.querySelectorAll<HTMLElement>('#lookup-sort [data-sort]').forEach((b) => b.classList.toggle('on', b.dataset.sort === this.#sort));
+    this.#sortBar.querySelectorAll<HTMLElement>('[data-sort]').forEach((b) => b.classList.toggle('on', b.dataset.sort === this.#sort));
     this.#list.innerHTML = rows.length
       ? rows.map((r) => `
         <div class="lookup">
-          <div class="lk-head">
-            <ruby class="lk-term">${esc(r.term)}${r.reading && r.reading !== r.term ? `<rt>${esc(r.reading)}</rt>` : ''}</ruby>
-          </div>
+          <div class="lk-head"><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
           <div class="lk-side">
             <button class="lk-x" data-remove="${esc(r.key)}" title="Remove from history" aria-label="Remove ${esc(r.term)}">✕</button>
             ${lookupCount(r.count)}

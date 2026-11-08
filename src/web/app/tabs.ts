@@ -4,20 +4,27 @@ import type { LookupList } from '../panes/lookups.ts';
 
 export type Tab = 'lines' | 'lookups';
 
+/** localStorage key for the tab camera mode last showed. */
+const TAB_KEY = 'tab';
+
 export class Tabs {
   readonly #lookups: LookupList;
-  #cameraTab: Tab = store.get<Tab>('tab', 'lines');
+  readonly #tabs = document.querySelectorAll<HTMLElement>('.tab');
+  readonly #badge = $('#lookup-count');
+  readonly #history = $('#history');
+  readonly #lookupList = $('#lookups');
+  readonly #clearHistory = $('#btn-clear-history');
+  #cameraTab: Tab = store.get<Tab>(TAB_KEY, 'lines');
 
   constructor(lookups: LookupList) {
     this.#lookups = lookups;
-    document.querySelector('.tabs')?.addEventListener('click', (e) => {
+    $('.tabs').addEventListener('click', (e) => {
       const t = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-tab]') : null;
       if (t) this.show(t.dataset.tab === 'lookups' ? 'lookups' : 'lines');
     });
     lookups.onCount = (n) => {
-      const badge = $('#lookup-count');
-      badge.textContent = String(n);
-      badge.hidden = n === 0;
+      this.#badge.textContent = String(n);
+      this.#badge.hidden = n === 0;
     };
   }
 
@@ -25,11 +32,11 @@ export class Tabs {
   get cameraTab(): Tab { return this.#cameraTab; }
 
   show(tab: Tab): void {
-    if (document.body.classList.contains('desktop-mode') === false) { this.#cameraTab = tab; store.set('tab', tab); }
-    $('#history').hidden = tab !== 'lines';
-    $('#lookups').hidden = tab !== 'lookups';
-    $('#btn-clear-history').hidden = tab !== 'lines';
-    document.querySelectorAll<HTMLElement>('.tab').forEach((t) => {
+    if (!document.body.classList.contains('desktop-mode')) { this.#cameraTab = tab; store.set(TAB_KEY, tab); }
+    this.#history.hidden = tab !== 'lines';
+    this.#lookupList.hidden = tab !== 'lookups';
+    this.#clearHistory.hidden = tab !== 'lines';
+    this.#tabs.forEach((t) => {
       const on = t.dataset.tab === tab;
       t.classList.toggle('on', on);
       t.setAttribute('aria-selected', String(on));

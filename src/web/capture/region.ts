@@ -1,6 +1,6 @@
 // Drag-to-select OCR region drawn on a canvas over the video. One saved region per source.
-import type { Region } from './capture.ts';
 import { store } from '../lib/util.ts';
+import type { Region } from './capture.ts';
 
 interface Drag { x0: number; y0: number; x1: number; y1: number }
 
@@ -53,12 +53,12 @@ export class RegionSelector {
     this.#hint.hidden = Boolean(r);
     if (!r) return;
     const x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H;
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; // dim everything outside the region
     ctx.fillRect(0, 0, W, y);
     ctx.fillRect(0, y + h, W, H - y - h);
     ctx.fillRect(0, y, x, h);
     ctx.fillRect(x + w, y, W - x - w, h);
-    ctx.strokeStyle = '#ffe14d'; // the highlighter yellow, so it reads on any video
+    ctx.strokeStyle = '#ffe14d'; // --vt-hl in style.css (a canvas can't read the token), so it reads on any video
     ctx.lineWidth = 2 * devicePixelRatio;
     ctx.strokeRect(x, y, w, h);
   }

@@ -8,8 +8,8 @@
 // models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them if missing.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
-import { DEFAULT_MAX_DIM, type OcrEngine } from './engine.ts';
+import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
+import type { OcrEngine } from './engine.ts';
 import { decodeImage, type Raster } from './image.ts';
 
 export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;

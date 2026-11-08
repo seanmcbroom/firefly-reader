@@ -1,8 +1,8 @@
 // Manages one persistent PowerShell process running native/ocr.ps1 (Windows.Media.Ocr).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import readline from 'node:readline';
-import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
-import { DEFAULT_MAX_DIM, type OcrEngine } from './engine.ts';
+import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
+import type { OcrEngine } from './engine.ts';
 
 interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
 interface RawWord { t: string; x: number; y: number; w: number; h: number }

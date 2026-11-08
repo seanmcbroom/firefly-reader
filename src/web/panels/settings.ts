@@ -1,7 +1,9 @@
-// Settings sheet. For now: Anki (where cards go and what goes on them).
-import type { AnkiConfig, AnkiSettingsResponse, AnkiStatusResponse, ErrorResponse, OcrSettingsResponse, ServerEvent } from '../../shared/api.ts';
-import { isError } from '../../shared/api.ts';
-import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
+// Settings sheet: the Desktop overlay (free cursor, read strip), the text reader (engine, MeikiOCR models) and Anki.
+import {
+  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ErrorResponse, type OcrSettingsResponse,
+  type OverlaySettingsResponse, type ServerEvent,
+} from '../../shared/api.ts';
+import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
 
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
@@ -40,27 +42,17 @@ export class SettingsPanel {
     $('#anki-save').addEventListener('click', () => { void this.#save(); });
     this.#model.addEventListener('change', () => { void this.#loadFields(this.#model.value, true); });
     this.#ocrEngine.addEventListener('change', () => { void this.#setEngine(this.#ocrEngine.value); });
-    this.#readHeight.addEventListener('change', () => {
-      void fetch('/api/overlay/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ readHeight: Number(this.#readHeight.value) }),
-      }).catch((e: unknown) => flash(`Could not save: ${errorMessage(e)}`, true));
-    });
-    this.#freeCursor.addEventListener('change', () => {
-      void fetch('/api/overlay/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ freeCursor: this.#freeCursor.value }),
-      }).catch((e: unknown) => flash(`Could not save: ${errorMessage(e)}`, true));
-    });
+    this.#readHeight.addEventListener('change', () => { void this.#saveOverlay({ readHeight: Number(this.#readHeight.value) }); });
+    this.#freeCursor.addEventListener('change', () => { void this.#saveOverlay({ freeCursor: this.#freeCursor.value }); });
     this.#ocrDownload.addEventListener('click', () => {
       this.#ocrDownload.disabled = true;
       this.#ocrProgress.textContent = 'Starting…';
-      void fetch('/api/ocr/models', { method: 'POST' });
+      fetch('/api/ocr/models', { method: 'POST' }).catch((e: unknown) => flash(`Could not start the download: ${errorMessage(e)}`, true));
     });
   }
 
-  get isOpen(): boolean { return !this.#panel.hidden; }
-
   toggle(): void {
-    if (this.isOpen) { this.#panel.hidden = true; return; }
+    if (!this.#panel.hidden) { this.#panel.hidden = true; return; }
     document.querySelectorAll<HTMLElement>('.sheet').forEach((s) => { s.hidden = true; });
     this.#panel.hidden = false;
     void this.refresh();
@@ -75,13 +67,25 @@ export class SettingsPanel {
     } else if (ev.type === 'ocr-engine') void this.#refreshOcr();
   }
 
+  async #saveOverlay(patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>): Promise<void> {
+    try {
+      ok(await postJson<OverlaySettingsResponse | ErrorResponse>('/api/overlay/settings', patch));
+    } catch (e) {
+      flash(`Could not save: ${errorMessage(e)}`, true);
+    }
+  }
+
+  async #refreshOverlay(): Promise<void> {
+    try {
+      const o = await getJson<OverlaySettingsResponse>('/api/overlay/settings');
+      this.#freeCursor.value = o.freeCursor;
+      this.#readHeight.value = String(o.readHeight);
+    } catch { /* keep the defaults shown */ }
+  }
+
   async #setEngine(engine: string): Promise<void> {
     try {
-      const out = await getJson<OcrSettingsResponse | ErrorResponse>('/api/ocr/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine }),
-      });
-      if (isError(out)) throw new Error(out.error);
-      this.#renderOcr(out);
+      this.#renderOcr(ok(await postJson<OcrSettingsResponse | ErrorResponse>('/api/ocr/settings', { engine })));
     } catch (e) {
       flash(`Could not switch: ${errorMessage(e)}`, true);
     }
@@ -93,7 +97,7 @@ export class SettingsPanel {
 
   #renderOcr(s: OcrSettingsResponse): void {
     this.#ocrEngine.value = s.engine;
-    const label = s.engine === 'meiki' ? 'MeikiOCR' : 'Windows OCR';
+    const label = ENGINE_LABEL[s.engine];
     this.#ocrState.className = s.ready ? 'ok' : s.error ? 'bad' : '';
     this.#ocrState.textContent = s.ready ? `${label} is ready.` : (s.error ?? `Starting ${label}…`);
     // The download block is only relevant while MeikiOCR is the chosen engine and not yet set up.
@@ -107,9 +111,10 @@ export class SettingsPanel {
     this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
   }
 
+  /** Reload everything the sheet shows: overlay settings, the text reader, and Anki's state and settings. */
   async refresh(): Promise<void> {
     void this.#refreshOcr();
-    void getJson<{ freeCursor: string; readHeight: number }>('/api/overlay/settings').then((o) => { this.#freeCursor.value = o.freeCursor; this.#readHeight.value = String(o.readHeight); }).catch(() => { /* keep the default */ });
+    void this.#refreshOverlay();
     this.#state.textContent = 'Checking Anki…';
     try {
       const [settings, status] = await Promise.all([
@@ -161,14 +166,10 @@ export class SettingsPanel {
       if (i.value.trim()) fields[i.dataset.field ?? ''] = i.value.trim();
     });
     try {
-      const out = await getJson<AnkiSettingsResponse | ErrorResponse>('/api/anki/settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          deck: this.#deck.value, model: this.#model.value, fields,
-          tags: this.#tags.value.split(',').map((t) => t.trim()).filter(Boolean), allowDuplicates: this.#dupes.checked,
-        }),
-      });
-      if (isError(out)) throw new Error(out.error);
+      const out = ok(await postJson<AnkiSettingsResponse | ErrorResponse>('/api/anki/settings', {
+        deck: this.#deck.value, model: this.#model.value, fields,
+        tags: this.#tags.value.split(',').map((t) => t.trim()).filter(Boolean), allowDuplicates: this.#dupes.checked,
+      }));
       this.#config = out.config;
       flash(out.configured ? 'Anki settings saved. Entries now have a + button.' : 'Anki settings saved. Pick a deck, a note type and at least one field to turn on the + button.');
       this.onSaved?.(out.configured);

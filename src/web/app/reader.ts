@@ -1,17 +1,30 @@
 // Capture-card actions: read the text region (by hand or auto-read) and describe the scene.
-import { isError, type DescribeRequest, type DescribeResponse, type OcrResponse } from '../../shared/api.ts';
+import type { DescribeRequest, DescribeResponse, OcrResponse } from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
 import { DESKTOP_SOURCE, canvasToBlob, type Capture } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { errorMessage, flash, getJson, store } from '../lib/util.ts';
+import { errorMessage, flash, getJson, ok, postJson, store } from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
 import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { StatusBar } from './status.ts';
 
-/** Auto OCR upscales short text less than a manual OCR (240 px): OCR time grows with pixel count, and lag matters more. */
+/** A manual read upscales short crops to at least this height, which helps OCR with small text. */
+const MANUAL_MIN_HEIGHT = 240;
+/** Auto OCR upscales less: OCR time grows with pixel count, and lag matters more. */
 const AUTO_MIN_HEIGHT = 160;
+/** Long side of the frame kept for an Anki card's screenshot, and its JPEG quality. */
+const CARD_FRAME_LONG = 1280;
+const CARD_JPEG_QUALITY = 0.82;
+/** Long side of the frame sent to Describe, and its JPEG quality. */
+const DESCRIBE_LONG = 1568;
+const DESCRIBE_JPEG_QUALITY = 0.85;
+/** localStorage key for whether auto-read is on in camera mode. */
+const AUTO_KEY = 'autoOcr:camera';
+
+/** Shown when a read is asked for in fullscreen before a region exists (the region is dragged outside fullscreen). */
+export const MARK_REGION_FULLSCREEN = 'Mark the text region first (leave fullscreen with Esc)';
 
 const inFullscreen = (): boolean => document.body.classList.contains('fs');
 
@@ -33,7 +46,7 @@ export class Reader {
   #busyOcr = false;
   #busyDescribe = false;
   #lastFrame: HTMLCanvasElement | null = null;
-  #autoPref = store.get<boolean>('autoOcr:camera', false);
+  #autoPref = store.get<boolean>(AUTO_KEY, false);
 
   constructor(deps: ReaderDeps) {
     this.#d = deps;
@@ -44,8 +57,10 @@ export class Reader {
       onChanging: () => { videoText.clear(); popup.hide(); },
       onSettled: () => this.read(true),
     });
-    /** Card screenshots exist for text read from the video (not for old lines in the Lines pane). */
-    popup.screenshot = (block) => (block.closest('#video-text') && this.#lastFrame ? this.#lastFrame.toDataURL('image/jpeg', 0.82).split(',')[1] : undefined);
+    // Card screenshots exist for text read from the video (not for old lines in the Lines pane).
+    popup.screenshot = (block) => (block.closest('#video-text') && this.#lastFrame
+      ? this.#lastFrame.toDataURL('image/jpeg', CARD_JPEG_QUALITY).split(',')[1]
+      : undefined);
   }
 
   /** Read the saved region. `quiet` (auto OCR) skips the "no text" / "same text" messages and the busy button state. */
@@ -54,7 +69,7 @@ export class Reader {
     const { capture, regions, videoText, history, status, buttons } = this.#d;
     const region = regions.region;
     if (!region) {
-      if (!quiet) flash(inFullscreen() ? 'Mark the text region first (leave fullscreen with Esc)' : 'Drag on the video to mark the text region first');
+      if (!quiet) flash(inFullscreen() ? MARK_REGION_FULLSCREEN : 'Drag on the video to mark the text region first');
       return;
     }
     this.#busyOcr = true;
@@ -62,13 +77,12 @@ export class Reader {
     const generation = this.auto.generation;
     try {
       const t0 = performance.now();
-      const canvas = capture.grab({ crop: region, minHeight: quiet ? AUTO_MIN_HEIGHT : 240, maxLong: status.maxDim });
-      if (capture.source !== DESKTOP_SOURCE) this.#lastFrame = capture.grab({ maxLong: 1280 }); // the card screenshot: the frame the text was read from
+      const canvas = capture.grab({ crop: region, minHeight: quiet ? AUTO_MIN_HEIGHT : MANUAL_MIN_HEIGHT, maxLong: status.maxDim });
+      if (capture.source !== DESKTOP_SOURCE) this.#lastFrame = capture.grab({ maxLong: CARD_FRAME_LONG }); // the card screenshot: the frame the text was read from
       const png = await canvasToBlob(canvas, 'image/png');
       const t1 = performance.now();
-      const out = await getJson<OcrResponse>('/api/ocr', { method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } });
+      const out = ok(await getJson<OcrResponse>('/api/ocr', { method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } }));
       const t2 = performance.now();
-      if (isError(out)) throw new Error(out.error);
       // The text moved on (or the region changed) while we were reading: drop this result, the next settle reads again.
       if (quiet && (generation !== this.auto.generation || regions.region !== region)) return;
       if (capture.source !== DESKTOP_SOURCE) videoText.show(out, region); // hover the text right on the video
@@ -84,6 +98,7 @@ export class Reader {
     }
   }
 
+  /** Send the whole frame (and the last line read) to Claude and show the description in the Scene panel. */
   async describe(): Promise<void> {
     if (this.#busyDescribe) return;
     const { capture, scene, history, buttons } = this.#d;
@@ -91,14 +106,9 @@ export class Reader {
     buttons.describe.disabled = true;
     scene.loading();
     try {
-      const dataUrl = capture.grab({ maxLong: 1568 }).toDataURL('image/jpeg', 0.85);
+      const dataUrl = capture.grab({ maxLong: DESCRIBE_LONG }).toDataURL('image/jpeg', DESCRIBE_JPEG_QUALITY);
       const body: DescribeRequest = { image: dataUrl.split(',')[1] ?? '', mediaType: 'image/jpeg', context: history.lastText };
-      const out = await getJson<DescribeResponse>('/api/describe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (isError(out)) throw new Error(out.error);
+      const out = ok(await postJson<DescribeResponse>('/api/describe', body));
       scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
     } catch (e) {
       scene.error(errorMessage(e));
@@ -116,9 +126,10 @@ export class Reader {
     this.auto.setActive(this.#autoPref && capture.source !== null && capture.source !== DESKTOP_SOURCE);
   }
 
+  /** Turn camera-mode auto-read on or off (remembered across launches). */
   toggleAuto(): void {
     this.#autoPref = !this.#autoPref;
-    store.set('autoOcr:camera', this.#autoPref);
+    store.set(AUTO_KEY, this.#autoPref);
     this.syncAuto();
     flash(this.#autoPref ? (this.#d.regions.region ? 'Auto-read on' : 'Auto-read on. Mark the text region first.') : 'Auto-read off');
   }

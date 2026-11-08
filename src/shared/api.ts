@@ -73,6 +73,9 @@ export interface AnkiCardRequest {
   image?: string;
 }
 
+/** Largest image side a text reader accepts unless it says otherwise. */
+export const DEFAULT_MAX_DIM = 10000;
+
 /** The text readers: Windows' built-in OCR or MeikiOCR. */
 export type OcrEngineName = 'windows' | 'meiki';
 
