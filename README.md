@@ -14,7 +14,7 @@ Idle cost is close to zero. Nothing runs until you press a key.
    - **Installer:** `Yomiberry-<version>-setup.exe`. It installs for your user only (no admin rights) and adds a Start menu entry. It can also add a desktop shortcut and start Yomiberry with Windows.
    - **Portable zip:** `Yomiberry-<version>-portable.zip`. Unzip it anywhere and run `Yomiberry.exe`.
 2. Start Yomiberry. It opens its window and puts a blueberry in the tray. Closing the window leaves it running, so the hotkeys keep working. Click the tray icon to reopen the window, or right-click it to quit.
-3. Dictionary: add Yomitan `.zip` files (e.g. Jitendex, JMdict) from the **Dictionaries** panel, or drop them into the `dict` folder (tray menu > **Open data folder**).
+3. Dictionary: on first start Yomiberry offers **Jitendex**, a free Japanese–English dictionary (JMdict with Tatoeba example sentences, CC BY-SA 4.0): click **Download Jitendex** (about 40 MB, 170 MB on disk once set up). Its popups show what Jitendex has: grouped senses with their tags, explanations and notes, language of origin, clickable See also and Antonym links, example sentences and the spelling table. **Update** in the **Dictionaries** panel checks for a newer revision (Jitendex is updated monthly). You can also add other Yomitan `.zip` files there, or drop them into the `dict` folder (tray menu > **Open data folder**). Example sentences and the spelling table can be hidden under **Settings > Dictionary popup**.
 4. Text reader: MeikiOCR is bundled; pick it under **Settings > Text reader**. The Windows reader needs Windows' Japanese OCR component. If the status bar says it's missing, run this in an **admin** PowerShell:
    ```powershell
    Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
@@ -71,4 +71,4 @@ scripts/package.ts     the release build; installer/yomiberry.iss is the Inno Se
 
 - Some capture cards can only be opened by one app at a time. If the device won't open, close OBS or use OBS's Virtual Camera as the source.
 - PC-game hotkeys are global; capture-card mode uses page-level keys that only work while the Yomiberry window is focused.
-- The first start with a large dictionary builds a cache in `dict/.cache/` (about 12 s for Jitendex); later starts take about 2 s.
+- The first start with a large dictionary builds a cache in `dict/.cache/` (about 15 s for Jitendex); later starts take about 2 s.
