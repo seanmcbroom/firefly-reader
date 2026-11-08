@@ -142,6 +142,8 @@ static partial class Program
         object gl, rs;
         entry["glosses"] = e.TryGetValue("glosses", out gl) ? gl : new object[0];
         if (e.TryGetValue("reasons", out rs)) entry["reasons"] = rs;
+        object secs;
+        if (e.TryGetValue("sections", out secs)) entry["sections"] = secs; // merged dictionaries: the card keeps them apart
         var card = new Dictionary<string, object>();
         card["entry"] = entry; card["sentence"] = sentenceText; card["start"] = sentenceStart; card["len"] = sentenceLen;
         if (lastShot != null) card["image"] = JpegBase64(lastShot, 1280, 82);

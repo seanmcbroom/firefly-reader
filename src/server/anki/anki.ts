@@ -35,12 +35,14 @@ function tokens(card: AnkiCardRequest, media: string | null): Record<string, str
   const sentence = s
     ? `${escapeHtml(s.slice(0, start))}${end > start ? `<b>${escapeHtml(s.slice(start, end))}</b>` : ''}${escapeHtml(s.slice(end))}`
     : '';
-  const glossary = entry.glosses.length
-    ? `<ol>${entry.glosses.map((g) => {
-      const { tags, text } = splitGloss(g);
-      return `<li>${tags ? `<i>(${escapeHtml(tags)})</i> ` : ''}${escapeHtml(text)}</li>`;
-    }).join('')}</ol>`
-    : '';
+  const list = (glosses: string[]): string => `<ol>${glosses.map((g) => {
+    const { tags, text } = splitGloss(g);
+    return `<li>${tags ? `<i>(${escapeHtml(tags)})</i> ` : ''}${escapeHtml(text)}</li>`;
+  }).join('')}</ol>`;
+  // A merged entry keeps each dictionary's senses under its name, as in the popup.
+  const glossary = entry.sections && entry.sections.length > 1
+    ? entry.sections.map((s) => `<div><b>${escapeHtml(s.dict)}</b>${list(s.glosses)}</div>`).join('')
+    : entry.glosses.length ? list(entry.glosses) : '';
   return {
     expression: escapeHtml(entry.term),
     reading: escapeHtml(entry.reading),

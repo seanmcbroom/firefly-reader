@@ -65,7 +65,7 @@ export interface AnkiSettingsResponse { config: AnkiConfig; configured: boolean 
 export interface AnkiStatusResponse { connected: boolean; version?: number; decks: string[]; models: string[]; error?: string }
 /** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
 export interface AnkiCardRequest {
-  entry: { term: string; reading: string; glosses: string[]; dict: string; reasons?: string[] };
+  entry: { term: string; reading: string; glosses: string[]; dict: string; reasons?: string[]; sections?: DictSection[] };
   sentence?: string;
   start?: number;
   len?: number;
@@ -112,7 +112,15 @@ export interface DictEntry {
   reasons?: string[];
   /** How many times this word has been looked up before (0/absent when never). */
   seen?: number;
+  /**
+   * Set when entries with the same headword and reading from several dictionaries were merged into this one: the glosses of
+   * each dictionary, in order. `glosses` then holds all of them and `dict` the dictionary names joined.
+   */
+  sections?: DictSection[];
 }
+
+/** One dictionary's part of a merged entry. */
+export interface DictSection { dict: string; glosses: string[] }
 
 export interface LookupResponse {
   matched: string;

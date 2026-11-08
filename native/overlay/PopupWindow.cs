@@ -42,6 +42,8 @@ class PopupWindow : LayeredForm
     public int[] AddState = new int[0];
     public string[] AddError = new string[0];
     int popupMaxH;
+    bool placedAbove; // the popup sits above the word (not enough room below); anchorEdge is then its bottom, else its top
+    int anchorEdge;
     public Action<int> OnAdd;
 
     public PopupWindow() : base(false)
@@ -147,13 +149,19 @@ class PopupWindow : LayeredForm
         int maxH = (int)(screen.Height * 0.6);
         string capH = Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
         if (capH != null) maxH = (int)(int.Parse(capH) * u);
-        popupMaxH = maxH;
-        viewH = Math.Min(contentH, maxH);
+        // Below the word whenever a useful amount fits there (it scrolls), so the line being read stays visible and the popup
+        // does not jump from below to above as you scan; above only when the space below is too small and there is more above.
+        int gap = (int)(6 * u);
+        int below = screen.Bottom - 8 - (anchor.Bottom + gap), above = anchor.Top - gap - (screen.Top + 8);
+        int useful = Math.Min(Math.Min(contentH, maxH), (int)(200 * u));
+        placedAbove = below < useful && above > below;
+        anchorEdge = placedAbove ? anchor.Top - gap : anchor.Bottom + gap;
+        popupMaxH = Math.Max((int)(60 * u), Math.Min(maxH, placedAbove ? above : below));
+        viewH = Math.Min(contentH, popupMaxH);
         scrollY = 0; hoverButton = -1; Cursor = Cursors.Default;
         int x = Math.Max(screen.Left + 8, Math.Min(anchor.Left, screen.Right - cardW - 8));
-        int y = anchor.Bottom + (int)(6 * u);
-        if (y + viewH > screen.Bottom - 8) y = Math.Max(screen.Top + 8, anchor.Top - viewH - (int)(6 * u));
-        cardOrigin = new Point(x, y);
+        cardOrigin = new Point(x, placedAbove ? anchorEdge - viewH : anchorEdge);
+        int y = cardOrigin.Y;
         Compose();
         Pin(new Rectangle(x, y, cardW, viewH));
         if (Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_CAPTURE") != null)
@@ -186,6 +194,7 @@ class PopupWindow : LayeredForm
         using (var g = Graphics.FromImage(tmp)) contentH = PaintContent(g, false);
         viewH = Math.Min(contentH, popupMaxH);
         scrollY = Math.Min(scrollY, Math.Max(0, contentH - viewH));
+        if (placedAbove) cardOrigin = new Point(cardOrigin.X, anchorEdge - viewH); // grow upwards, away from the word
         pinned = new Rectangle(cardOrigin.X, cardOrigin.Y, cardW, viewH);
         Compose();
     }
@@ -301,8 +310,11 @@ class PopupWindow : LayeredForm
                     if (draw) DrawAddButton(g, buttons[e], e);
                     right = buttons[e].Left - 8 * u;
                 }
+                object secsObj;
+                object[] sections = en.TryGetValue("sections", out secsObj) ? secsObj as object[] : null;
+                bool merged = sections != null && sections.Length > 1; // one headword from several dictionaries
                 string dict = Str(en, "dict");
-                if (dict.Length > 0)
+                if (!merged && dict.Length > 0)
                 {
                     var ds = g.MeasureString(dict, fSmall, 100000, sfLine);
                     if (pad + headW + 16 * u + ds.Width < right && draw) g.DrawString(dict, fSmall, muted, right - ds.Width, y + 8 * u, sfLine);
@@ -337,57 +349,92 @@ class PopupWindow : LayeredForm
                     y += 22 * u;
                 }
 
-                object gl;
-                int n = 0;
-                if (en.TryGetValue("glosses", out gl) && gl is object[])
-                    foreach (object o in (object[])gl)
+                if (merged)
+                {
+                    // Each dictionary under its own labelled band, its senses numbered from 1.
+                    foreach (object so in sections)
                     {
-                        n++;
-                        string raw = o == null ? "" : o.ToString(), tags = "", text = raw;
-                        if (raw.StartsWith("["))
-                        {
-                            int close = raw.IndexOf(']');
-                            if (close > 0) { tags = raw.Substring(1, close - 1); text = raw.Substring(close + 1).TrimStart(); }
-                        }
-                        float tx = pad + 24 * u;
-                        if (tags.Length > 0)
-                        {
-                            // Part-of-speech chips: flush left with the sense numbers, coloured by group, wrapping when they run out of room.
-                            float cx = pad;
-                            foreach (string tag in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
-                            {
-                                var tsz = g.MeasureString(tag, fSmall, 100000, sfLine);
-                                float chipW = tsz.Width + 12 * u;
-                                if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
-                                if (draw)
-                                {
-                                    Color c = P.TagColor(tag);
-                                    using (var p = Gfx.Rounded(new RectangleF(cx + 0.5f, y + 2 * u + 0.5f, chipW, 16 * u), 2 * u))
-                                    using (var fill = new SolidBrush(Color.FromArgb(26, c)))
-                                    using (var edge = new Pen(c, 1))
-                                    using (var label = new SolidBrush(c))
-                                    {
-                                        g.FillPath(fill, p);
-                                        g.DrawPath(edge, p);
-                                        g.DrawString(tag, fSmall, label, cx + 6 * u, y + 3 * u, sfLine);
-                                    }
-                                }
-                                cx += chipW + 6 * u;
-                            }
-                            y += 20 * u;
-                        }
-                        var size = g.MeasureString(text, fBody, (int)(inner - 24 * u), sfWrap);
-                        if (draw)
-                        {
-                            g.DrawString(n + ".", fBody, muted, pad, y, sfLine);
-                            g.DrawString(text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
-                        }
-                        y += size.Height + 3 * u;
+                        var sec = so as Dictionary<string, object>;
+                        if (sec == null) continue;
+                        y = PaintSectionLabel(g, Str(sec, "dict"), y, pad, inner, draw);
+                        object sg;
+                        if (sec.TryGetValue("glosses", out sg) && sg is object[]) y = PaintSenses(g, (object[])sg, y, pad, inner, draw, muted, ink2);
                     }
+                }
+                else
+                {
+                    object gl;
+                    if (en.TryGetValue("glosses", out gl) && gl is object[]) y = PaintSenses(g, (object[])gl, y, pad, inner, draw, muted, ink2);
+                }
                 y += 4 * u;
             }
         }
         return (int)(y + pad - 4 * u);
+    }
+
+    /// <summary>The band that opens one dictionary's part of a merged entry: a tinted strip with an ink bar and the dictionary's name.</summary>
+    float PaintSectionLabel(Graphics g, string name, float y, float pad, float inner, bool draw)
+    {
+        y += 6 * u;
+        float h = 20 * u;
+        if (draw)
+        {
+            using (var band = new SolidBrush(Color.FromArgb(P == Palette.Dark ? 24 : 16, P.Ink))) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
+            using (var bar = new SolidBrush(P.Line)) g.FillRectangle(bar, pad - 6 * u, y, 2 * u, h);
+            using (var text = new SolidBrush(P.Ink2)) g.DrawString(name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
+        }
+        return y + h + 4 * u;
+    }
+
+    /// <summary>Numbered senses, each with its part-of-speech chips on a row above it. Returns the y below them.</summary>
+    float PaintSenses(Graphics g, object[] glosses, float y, float pad, float inner, bool draw, Brush muted, Brush ink2)
+    {
+        int n = 0;
+        foreach (object o in glosses)
+        {
+            n++;
+            string raw = o == null ? "" : o.ToString(), tags = "", text = raw;
+            if (raw.StartsWith("["))
+            {
+                int close = raw.IndexOf(']');
+                if (close > 0) { tags = raw.Substring(1, close - 1); text = raw.Substring(close + 1).TrimStart(); }
+            }
+            float tx = pad + 24 * u;
+            if (tags.Length > 0)
+            {
+                // Part-of-speech chips: flush left with the sense numbers, coloured by group, wrapping when they run out of room.
+                float cx = pad;
+                foreach (string tag in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var tsz = g.MeasureString(tag, fSmall, 100000, sfLine);
+                    float chipW = tsz.Width + 12 * u;
+                    if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
+                    if (draw)
+                    {
+                        Color c = P.TagColor(tag);
+                        using (var p = Gfx.Rounded(new RectangleF(cx + 0.5f, y + 2 * u + 0.5f, chipW, 16 * u), 2 * u))
+                        using (var fill = new SolidBrush(Color.FromArgb(26, c)))
+                        using (var edge = new Pen(c, 1))
+                        using (var label = new SolidBrush(c))
+                        {
+                            g.FillPath(fill, p);
+                            g.DrawPath(edge, p);
+                            g.DrawString(tag, fSmall, label, cx + 6 * u, y + 3 * u, sfLine);
+                        }
+                    }
+                    cx += chipW + 6 * u;
+                }
+                y += 20 * u;
+            }
+            var size = g.MeasureString(text, fBody, (int)(inner - 24 * u), sfWrap);
+            if (draw)
+            {
+                g.DrawString(n + ".", fBody, muted, pad, y, sfLine);
+                g.DrawString(text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
+            }
+            y += size.Height + 3 * u;
+        }
+        return y;
     }
 
     /// <summary>A square key: "+" to add, a spinner while adding, a tick once it is in Anki, a cross if it failed.</summary>

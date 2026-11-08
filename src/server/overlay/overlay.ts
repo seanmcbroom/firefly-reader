@@ -8,6 +8,7 @@ import { ankiConfigured, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
+import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import type { OcrEngine } from '../ocr/engine.ts';
@@ -141,7 +142,8 @@ export class Overlay {
       }
       case 'lookup': {
         const res = dict.lookup(String(m.q));
-        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries: lookups.annotate(res.entries) });
+        // Same headword and reading in several dictionaries: one entry with a section per dictionary.
+        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries: mergeByHeadword(lookups.annotate(res.entries)) });
         return;
       }
       case 'describe': {
