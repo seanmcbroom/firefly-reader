@@ -78,3 +78,16 @@ begin
     Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;
+
+// "Start with Windows" can also be turned on from the app's Settings, which the [Registry] entry does not know about, so the
+// uninstaller removes the Run value itself, but only when it starts this copy (a portable copy elsewhere keeps its own).
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  RunKey, Value: String;
+begin
+  if CurUninstallStep <> usUninstall then Exit;
+  RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if RegQueryStringValue(HKEY_CURRENT_USER, RunKey, 'Blueberry', Value)
+    and (Pos(Lowercase(ExpandConstant('{app}\Blueberry.exe')), Lowercase(Value)) > 0) then
+    RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'Blueberry');
+end;

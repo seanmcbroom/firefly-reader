@@ -68,7 +68,15 @@ The app has four parts: a local Node HTTP server (`127.0.0.1:7272`), one browser
 - `POST /api/describe` takes a full-frame JPEG (long edge ≤1568 px) plus the last OCR'd line as context.
 - `src/server/describe/describe.ts` calls `@anthropic-ai/sdk` through `client.beta.messages.create`. Model, effort, max tokens and prompt come from `config.json`.
 - It uses server-side refusal fallback: the `server-side-fallback-2026-07-01` beta with `fallbacks: 'default'`.
-- It needs `ANTHROPIC_API_KEY` in the environment.
+- **API key** (`describe/api-key.ts`, `GET/POST /api/describe/key`, Settings > Scene description): a key saved in Settings wins, else `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` from the environment.
+  - The saved key lives in `<data>/data/anthropic-key`, never in `config.json`, because a dev checkout commits `config.json` and `data/` is gitignored.
+  - A key is checked before saving with `models.retrieve(<describe model>)`, which spends no tokens.
+  - The page only ever sees `{ source, hint }` (the last four characters), never the key itself.
+
+**Start with Windows** (`src/server/startup.ts`, `GET/POST /api/startup`, Settings > Startup):
+- It writes the per-user Run value `Blueberry` = `"<…>\Blueberry.exe" --background`, through `reg.exe`. This is the same value the installer's task writes.
+- It is available only when the tray launcher started the server (`--managed`, with `Blueberry.exe` next to `app/`). From source it shows as unavailable.
+- The uninstaller deletes the value when it points at the copy being removed.
 
 **Desktop mode** (`native/overlay/`, `src/server/overlay/overlay.ts`): reads the whole screen on a held key and overlays hover boxes on it.
 - Picking "Desktop" in the source dropdown calls `POST /api/overlay`, which compiles (if needed, with Windows' `csc.exe`, into gitignored `bin/overlay.exe`) and spawns the helper. Picking a camera stops it, so its global hotkeys never fight the page's keys.

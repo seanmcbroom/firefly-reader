@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
 import { loadConfig } from './config.ts';
+import { ApiKeyStore } from './describe/api-key.ts';
 import { describeRoutes } from './describe/routes.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
 import { dictionaryRoutes } from './dictionary/routes.ts';
@@ -19,6 +20,7 @@ import { ocrRoutes } from './ocr/routes.ts';
 import { WindowsOcr } from './ocr/windows.ts';
 import { Overlay } from './overlay/overlay.ts';
 import { overlayRoutes } from './overlay/routes.ts';
+import { Startup } from './startup.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
 // checkout; the packaged launcher passes --data %APPDATA%\Blueberry.
@@ -27,6 +29,8 @@ const dataArg = process.argv.indexOf('--data');
 const DATA = dataArg >= 0 && process.argv[dataArg + 1] ? path.resolve(process.argv[dataArg + 1]!) : ROOT;
 fs.mkdirSync(path.join(DATA, 'dict'), { recursive: true });
 const config = loadConfig(DATA);
+// Started by the tray launcher, which quits the server by closing our stdin (see the end of this file).
+const MANAGED = process.argv.includes('--managed');
 
 const modelDir = path.join(ROOT, 'models', 'meiki');
 const ocr = new OcrManager(new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir), modelDir, config.ocrEngine);
@@ -41,7 +45,9 @@ void dict.loadDir().then(() => {
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 const anki = new Anki(() => config.anki);
-const overlay = new Overlay({ root: ROOT, config, ocr, dict, events, lookups, anki });
+const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
+const startup = new Startup(ROOT, MANAGED);
+const overlay = new Overlay({ root: ROOT, config, ocr, dict, events, lookups, anki, apiKey });
 
 const server = createServer({
   dataDir: DATA,
@@ -52,6 +58,8 @@ const server = createServer({
   events,
   lookups,
   anki,
+  apiKey,
+  startup,
   staticDirs: {
     '/': path.join(ROOT, 'static'),
     '/dist/': path.join(ROOT, 'dist'),
@@ -82,7 +90,7 @@ function shutdown(code = 0): void {
 process.on('SIGINT', () => shutdown());
 process.on('SIGTERM', () => shutdown());
 // Run by the tray launcher: it quits the server by closing our stdin, and if the launcher dies the pipe closes too.
-if (process.argv.includes('--managed')) {
+if (MANAGED) {
   process.stdin.on('end', () => shutdown());
   process.stdin.on('error', () => shutdown());
   process.stdin.resume();

@@ -2,11 +2,13 @@
 import type http from 'node:http';
 import type { Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
+import type { ApiKeyStore } from '../describe/api-key.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import type { OcrManager } from '../ocr/manager.ts';
 import type { Overlay } from '../overlay/overlay.ts';
+import type { Startup } from '../startup.ts';
 
 export interface AppContext {
   /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Blueberry when packaged. */
@@ -18,6 +20,10 @@ export interface AppContext {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
+  /** The Claude API key for scene descriptions. */
+  apiKey: ApiKeyStore;
+  /** Start with Windows. */
+  startup: Startup;
   /** URL prefix -> directory for static files, e.g. { '/': 'static', '/dist/': 'dist' } */
   staticDirs: Record<string, string>;
 }

@@ -36,6 +36,7 @@ new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 const settings = new SettingsPanel();
 settings.onSaved = (configured) => { popup.ankiEnabled = configured; };
 const status = new StatusBar($('#status'), popup, dicts);
+settings.onApiKeyChanged = () => { void status.refresh(); };
 const tabs = new Tabs(lookups);
 const reader = new Reader({
   video, capture, regions, history, scene, videoText, popup, status,

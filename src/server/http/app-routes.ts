@@ -2,16 +2,15 @@
 import type { Hotkeys, StatusResponse } from '../../shared/api.ts';
 import { ankiConfigured } from '../anki/anki.ts';
 import { updateConfig } from '../config.ts';
-import { describeAvailable } from '../describe/describe.ts';
 import type { Routes } from './context.ts';
 import { json, readJson } from './server.ts';
 
 export const appRoutes: Routes = {
-  'GET /api/status': ({ config, ocr, dict, overlay }, _req, res) => {
+  'GET /api/status': ({ config, ocr, dict, overlay, apiKey }, _req, res) => {
     const status: StatusResponse = {
       ocr: { ready: ocr.ready, error: ocr.error, maxDim: ocr.maxDim, engine: ocr.engine },
       dict: { loaded: dict.loaded, titles: dict.titles, entries: dict.entryCount, ...dict.list() },
-      describe: { available: describeAvailable(), model: config.describe.model },
+      describe: { available: apiKey.available, model: config.describe.model },
       overlay: { running: overlay.running },
       anki: { configured: ankiConfigured(config.anki) },
     };
@@ -43,5 +42,18 @@ export const appRoutes: Routes = {
     updateConfig(config, dataDir, { theme: b.theme });
     overlay.setTheme(b.theme);
     json(res, 200, { theme: b.theme });
+  },
+
+  'GET /api/startup': ({ startup }, _req, res) => json(res, 200, startup.settings()),
+
+  'POST /api/startup': async ({ startup }, req, res) => {
+    const b = await readJson<{ enabled?: unknown }>(req);
+    if (typeof b.enabled !== 'boolean') return json(res, 400, { error: 'enabled must be true or false' });
+    try {
+      startup.set(b.enabled);
+    } catch (e) {
+      return json(res, 400, { error: (e as Error).message });
+    }
+    json(res, 200, startup.settings());
   },
 };

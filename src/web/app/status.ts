@@ -50,7 +50,7 @@ export class StatusBar {
         : dict.building.length ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
           : chip('bad', 'No dictionary', 'Add one from Dictionaries to look up words'),
       describe.available ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
-        : chip('bad', 'No API key', 'Set ANTHROPIC_API_KEY to describe scenes'),
+        : chip('bad', 'No API key', 'Add your Claude API key in Settings to describe scenes'),
     ].join('');
     if (!ocr.ready && !ocr.error) setTimeout(() => { void this.refresh(); }, STARTING_POLL_MS);
   }

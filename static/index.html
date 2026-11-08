@@ -170,6 +170,20 @@
       </div>
     </section>
     <section class="setting">
+      <h3>Scene description</h3>
+      <p id="claude-state" class="muted"></p>
+      <div class="form">
+        <label>Claude API key
+          <input id="claude-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <div class="formfoot">
+        <span class="muted">Kept on this PC, in Blueberry's data folder. Get a key at console.anthropic.com.</span>
+        <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
+        <button id="claude-save" class="btn primary small">Save</button>
+      </div>
+    </section>
+    <section class="setting">
       <h3>Anki</h3>
       <p id="anki-state" class="muted"></p>
       <div class="form">
@@ -188,6 +202,13 @@
         <span class="muted">Each field takes text and {tokens}, such as {expression} or {sentence}.</span>
         <button id="anki-refresh" class="btn secondary small">Refresh</button>
         <button id="anki-save" class="btn primary small">Save</button>
+      </div>
+    </section>
+    <section class="setting">
+      <h3>Startup</h3>
+      <div class="form">
+        <label class="check"><input id="start-with-windows" type="checkbox"> Start Blueberry when you sign in to Windows</label>
+        <p id="startup-note" class="muted">It starts in the tray, without opening its window.</p>
       </div>
     </section>
   </div>

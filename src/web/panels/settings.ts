@@ -1,7 +1,8 @@
-// Settings sheet: the Desktop overlay (free cursor, read strip), the text reader (engine, MeikiOCR models) and Anki.
+// Settings sheet: the Desktop overlay (free cursor, read strip), the text reader (engine, MeikiOCR models), the Claude API key for
+// scene descriptions, Anki, and starting with Windows.
 import {
-  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ErrorResponse, type OcrSettingsResponse,
-  type OverlaySettingsResponse, type ServerEvent,
+  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type ErrorResponse,
+  type OcrSettingsResponse, type OverlaySettingsResponse, type ServerEvent, type StartupSettingsResponse,
 } from '../../shared/api.ts';
 import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
 
@@ -19,6 +20,8 @@ function suggest(field: string): string {
 export class SettingsPanel {
   /** Called after Anki settings are saved, with whether add buttons should now show. */
   onSaved: ((configured: boolean) => void) | null = null;
+  /** Called after the Claude API key is saved or removed (the status bar's Scene AI chip follows it). */
+  onApiKeyChanged: (() => void) | null = null;
 
   readonly #panel = $('#settings-panel');
   readonly #state = $('#anki-state');
@@ -36,6 +39,12 @@ export class SettingsPanel {
   readonly #ocrNote = $('#ocr-meiki-note');
   readonly #ocrProgress = $('#ocr-progress');
   readonly #ocrDownload = $<HTMLButtonElement>('#ocr-download');
+  readonly #claudeState = $('#claude-state');
+  readonly #claudeKey = $<HTMLInputElement>('#claude-key');
+  readonly #claudeSave = $<HTMLButtonElement>('#claude-save');
+  readonly #claudeRemove = $<HTMLButtonElement>('#claude-remove');
+  readonly #startup = $<HTMLInputElement>('#start-with-windows');
+  readonly #startupNote = $('#startup-note');
 
   constructor() {
     $('#anki-refresh').addEventListener('click', () => { void this.refresh(); });
@@ -44,6 +53,10 @@ export class SettingsPanel {
     this.#ocrEngine.addEventListener('change', () => { void this.#setEngine(this.#ocrEngine.value); });
     this.#readHeight.addEventListener('change', () => { void this.#saveOverlay({ readHeight: Number(this.#readHeight.value) }); });
     this.#freeCursor.addEventListener('change', () => { void this.#saveOverlay({ freeCursor: this.#freeCursor.value }); });
+    this.#claudeSave.addEventListener('click', () => { void this.#saveKey(this.#claudeKey.value.trim()); });
+    this.#claudeKey.addEventListener('keydown', (e) => { if (e.key === 'Enter') void this.#saveKey(this.#claudeKey.value.trim()); });
+    this.#claudeRemove.addEventListener('click', () => { void this.#saveKey(null); });
+    this.#startup.addEventListener('change', () => { void this.#setStartup(this.#startup.checked); });
     this.#ocrDownload.addEventListener('click', () => {
       this.#ocrDownload.disabled = true;
       this.#ocrProgress.textContent = 'Starting…';
@@ -111,10 +124,12 @@ export class SettingsPanel {
     this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
   }
 
-  /** Reload everything the sheet shows: overlay settings, the text reader, and Anki's state and settings. */
+  /** Reload everything the sheet shows: overlay settings, the text reader, the API key, startup, and Anki's state and settings. */
   async refresh(): Promise<void> {
     void this.#refreshOcr();
     void this.#refreshOverlay();
+    void this.#refreshKey();
+    void this.#refreshStartup();
     this.#state.textContent = 'Checking Anki…';
     try {
       const [settings, status] = await Promise.all([
@@ -133,6 +148,58 @@ export class SettingsPanel {
     } catch (e) {
       this.#state.textContent = errorMessage(e);
     }
+  }
+
+  async #refreshKey(): Promise<void> {
+    try { this.#renderKey(await getJson<ApiKeyResponse>('/api/describe/key')); } catch { /* server unreachable: leave as is */ }
+  }
+
+  /** Check and save a key (Claude is asked whether it accepts it), or remove the saved one (null). */
+  async #saveKey(key: string | null): Promise<void> {
+    if (key === '') { flash('Paste your Claude API key first', true); return; }
+    this.#claudeSave.disabled = this.#claudeRemove.disabled = true;
+    if (key) { this.#claudeState.className = 'muted'; this.#claudeState.textContent = 'Checking the key with Claude…'; }
+    try {
+      this.#renderKey(ok(await postJson<ApiKeyResponse | ErrorResponse>('/api/describe/key', { apiKey: key })));
+      this.#claudeKey.value = '';
+      flash(key ? 'API key saved. Scene descriptions are on.' : 'API key removed.');
+      this.onApiKeyChanged?.();
+    } catch (e) {
+      this.#claudeState.className = 'bad';
+      this.#claudeState.textContent = errorMessage(e);
+    } finally {
+      this.#claudeSave.disabled = this.#claudeRemove.disabled = false;
+    }
+  }
+
+  #renderKey(k: ApiKeyResponse): void {
+    this.#claudeState.className = k.source ? 'ok' : 'muted';
+    this.#claudeState.textContent = k.source === 'settings' ? `Using the key saved here (${k.hint}).`
+      : k.source === 'environment' ? `Using ANTHROPIC_API_KEY from Windows (${k.hint}). A key saved here takes its place.`
+        : 'No key yet: scene descriptions are off.';
+    this.#claudeKey.placeholder = k.source === 'settings' ? 'Paste a new key to replace it' : 'sk-ant-…';
+    this.#claudeRemove.hidden = k.source !== 'settings';
+  }
+
+  async #refreshStartup(): Promise<void> {
+    try { this.#renderStartup(await getJson<StartupSettingsResponse>('/api/startup')); } catch { /* server unreachable: leave as is */ }
+  }
+
+  async #setStartup(enabled: boolean): Promise<void> {
+    try {
+      this.#renderStartup(ok(await postJson<StartupSettingsResponse | ErrorResponse>('/api/startup', { enabled })));
+    } catch (e) {
+      flash(`Could not change startup: ${errorMessage(e)}`, true);
+      void this.#refreshStartup(); // show what Windows actually has
+    }
+  }
+
+  #renderStartup(s: StartupSettingsResponse): void {
+    this.#startup.checked = s.enabled;
+    this.#startup.disabled = !s.available;
+    this.#startupNote.textContent = s.available
+      ? 'It starts in the tray, without opening its window.'
+      : 'Only the installed or portable Blueberry can start with Windows; this one runs from its source folder.';
   }
 
   #renderStatus(s: AnkiStatusResponse): void {

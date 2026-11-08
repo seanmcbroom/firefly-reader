@@ -7,6 +7,7 @@ import readline from 'node:readline';
 import { isError, type AnkiCardRequest, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../../shared/api.ts';
 import { ankiConfigured, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
+import type { ApiKeyStore } from '../describe/api-key.ts';
 import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import { mergeByHeadword } from '../dictionary/merge.ts';
@@ -28,6 +29,7 @@ interface OverlayDeps {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
+  apiKey: ApiKeyStore;
 }
 
 export class Overlay {
@@ -117,7 +119,7 @@ export class Overlay {
   }
 
   async #onMessage(m: Msg): Promise<void> {
-    const { ocr, dict, events, config, lookups, anki } = this.#deps;
+    const { ocr, dict, events, config, lookups, anki, apiKey } = this.#deps;
     switch (m.type) {
       case 'ocr': {
         const out = await ocr.recognize(String(m.img));
@@ -139,7 +141,7 @@ export class Overlay {
       }
       case 'describe': {
         try {
-          const out = await describeScene({ image: String(m.jpeg), mediaType: 'image/jpeg', context: this.#lastText }, config.describe);
+          const out = await describeScene({ image: String(m.jpeg), mediaType: 'image/jpeg', context: this.#lastText }, config.describe, apiKey);
           events.emit({ type: 'scene', text: out.text + (out.truncated ? '\n…(cut off)' : '') });
           this.#send({ type: 'toast', msg: 'Scene description is in the Blueberry window' });
         } catch (e) {

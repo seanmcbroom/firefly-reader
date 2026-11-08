@@ -20,12 +20,10 @@ Idle cost is close to zero. Nothing runs until you press a key.
    ```powershell
    Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
    ```
-5. AI scene description (optional): set your Claude API key, then restart Blueberry:
-   ```powershell
-   setx ANTHROPIC_API_KEY "sk-ant-..."
-   ```
+5. AI scene description (optional): paste your Claude API key under **Settings > Scene description**. Blueberry checks it with Claude before saving it. An `ANTHROPIC_API_KEY` environment variable also works; a key saved in Settings takes its place.
+6. Start with Windows (optional): tick **Settings > Startup**, or pick it in the installer. Blueberry then starts in the tray when you sign in, without opening its window.
 
-Your settings, lookup history, dictionaries and log live in `%APPDATA%\Blueberry`. Upgrading or uninstalling leaves that folder alone.
+Your settings, lookup history, dictionaries, API key and log live in `%APPDATA%\Blueberry`. Upgrading or uninstalling leaves that folder alone.
 
 ## Usage
 

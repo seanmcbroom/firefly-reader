@@ -93,6 +93,18 @@ export interface OcrSettingsResponse {
 /** Desktop mode settings: freeing the cursor in games that capture it, and the height of the strip that is read. */
 export interface OverlaySettingsResponse { freeCursor: FreeCursorMode; readHeight: number }
 
+/**
+ * Start with Windows. `available` is false when Blueberry runs from a source checkout (there is no Blueberry.exe to start);
+ * `enabled` is whether Windows starts it at sign-in.
+ */
+export interface StartupSettingsResponse { available: boolean; enabled: boolean }
+
+/**
+ * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY environment variable,
+ * or nowhere. `hint` is the key's last four characters (the key itself never leaves the server).
+ */
+export interface ApiKeyResponse { source: 'settings' | 'environment' | null; hint: string }
+
 export interface ErrorResponse {
   error: string;
 }
