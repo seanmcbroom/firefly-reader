@@ -6,6 +6,20 @@ import type { DictsResponse } from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
 import { json } from '../http/server.ts';
 
+/**
+ * The uploaded zip's name if it can be saved as dict/<name> and cached as dict/.cache/<stem>/: any Windows-legal file name ending
+ * in .zip. Yomitan dictionaries are often named like "[JA-EN] 研究社新和英大辞典 第５版 (GG5).zip", so brackets, Japanese and other
+ * punctuation must pass. Returns null for anything that could leave dict/ or that Windows cannot store.
+ */
+export function zipFileName(raw: string): string | null {
+  const name = path.basename(raw.replace(/\\/g, '/')).trim();
+  const stem = name.slice(0, -'.zip'.length);
+  if (!/\.zip$/i.test(name) || !stem.trim() || stem.startsWith('.')) return null; // ".zip" alone would name the cache folder itself
+  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) return null;
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(stem)) return null; // reserved device names
+  return name.length <= 200 ? name : null;
+}
+
 export const dictionaryRoutes: Routes = {
   'GET /api/dicts': ({ dict }, _req, res) => {
     const list: DictsResponse = { items: dict.items(), building: dict.building() };
@@ -14,8 +28,10 @@ export const dictionaryRoutes: Routes = {
 
   'POST /api/dicts': async ({ dict }, req, res, url) => {
     // The zip is streamed to disk (Jitendex is far bigger than readBody's limit); the cache then builds in a worker.
-    const name = path.basename(url.searchParams.get('name') ?? '');
-    if (!/^[\w .()-]+\.zip$/i.test(name)) return json(res, 400, { error: 'Pick a Yomitan dictionary .zip file.' });
+    const raw = url.searchParams.get('name') ?? '';
+    if (!/\.zip$/i.test(raw.trim())) return json(res, 400, { error: 'Pick a Yomitan dictionary .zip file.' });
+    const name = zipFileName(raw);
+    if (!name) return json(res, 400, { error: 'That file name cannot be saved on Windows. Rename the .zip and try again.' });
     if (dict.isBuilding(name)) return json(res, 409, { error: `${name} is already being added.` });
     const dest = path.join(dict.dir, name);
     fs.mkdirSync(dict.dir, { recursive: true });
