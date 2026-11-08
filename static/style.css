@@ -64,6 +64,10 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
+  --berry: #3f5794; /* the mark: a blueberry seen from above */
+  --berry-core: #263663;
+  --calyx: #1c2440;
+  --mark-shadow: rgba(58, 40, 30, .28);
 }
 
 /* ---------- dark: ink at night (near-black, warm grey, cream; no orange) ---------- */
@@ -92,6 +96,10 @@
   --toast-bg: #24211e;
   --toast-fg: #ece6dd;
   --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
+  --berry: #7f97d6;
+  --berry-core: #4f66a6;
+  --calyx: #141a30;
+  --mark-shadow: rgba(236, 230, 221, .14);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -119,6 +127,10 @@
     --toast-bg: #24211e;
     --toast-fg: #ece6dd;
     --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
+    --berry: #7f97d6;
+    --berry-core: #4f66a6;
+    --calyx: #141a30;
+    --mark-shadow: rgba(236, 230, 221, .14);
   }
 }
 
@@ -176,13 +188,15 @@ select:hover { background: var(--hover); }
 
 /* ---------- app bar ---------- */
 #appbar { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 16px; min-height: 52px; background: var(--page); border-bottom: 1px solid var(--line); }
-/* the mark: a red-pen hanko stamp with 青 (blue), then a quiet wordmark */
+/* the mark: a blueberry seen from above (its five-pointed crown), then a quiet wordmark with its reading above */
 .brand { display: flex; align-items: center; gap: 9px; }
-.seal {
-  display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--red); border-radius: var(--r);
-  background: var(--red-wash); color: var(--red); font: 700 14px/1 var(--display);
-}
+.mark { flex: none; width: 26px; height: 26px; }
+.mark .shadow { fill: var(--mark-shadow); }
+.mark .berry { fill: var(--berry); stroke: var(--ink); stroke-width: 1.6; }
+.mark .calyx { fill: var(--calyx); }
+.mark .core { fill: var(--berry-core); }
 .wordmark { font: 600 15px/1 var(--display); letter-spacing: .01em; color: var(--ink-2); }
+.wordmark rt { font: 400 8.5px/1.2 var(--display); letter-spacing: .12em; color: var(--ink-2); ruby-align: center; }
 #status { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools { margin-left: auto; display: flex; gap: 2px; }
 

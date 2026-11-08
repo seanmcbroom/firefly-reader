@@ -78,7 +78,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 - Corners ≤2px (`--r`), no pills, no blurred shadows (hard offset shadows only). **All colours are tokens**; the dark set exists twice (`:root[data-theme="dark"]` and the Auto copy under `prefers-color-scheme`). Re-run a contrast audit (AA text, 3:1 borders) after touching them.
 - The theme (Auto/Light/Dark) is kept in `localStorage` and `config.json` `theme`, so the native popup follows; its palettes in `Theme.cs` **mirror the CSS tokens**.
 - Fonts: Noto Serif JP (OFL, `static/fonts/NotoSerifJP-subset.woff2`) for the wordmark, headings, Japanese text and popup entries; Segoe UI for UI text and popup labels. GDI+ can't load woff2 or variable fonts, so the native popup loads `NotoSerifJP-Regular/Bold.ttf` (made by `scripts/make-popup-fonts.py`, needs fonttools; rerun if the woff2 changes) via `Gfx.PrivateFamily`, falling back to Yu Mincho/Segoe UI.
-- App-bar mark: a red-pen hanko seal (青) and a quiet wordmark.
+- App-bar mark: a blueberry seen from above (its five-pointed crown; inline SVG in `index.html`, tokens `--berry`, `--berry-core`, `--calyx`, `--mark-shadow`) beside a quiet wordmark with its reading ブルーベリー above. `static/icon.ico` is the same drawing, made by `scripts/make-icon.ps1`; change both together.
 
 ## Packaging and config
 

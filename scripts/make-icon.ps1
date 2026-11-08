@@ -1,4 +1,5 @@
-﻿# Draws the Blueberry icon (a blueberry with a hard offset shadow, in the study-desk palette) and writes static/icon.ico
+﻿# Draws the Blueberry icon (a blueberry seen from above: its five-pointed crown, an ink outline and a hard offset shadow, the same
+# drawing as the app bar's mark in static/index.html) and writes static/icon.ico
 # with 16, 24, 32, 48 and 256 px images (small sizes as 32-bit DIBs so .NET's Icon class reads them, 256 as PNG).
 # Run once after changing the drawing; the .ico is committed:  powershell -File scripts/make-icon.ps1 [preview.png]
 param([string]$Preview)
@@ -6,11 +7,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $ink = [System.Drawing.Color]::FromArgb(255, 0x3a, 0x28, 0x1e)    # --ink, cocoa
-$shadow = [System.Drawing.Color]::FromArgb(110, 0x3a, 0x28, 0x1e) # --shadow, a little stronger so it reads on dark taskbars
-$berry = [System.Drawing.Color]::FromArgb(255, 0x35, 0x4a, 0x80)
-$berryDark = [System.Drawing.Color]::FromArgb(255, 0x26, 0x36, 0x63)
-$crown = [System.Drawing.Color]::FromArgb(255, 0x1c, 0x24, 0x40)
-$paper = [System.Drawing.Color]::FromArgb(230, 0xf7, 0xef, 0xe1)  # --page
+$shadow = [System.Drawing.Color]::FromArgb(110, 0x3a, 0x28, 0x1e) # --mark-shadow, a little stronger so it reads on dark taskbars
+$berry = [System.Drawing.Color]::FromArgb(255, 0x3f, 0x57, 0x94)  # --berry
+$core = [System.Drawing.Color]::FromArgb(255, 0x26, 0x36, 0x63)   # --berry-core
+$calyx = [System.Drawing.Color]::FromArgb(255, 0x1c, 0x24, 0x40)  # --calyx
 
 function Star([float]$cx, [float]$cy, [float]$outer, [float]$inner) {
     $pts = New-Object 'System.Drawing.PointF[]' 10
@@ -29,38 +29,39 @@ function Draw([int]$s) {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $stroke = [Math]::Max(1.0, $s / 22.0)
-    $r = $s * 0.40
-    $off = [Math]::Max(1.0, [Math]::Round($s * 0.06))
-    $cx = $s * 0.5 - $off / 2
-    $cy = $s * 0.53 - $off / 2
+    # proportions of the 32-unit SVG mark: berry radius 13, shadow offset 1.5, crown radius 7.2 (inner .45 of it)
+    $stroke = [Math]::Max(1.0, $s / 20.0)
+    $off = [Math]::Max(1.0, [Math]::Round($s * 0.05))
+    $r = ($s - $off - $stroke) / 2
+    $cx = $r + $stroke / 2
+    $cy = $cx
 
     # hard offset shadow (no blur), like the app's floating layers
     $b = New-Object System.Drawing.SolidBrush $shadow
     $g.FillEllipse($b, [float]($cx - $r + $off), [float]($cy - $r + $off), [float](2 * $r), [float](2 * $r))
     $b.Dispose()
 
-    # the berry, darker towards the lower right
+    # the berry, flat, with an ink outline
     $rect = New-Object System.Drawing.RectangleF ([float]($cx - $r)), ([float]($cy - $r)), ([float](2 * $r)), ([float](2 * $r))
-    $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, $berry, $berryDark, 45.0
-    $g.FillEllipse($grad, $rect)
-    $grad.Dispose()
+    $b = New-Object System.Drawing.SolidBrush $berry
+    $g.FillEllipse($b, $rect)
+    $b.Dispose()
     $pen = New-Object System.Drawing.Pen $ink, ([float]$stroke)
     $g.DrawEllipse($pen, $rect)
     $pen.Dispose()
 
-    # the crown: a five-point calyx near the top
-    $starCy = $cy - $r * 0.55
-    $pts = Star $cx $starCy ($r * 0.32) ($r * 0.15)
-    $b = New-Object System.Drawing.SolidBrush $crown
+    # the crown, seen from above, filling the middle
+    $outer = $r * 7.2 / 13
+    $pts = Star $cx ($cy + $r * 0.4 / 13) $outer ($outer * 0.45)
+    $b = New-Object System.Drawing.SolidBrush $calyx
     $g.FillPolygon($b, $pts)
     $b.Dispose()
 
-    # a paper-coloured highlight (left out at 16 px, where it would only be noise)
+    # its dimple (left out at 16 px, where it would only be noise)
     if ($s -ge 24) {
-        $hr = $r * 0.15
-        $b = New-Object System.Drawing.SolidBrush $paper
-        $g.FillEllipse($b, [float]($cx - $r * 0.52 - $hr), [float]($cy + $r * 0.02 - $hr), [float](2 * $hr), [float](2 * $hr * 1.3))
+        $cr = $r * 1.9 / 13
+        $b = New-Object System.Drawing.SolidBrush $core
+        $g.FillEllipse($b, [float]($cx - $cr), [float]($cy + $r * 0.2 / 13 - $cr), [float](2 * $cr), [float](2 * $cr))
         $b.Dispose()
     }
     $g.Dispose()
@@ -117,3 +118,4 @@ $w.Flush()
 $file = Join-Path $root 'static\icon.ico'
 [System.IO.File]::WriteAllBytes($file, $out.ToArray())
 Write-Output "wrote $file ($($out.Length) bytes)"
+
