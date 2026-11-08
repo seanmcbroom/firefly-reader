@@ -17,13 +17,14 @@ class Palette
         TagAdv = Color.FromArgb(134, 86, 10), TagOther = Color.FromArgb(107, 84, 68)
     };
 
+    /// <summary>Ink at night: near-black, warm grey and cream, no orange.</summary>
     public static readonly Palette Dark = new Palette
     {
-        Page = Color.FromArgb(42, 30, 24), Ink = Color.FromArgb(241, 229, 211), Ink2 = Color.FromArgb(207, 191, 168), Muted = Color.FromArgb(163, 144, 120),
-        Line = Color.FromArgb(140, 119, 99), Hair = Color.FromArgb(67, 52, 41), Red = Color.FromArgb(232, 138, 120), Hl = Color.FromArgb(229, 180, 90),
-        Ok = Color.FromArgb(155, 194, 122), ToastBg = Color.FromArgb(58, 43, 34), ToastFg = Color.FromArgb(241, 229, 211), Shadow = Color.FromArgb(150, 0, 0, 0),
+        Page = Color.FromArgb(23, 21, 20), Ink = Color.FromArgb(236, 230, 221), Ink2 = Color.FromArgb(200, 192, 180), Muted = Color.FromArgb(150, 141, 130),
+        Line = Color.FromArgb(107, 100, 92), Hair = Color.FromArgb(42, 38, 35), Red = Color.FromArgb(224, 128, 111), Hl = Color.FromArgb(214, 196, 143),
+        Ok = Color.FromArgb(155, 194, 122), ToastBg = Color.FromArgb(36, 33, 30), ToastFg = Color.FromArgb(236, 230, 221), Shadow = Color.FromArgb(153, 0, 0, 0),
         TagNoun = Color.FromArgb(143, 180, 221), TagVerb = Color.FromArgb(149, 201, 138), TagAdj = Color.FromArgb(214, 162, 204),
-        TagAdv = Color.FromArgb(224, 176, 74), TagOther = Color.FromArgb(163, 144, 120)
+        TagAdv = Color.FromArgb(217, 178, 90), TagOther = Color.FromArgb(150, 141, 130)
     };
 
     /// <summary>

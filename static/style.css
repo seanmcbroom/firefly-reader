@@ -51,67 +51,67 @@
   --tag-adv: #86560a;
 }
 
-/* ---------- dark: cocoa and cream ---------- */
+/* ---------- dark: ink at night (near-black, warm grey, cream; no orange) ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1e1511;
-  --page: #2a1e18;
-  --hover: #35271f;
-  --ink: #f1e5d3;
-  --ink-2: #cfbfa8;
-  --muted: #a39078;
-  --line: #8c7763;
-  --hair: #433429;
-  --red: #e88a78;
-  --red-ink: #f5b5a8;
-  --red-wash: rgba(232, 138, 120, .13);
-  --hl: #e5b45a;
-  --hl-soft: rgba(229, 180, 90, .36);
-  --on-hl: #24180f;
+  --paper: #0e0d0c;
+  --page: #171514;
+  --hover: #211e1c;
+  --ink: #ece6dd;
+  --ink-2: #c8c0b4;
+  --muted: #968d82;
+  --line: #6b645c;
+  --hair: #2a2623;
+  --red: #e0806f;
+  --red-ink: #f0aaa0;
+  --red-wash: rgba(224, 128, 111, .12);
+  --hl: #d6c48f;
+  --hl-soft: rgba(214, 196, 143, .28);
+  --on-hl: #171514;
   --ok: #9bc27a;
-  --warn: #e0b04a;
-  --primary: #e5b45a;
-  --primary-hover: #f0c474;
-  --on-primary: #24180f;
-  --focus: #e5b45a;
-  --toast-bg: #3a2b22;
-  --toast-fg: #f1e5d3;
-  --shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+  --warn: #d9b25a;
+  --primary: #e6dfd3;
+  --primary-hover: #f3ede4;
+  --on-primary: #171514;
+  --focus: #d6c48f;
+  --toast-bg: #24211e;
+  --toast-fg: #ece6dd;
+  --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
   --tag-noun: #8fb4dd;
   --tag-verb: #95c98a;
   --tag-adj: #d6a2cc;
-  --tag-adv: #e0b04a;
+  --tag-adv: #d9b25a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --paper: #1e1511;
-    --page: #2a1e18;
-    --hover: #35271f;
-    --ink: #f1e5d3;
-    --ink-2: #cfbfa8;
-    --muted: #a39078;
-    --line: #8c7763;
-    --hair: #433429;
-    --red: #e88a78;
-    --red-ink: #f5b5a8;
-    --red-wash: rgba(232, 138, 120, .13);
-    --hl: #e5b45a;
-    --hl-soft: rgba(229, 180, 90, .36);
-    --on-hl: #24180f;
+    --paper: #0e0d0c;
+    --page: #171514;
+    --hover: #211e1c;
+    --ink: #ece6dd;
+    --ink-2: #c8c0b4;
+    --muted: #968d82;
+    --line: #6b645c;
+    --hair: #2a2623;
+    --red: #e0806f;
+    --red-ink: #f0aaa0;
+    --red-wash: rgba(224, 128, 111, .12);
+    --hl: #d6c48f;
+    --hl-soft: rgba(214, 196, 143, .28);
+    --on-hl: #171514;
     --ok: #9bc27a;
-    --warn: #e0b04a;
-    --primary: #e5b45a;
-    --primary-hover: #f0c474;
-    --on-primary: #24180f;
-    --focus: #e5b45a;
-    --toast-bg: #3a2b22;
-    --toast-fg: #f1e5d3;
-    --shadow: 3px 3px 0 rgba(0, 0, 0, .55);
+    --warn: #d9b25a;
+    --primary: #e6dfd3;
+    --primary-hover: #f3ede4;
+    --on-primary: #171514;
+    --focus: #d6c48f;
+    --toast-bg: #24211e;
+    --toast-fg: #ece6dd;
+    --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
     --tag-noun: #8fb4dd;
     --tag-verb: #95c98a;
     --tag-adj: #d6a2cc;
-    --tag-adv: #e0b04a;
+    --tag-adv: #d9b25a;
   }
 }
 
@@ -194,7 +194,7 @@ select:hover { background: var(--hover); }
 
 /* the video, the notice above it and the dock below it share one width, so they read as a single unit */
 #deck { display: flex; flex-direction: column; gap: 12px; width: min(100%, calc((100vh - var(--chrome)) * var(--ar))); margin: 0 auto; }
-#stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #17100c; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+#stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #121110; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 #video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #video { object-fit: fill; }
 #overlay { cursor: crosshair; }
@@ -283,7 +283,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .lookup + .lookup { border-top: 1px solid var(--hair); }
 .lk-side { display: flex; align-items: center; gap: 8px; justify-self: end; }
 .lk-term { font: 700 22px/1.4 var(--read); color: var(--ink); }
-.lk-reading { margin-left: 10px; font: 500 14px var(--read); color: var(--red); } /* furigana in red pen */
+.lk-term rt { font: 500 11.5px/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
 .lk-x { width: 22px; height: 22px; border-radius: var(--r); color: var(--muted); font-size: 11px; visibility: hidden; }
 .lookup:hover .lk-x, .lk-x:focus-visible { visibility: visible; }
 .lk-x:hover { background: var(--red-wash); color: var(--red); }
@@ -291,7 +291,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .lk-when { grid-column: 2; font-size: 11px; color: var(--muted); white-space: nowrap; justify-self: end; }
 
 /* how many times a word has been looked up: "3×" */
-.count { font: 700 13px/1 var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; }
+.times { font: 700 13px/1 var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ---------- sheets (hotkeys, dictionaries, settings) ---------- */
 .sheet {
@@ -345,7 +345,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .entry + .entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
 #popup .entry:has(.anki-add) .dict { margin-right: 34px; }
 #popup .term { font: 700 26px/1.3 var(--read); }
-#popup .reading { margin-left: 10px; font: 500 15px var(--read); color: var(--red); }
+#popup .term rt { font: 500 13px/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
 #popup .infl { margin-left: 10px; font-size: 11.5px; color: var(--muted); font-style: italic; }
 #popup .seen { margin-left: 10px; vertical-align: 2px; }
 #popup .seen .cap { margin-right: 6px; font-size: 11px; color: var(--muted); }

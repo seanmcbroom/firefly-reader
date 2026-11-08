@@ -194,7 +194,7 @@ class PopupWindow : LayeredForm
     {
         if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); }
         fTerm = new Font(JpFont, 26 * u, FontStyle.Bold, GraphicsUnit.Pixel);
-        fReading = new Font(JpFont, 15 * u, FontStyle.Regular, GraphicsUnit.Pixel);
+        fReading = new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fBody = new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmallItalic = new Font(UiFont, 11.5f * u, FontStyle.Italic, GraphicsUnit.Pixel);
@@ -277,10 +277,23 @@ class PopupWindow : LayeredForm
                     if (draw) g.DrawLine(rule, pad, y, cardW - pad, y);
                     y += 10 * u;
                 }
+                // The headword, with its reading centred above it (like furigana) when the two differ.
                 string term = Str(en, "term"), reading = Str(en, "reading");
+                bool hasReading = reading.Length > 0 && reading != term;
                 var ts = g.MeasureString(term, fTerm, 100000, sfLine);
-                float termW = ts.Width, termH = ts.Height;
-                if (draw) g.DrawString(term, fTerm, ink, pad, y, sfLine);
+                float termW = ts.Width, termH = ts.Height, readingW = 0, readingH = 0;
+                if (hasReading)
+                {
+                    var rs = g.MeasureString(reading, fReading, 100000, sfLine);
+                    readingW = rs.Width; readingH = rs.Height;
+                }
+                float headW = Math.Max(termW, readingW);
+                float termY = hasReading ? y + readingH : y;
+                if (draw)
+                {
+                    if (hasReading) g.DrawString(reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
+                    g.DrawString(term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
+                }
                 float right = cardW - pad;
                 if (AddEnabled)
                 {
@@ -288,20 +301,13 @@ class PopupWindow : LayeredForm
                     if (draw) DrawAddButton(g, buttons[e], e);
                     right = buttons[e].Left - 8 * u;
                 }
-                float readingW = 0;
-                if (reading.Length > 0 && reading != term)
-                {
-                    var rs = g.MeasureString(reading, fReading, 100000, sfLine);
-                    readingW = rs.Width;
-                    if (draw) g.DrawString(reading, fReading, red, pad + termW + 10 * u, y + termH - rs.Height - 3 * u, sfLine); // furigana in red pen
-                }
                 string dict = Str(en, "dict");
                 if (dict.Length > 0)
                 {
                     var ds = g.MeasureString(dict, fSmall, 100000, sfLine);
-                    if (pad + termW + 10 * u + readingW + 16 * u + ds.Width < right && draw) g.DrawString(dict, fSmall, muted, right - ds.Width, y + 8 * u, sfLine);
+                    if (pad + headW + 16 * u + ds.Width < right && draw) g.DrawString(dict, fSmall, muted, right - ds.Width, y + 8 * u, sfLine);
                 }
-                y += termH;
+                y = termY + termH;
                 if (e < AddState.Length && AddState[e] == 3 && !string.IsNullOrEmpty(AddError[e]))
                 {
                     var es = g.MeasureString(AddError[e], fSmall, (int)(inner - 34 * u), sfWrap);

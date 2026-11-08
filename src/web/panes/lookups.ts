@@ -95,7 +95,7 @@ export class LookupList {
       ? rows.map((r) => `
         <div class="lookup">
           <div class="lk-head">
-            <span class="lk-term">${esc(r.term)}</span>${r.reading && r.reading !== r.term ? `<span class="lk-reading">${esc(r.reading)}</span>` : ''}
+            <ruby class="lk-term">${esc(r.term)}${r.reading && r.reading !== r.term ? `<rt>${esc(r.reading)}</rt>` : ''}</ruby>
           </div>
           <div class="lk-side">
             <button class="lk-x" data-remove="${esc(r.key)}" title="Remove from history" aria-label="Remove ${esc(r.term)}">✕</button>

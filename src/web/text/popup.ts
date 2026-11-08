@@ -131,7 +131,7 @@ export class DictionaryPopup {
       <div class="entry" data-i="${n}">
         ${this.ankiEnabled ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
         <span class="dict">${esc(en.dict)}</span>
-        <span class="term">${esc(en.term)}</span>${en.reading && en.reading !== en.term ? `<span class="reading">${esc(en.reading)}</span>` : ''}${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
+        <ruby class="term">${esc(en.term)}${en.reading && en.reading !== en.term ? `<rt>${esc(en.reading)}</rt>` : ''}</ruby>${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
         <div class="anki-err" hidden></div>
         <ol>${en.glosses.map((g, i) => sense(g, i + 1)).join('')}</ol>
       </div>`).join('');
