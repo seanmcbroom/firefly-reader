@@ -48,7 +48,7 @@ export class StatusBar {
           : chip('wait', 'Text reader starting', `Starting ${engine}`),
       dict.loaded ? chip('ok', 'Dictionary', dict.titles.join(', '))
         : dict.building.length ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
-          : chip('bad', 'No dictionary', 'Add one from Dictionaries to look up words'),
+          : chip('bad', 'No dictionary', 'Download Jitendex (free) or add your own from Dictionaries to look up words'),
       describe.available ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
         : chip('bad', 'No API key', 'Add your Claude API key in Settings to describe scenes'),
     ].join('');

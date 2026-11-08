@@ -23,7 +23,10 @@
   --tag-field: #800080; /* purple */
   --tag-dialect: #008000; /* green */
   --tag-kana: #dc143c; /* crimson: "kana", usually written in kana (Jitendex's own red for special forms) */
+  --tag-old: #2c4fa8; /* blue: the forms table's outdated and old-kanji marks */
   --on-tag: #fff;
+  --tag-wasei: #f0a020; /* Jitendex's orange "wasei" chip (a loanword coined in Japan), with dark text */
+  --on-tag-wasei: #1c1c1c;
   /* the video well and what sits on it: dark in both themes, since it frames video */
   --stage: #121110;
   --letterbox: #000;
@@ -68,6 +71,12 @@
   --berry-core: #263663;
   --calyx: #1c2440;
   --mark-shadow: rgba(58, 40, 30, .28);
+  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs) */
+  --box-info: #3f6a2b; /* Explanation, Literally */
+  --box-note: #86560a; /* Note */
+  --box-origin: #7a3a78; /* language of origin */
+  --box-see: #3f5794; /* See also */
+  --box-antonym: #8a4420; /* Antonym */
 }
 
 /* ---------- dark: ink at night (near-black, warm grey, cream; no orange) ---------- */
@@ -100,6 +109,11 @@
   --berry-core: #4f66a6;
   --calyx: #141a30;
   --mark-shadow: rgba(236, 230, 221, .14);
+  --box-info: #9bc27a;
+  --box-note: #d9b25a;
+  --box-origin: #c99bd0;
+  --box-see: #8fa6e0;
+  --box-antonym: #e0a39a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -131,6 +145,11 @@
     --berry-core: #4f66a6;
     --calyx: #141a30;
     --mark-shadow: rgba(236, 230, 221, .14);
+  --box-info: #9bc27a;
+  --box-note: #d9b25a;
+  --box-origin: #c99bd0;
+  --box-see: #8fa6e0;
+  --box-antonym: #e0a39a;
   }
 }
 
@@ -357,11 +376,21 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .keyrow kbd { font-size: 12px; color: var(--ink); }
 .keyfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
 
-.dictrow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; }
+.dictrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 4px; }
 .dictrow + .dictrow { border-top: 1px solid var(--hair); }
-.dictrow > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dictname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.dictname > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dictrow .muted { padding: 0; font-size: 12px; white-space: nowrap; }
-#dict-list .muted { padding: 4px; }
+.credits { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+.credits summary { width: max-content; cursor: pointer; }
+.credits summary:hover { color: var(--ink); }
+.credits p { margin: 4px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* the default dictionary, offered until it is installed */
+#dict-offer { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); }
+.offer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.offer-head h3 { margin: 0; font: 700 16px/1.2 var(--display); }
+#dict-offer .muted { padding: 6px 0 0; font-size: 12.5px; }
+#dict-list > .muted { padding: 4px; }
 #dict-drop {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 16px;
   border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); font-size: 13px; text-align: center;
@@ -370,7 +399,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 
 /* ---------- lookup popup ---------- */
 #popup {
-  position: fixed; z-index: 10; width: max-content; max-width: min(440px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; padding: 12px 16px;
+  position: fixed; z-index: 10; width: max-content; max-width: min(460px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; padding: 12px 16px;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--page); box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink);
 }
 #popup .entry { position: relative; }
@@ -378,17 +407,77 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .entry:has(.anki-add) .dict { margin-right: 34px; }
 #popup .term { font: 700 26px/1.3 var(--read); }
 #popup .term rt { font: 500 13px/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
-#popup .infl { margin-left: 10px; font-family: var(--ui); font-size: 11.5px; color: var(--muted); font-style: italic; }
-#popup .seen { margin-left: 10px; vertical-align: 2px; }
+#popup .meta > * { display: inline-block; margin-left: 10px; white-space: nowrap; }
+#popup .infl { font-family: var(--ui); font-size: 11.5px; color: var(--muted); font-style: italic; white-space: nowrap; }
+#popup .seen { vertical-align: 2px; }
+/* headword tags from the tag bank: "★ common" in the highlighter, the rest outlined */
+#popup .meta > .badge + .badge { margin-left: 4px; }
+#popup .badge {
+  display: inline-block; padding: 0 5px; border: 1px solid var(--line); border-radius: var(--r);
+  font: 600 11px/16px var(--ui); color: var(--ink-2); vertical-align: 4px; white-space: nowrap;
+}
+#popup .badge.pop { background: var(--hl); border-color: var(--hl); color: var(--on-hl); }
+#popup .back { display: block; margin: -2px 0 8px; font: 600 12px/1.4 var(--ui); color: var(--ink-2); }
+#popup .back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 #popup .seen .cap { margin-right: 6px; font-size: 11px; color: var(--muted); }
 #popup .dict { float: right; margin-left: 12px; font-family: var(--ui); font-size: 11px; color: var(--muted); }
 /* the entry itself (headword, reading, glosses) is in the reading face; labels, chips and counts stay in the UI face */
 #popup ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-family: var(--read); line-height: 1.55; }
-/* A sense: its chips on their own row, flush with the number column, then "n." and the gloss. */
+/* A sense: its chips on their own row, flush with the number column, then its number (①) and the gloss. A Jitendex sense group
+   opens with a row of its chips; a sense's own chips lead its gloss; its boxes follow. */
 #popup .sense { display: grid; grid-template-columns: 22px 1fr; margin-top: 3px; }
-#popup .sense .tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 0 3px; }
+#popup .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 3px; }
+#popup .sense .tags { grid-column: 1 / -1; }
+#popup .group { margin-top: 7px; }
+#popup .group:first-child { margin-top: 2px; }
+#popup .only { font: 500 12.5px/1.3 var(--read); color: var(--red); }
 #popup .sense .n { color: var(--muted); }
+#popup .sense .body { min-width: 0; }
 #popup .sense .gloss { white-space: pre-wrap; }
+#popup .gloss .tag { margin-right: 6px; vertical-align: 1px; }
+#popup .x { margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box-info); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+#popup .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box-info); }
+#popup .x-note { border-color: var(--box-note); }
+#popup .x-note .xl { color: var(--box-note); }
+#popup .x-origin { border-color: var(--box-origin); }
+#popup .x-origin .xl { color: var(--box-origin); }
+#popup .x-see { border-color: var(--box-see); }
+#popup .x-see .xl, #popup .x-see .ref { color: var(--box-see); }
+#popup .x-antonym { border-color: var(--box-antonym); }
+#popup .x-antonym .xl, #popup .x-antonym .ref { color: var(--box-antonym); }
+#popup .ref { font: 600 15px/1.3 var(--read); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+#popup .ref:hover { text-decoration-thickness: 2px; }
+#popup .ref rt { font: 500 9.5px/1.2 var(--read); }
+#popup .xg { margin-left: 8px; font-size: 12px; color: var(--muted); }
+#popup .tag.k-wasei { margin-left: 6px; background: var(--tag-wasei); color: var(--on-tag-wasei); }
+#popup .x-example { border-color: var(--line); }
+#popup .ex-ja { font: 500 15px/1.9 var(--read); color: var(--ink); }
+#popup .ex-ja rt { font: 500 9.5px/1.2 var(--read); color: var(--muted); }
+#popup .kw { background: linear-gradient(transparent 60%, var(--hl-soft) 60%); }
+#popup .ex-en { font-size: 12px; line-height: 1.45; color: var(--muted); }
+#popup .entry a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+#popup .entry a:hover { color: var(--ink); }
+#popup .ex-en a { margin-left: 4px; font-size: 10.5px; }
+#popup .x-pic { margin: 6px 0 4px; }
+#popup .x-pic img { display: block; width: auto; max-width: 100%; height: auto; max-height: 180px; border: 1px solid var(--line); border-radius: var(--r); }
+#popup .x-pic figcaption { margin-top: 3px; font: 10.5px/1.4 var(--ui); color: var(--muted); }
+/* forms: Jitendex's spelling variants, a list or a table of spellings (columns) by readings (rows) with a stamp per pair */
+#popup .forms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--hair); }
+#popup .flist { font: 500 14px/1.5 var(--read); color: var(--ink-2); }
+#popup .flist .sep { color: var(--muted); }
+#popup .fwrap { flex: 1 1 100%; overflow-x: auto; }
+#popup .ftable { border-collapse: collapse; font-family: var(--read); }
+#popup .ftable :is(th, td) { padding: 2px 7px; border: 1px solid var(--hair); text-align: center; font-weight: 500; }
+#popup .ftable tr:first-child th { font-size: 15px; color: var(--ink); }
+#popup .ftable .fr { text-align: left; font-size: 13px; color: var(--ink-2); }
+#popup .ftable .fs { font: 11px/1.4 var(--read); color: var(--muted); }
+#popup .fm { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r); font: 700 11px/1 var(--read); color: var(--on-tag); vertical-align: middle; }
+#popup .fm.m-pri { background: var(--tag-dialect); }
+#popup .fm.m-irr { background: var(--tag-kana); }
+#popup .fm.m-rare { background: var(--tag-field); }
+#popup .fm.m-out, #popup .fm.m-old { background: var(--tag-old); }
+#popup .fm.m-valid { background: var(--ink); color: var(--page); }
+#popup .credit { margin-top: 4px; text-align: right; font: 10.5px/1.4 var(--ui); }
 #popup .tag {
   padding: 0 5px; border-radius: var(--r);
   font-family: var(--ui); font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--on-tag); background: var(--tag-pos);

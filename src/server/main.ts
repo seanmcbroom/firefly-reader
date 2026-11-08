@@ -41,7 +41,7 @@ const events = new Events();
 const dict = new Dictionary(path.join(DATA, 'dict'));
 dict.onChange = (error) => events.emit({ type: 'dict', ...dict.list(), ...(error ? { error } : {}) });
 void dict.loadDir().then(() => {
-  if (!dict.loaded) console.log('[dict] no dictionary installed: add a Yomitan .zip from the Dictionaries panel in the app');
+  if (!dict.loaded) console.log('[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app');
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 const anki = new Anki(() => config.anki);

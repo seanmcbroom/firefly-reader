@@ -3,16 +3,20 @@
 // Big dictionaries (Jitendex is ~500 MB of JSON, 400k entries) are far too heavy to keep parsed in memory, so each zip
 // is converted once (in a worker thread, see build.ts) into a compact cache in dict/.cache/<name>/ and only a
 // key -> file-offset index is kept in RAM:
-//   entries.jsonl  one cleaned entry per line  {"t":term,"r":reading,"s":score,"g":[gloss lines]}
+//   entries.jsonl  one cleaned entry per line  {"t":term,"r":reading,"s":score,"g":[gloss lines]} (Jitendex: "x", see build.ts)
 //   index.json     { "<term or reading>": [offset, length, offset, length, …] }
+//   meta.json      the build's stamp, index.json details (revision, update URLs), tag bank and tag table
+//   media/         pictures the entries show
 // Lookups also try deinflected forms (deinflect.ts), keeping only entries whose word class matches.
 // The cache is rebuilt when the zip changes. Each dictionary keeps its own index so one can be removed cheaply.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { DictBuild, DictEntry, DictInfo, DictsResponse, LookupResponse } from '../../shared/api.ts';
+import { downloadFile } from '../download.ts';
 import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
+import { plainGlosses, resolveSenses } from './jitendex.ts';
 
 /** Longest text tried as one word. */
 const MAX_LOOKUP_LEN = 12;
@@ -31,7 +35,14 @@ interface Source {
   fd: number;
   /** term or reading -> [offset, length, offset, length, …] */
   index: Map<string, number[]>;
+  meta: BuildResult;
 }
+
+/** One cache line found for a key, the dictionary it came from, and the redirect row that led to it, if any. */
+interface Found { e: CachedEntry; src: Source; via?: CachedEntry }
+
+/** Where a dictionary's newer revisions are announced and downloaded (index.json's indexUrl / downloadUrl). */
+export interface UpdateSource { revision: string; indexUrl: string; downloadUrl?: string }
 
 export class Dictionary {
   /** Called whenever the installed list or a build's progress changes. `error` is set when an add failed. */
@@ -39,7 +50,7 @@ export class Dictionary {
 
   readonly #dir: string;
   readonly #sources: Source[] = [];
-  readonly #building = new Map<string, number>();
+  readonly #building = new Map<string, Omit<DictBuild, 'id'>>();
 
   constructor(dir: string) {
     this.#dir = dir;
@@ -50,8 +61,13 @@ export class Dictionary {
   get entryCount(): number { return this.#sources.reduce((n, s) => n + s.count, 0); }
   get dir(): string { return this.#dir; }
 
-  items(): DictInfo[] { return this.#sources.map((s) => ({ id: s.id, title: s.title, entries: s.count })); }
-  building(): DictBuild[] { return [...this.#building].map(([id, pct]) => ({ id, pct })); }
+  items(): DictInfo[] {
+    return this.#sources.map((s) => ({
+      id: s.id, title: s.title, entries: s.count, updatable: Boolean(s.meta.indexUrl),
+      ...(s.meta.revision ? { revision: s.meta.revision } : {}), ...(s.meta.attribution ? { attribution: s.meta.attribution } : {}),
+    }));
+  }
+  building(): DictBuild[] { return [...this.#building].map(([id, b]) => ({ id, ...b })); }
   /** The installed dictionaries and the ones being built, as the page lists them. */
   list(): DictsResponse { return { items: this.items(), building: this.building() }; }
   isBuilding(id: string): boolean { return this.#building.has(id); }
@@ -79,15 +95,15 @@ export class Dictionary {
     const stamp = `${CACHE_VERSION}:${st.mtimeMs}:${st.size}`;
     const metaFile = path.join(cacheDir, 'meta.json');
     this.#drop(id); // replacing: release the old cache files before they might be rebuilt
-    this.#building.set(id, 0); // also covers reading a big existing cache, so the UI never reports "nothing installed" meanwhile
+    this.#building.set(id, { stage: 'build', pct: 0 }); // also covers reading a big existing cache, so the UI never reports "nothing installed" meanwhile
     this.onChange?.();
     try {
       let meta = readJsonFile<{ stamp: string } & BuildResult>(metaFile);
       if (meta?.stamp !== stamp) {
         console.log(`[dict] building cache for ${id} (first run only, may take a while)…`);
         meta = { stamp, ...(await buildInWorker(file, cacheDir, (pct) => {
-          if (this.#building.get(id) === pct) return;
-          this.#building.set(id, pct);
+          if (this.#building.get(id)?.pct === pct) return;
+          this.#building.set(id, { stage: 'build', pct });
           this.onChange?.();
         })) };
         fs.writeFileSync(metaFile, JSON.stringify(meta));
@@ -97,6 +113,7 @@ export class Dictionary {
         id, title: meta.title, count: meta.count,
         fd: fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'r'),
         index: new Map(Object.entries(index)),
+        meta: { ...meta, badges: meta.badges ?? {}, tags: meta.tags ?? {} },
       });
       this.#building.delete(id);
       this.onChange?.();
@@ -107,6 +124,50 @@ export class Dictionary {
       this.onChange?.((e as Error).message);
       throw e;
     }
+  }
+
+  /**
+   * Download a dictionary zip from `url` into dict/<id> (replacing an older revision once the download is complete), then
+   * install it. Progress and failures are reported through onChange like a build; an installed copy keeps answering until
+   * the download is done and the new one starts building.
+   */
+  async download(id: string, url: string): Promise<void> {
+    if (this.#building.has(id)) return;
+    this.#building.set(id, { stage: 'download', pct: 0 });
+    this.onChange?.();
+    try {
+      fs.mkdirSync(this.#dir, { recursive: true });
+      await downloadFile(url, path.join(this.#dir, id), (pct) => {
+        this.#building.set(id, { stage: 'download', pct });
+        this.onChange?.();
+      });
+    } catch (e) {
+      this.#building.delete(id);
+      this.onChange?.(`Could not download ${id}: ${(e as Error).message}`);
+      return;
+    }
+    this.#building.delete(id);
+    try {
+      const n = await this.add(id);
+      console.log(`[dict] downloaded and installed ${id}: ${n} entries`);
+    } catch (e) {
+      fs.rmSync(path.join(this.#dir, id), { force: true }); // don't leave a zip that fails again on every start
+      throw e;
+    }
+  }
+
+  /** Where to look for a newer revision of an installed dictionary, if it says (Jitendex does). */
+  updateSource(id: string): UpdateSource | null {
+    const meta = this.#sources.find((s) => s.id === id)?.meta;
+    if (!meta?.indexUrl) return null;
+    return { revision: meta.revision ?? '', indexUrl: meta.indexUrl, ...(meta.downloadUrl ? { downloadUrl: meta.downloadUrl } : {}) };
+  }
+
+  /** A picture from an installed dictionary's cache (dict/.cache/<name>/media/<file>), or null. */
+  mediaFile(id: string, file: string): string | null {
+    if (!/^[\w.-]+$/.test(file) || !this.#sources.some((s) => s.id === id)) return null;
+    const full = path.join(this.#cacheDir(id), 'media', file);
+    return fs.existsSync(full) ? full : null;
   }
 
   /** Uninstall: forget the dictionary and delete its zip and cache. */
@@ -157,6 +218,19 @@ export class Dictionary {
     return { matched: '', length: 0, entries: [] };
   }
 
+  /**
+   * Entries for exactly `term` (a cross-reference's target): those spelled like it if any, else those read like it, narrowed
+   * to `reading` when any have it.
+   */
+  lookupExact(term: string, reading?: string): LookupResponse {
+    term = term.trim();
+    const all = this.#rank(this.#collect(term, 0), []);
+    const spelled = all.filter((e) => e.term === term);
+    const base = spelled.length ? spelled : all;
+    const read = reading ? base.filter((e) => e.reading === reading) : [];
+    return { matched: term, length: term.length, entries: (read.length ? read : base).slice(0, MAX_ENTRIES) };
+  }
+
   /** 勉強する is not an entry, but 勉強 is: a する-verb candidate whose noun is in the dictionary explains 勉強しました. */
   #suruNoun(candidate: string, mask: number, reasons: string[]): DictEntry[] {
     if (!(mask & VS) || !candidate.endsWith('する') || candidate.length < 4) return [];
@@ -169,14 +243,14 @@ export class Dictionary {
    * Entries spelled exactly `key`. With a non-zero `mask`, only those whose word class intersects it. A redirect (a
    * search-only or old spelling, see CachedEntry) is replaced by the entries it points to, so the form itself never shows.
    */
-  #collect(key: string, mask: number): { e: CachedEntry; dict: string }[] {
-    const found: { e: CachedEntry; dict: string }[] = [];
+  #collect(key: string, mask: number): Found[] {
+    const found: Found[] = [];
     for (const src of this.#sources) {
       for (const e of this.#entries(src, key)) {
         if (mask && !(ruleMask(e.p) & mask)) continue;
-        if (e.to === undefined) { found.push({ e, dict: src.title }); continue; }
+        if (e.to === undefined) { found.push({ e, src }); continue; }
         for (const target of this.#entries(src, e.to)) {
-          if (target.to === undefined && target.t === e.to && (!e.tr || target.r === e.tr)) found.push({ e: target, dict: src.title });
+          if (target.to === undefined && target.t === e.to && (!e.tr || target.r === e.tr)) found.push({ e: target, src, via: e });
         }
       }
     }
@@ -196,18 +270,38 @@ export class Dictionary {
     return out;
   }
 
-  #rank(found: { e: CachedEntry; dict: string }[], reasons: string[]): DictEntry[] {
+  #rank(found: Found[], reasons: string[]): DictEntry[] {
     found.sort((a, b) => b.e.s - a.e.s);
     const seen = new Set<string>();
     const out: DictEntry[] = [];
-    for (const { e, dict } of found) {
-      const entry: DictEntry = { term: e.t, reading: e.r, glosses: e.g, dict, ...(reasons.length ? { reasons } : {}) };
+    for (const f of found) {
+      const entry = toEntry(f, reasons);
       if (seen.has(entryId(entry))) continue;
       seen.add(entryId(entry));
       out.push(entry);
     }
     return out;
   }
+}
+
+/** A cache line as the page and the helper get it: Jitendex's tags and pictures resolved, the headword's tags described. */
+function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
+  const { meta } = src;
+  const media = (file: string): string => `/api/dicts/media?id=${encodeURIComponent(src.id)}&f=${encodeURIComponent(file)}`;
+  const senses = e.x && resolveSenses(e.x.sn, meta.tags, media);
+  const badges = (e.b ?? []).map((label) => {
+    const info = meta.badges[label];
+    return { label, cat: info?.cat ?? '', ...(info?.notes ? { title: info.notes } : {}) };
+  });
+  return {
+    term: e.t, reading: e.r, glosses: senses ? plainGlosses(senses) : (e.g ?? []), dict: src.title,
+    ...(reasons.length ? { reasons } : {}),
+    ...(senses ? { senses } : {}),
+    ...(e.x?.fm ? { forms: e.x.fm } : {}),
+    ...(e.q ? { seq: e.q } : {}),
+    ...(badges.length ? { badges } : {}),
+    ...(via ? { via: { form: via.t, tags: via.b ?? [] } } : {}),
+  };
 }
 
 const entryId = (e: DictEntry): string => `${e.term}|${e.reading}|${e.glosses.join('|')}`;

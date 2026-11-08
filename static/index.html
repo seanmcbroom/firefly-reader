@@ -63,8 +63,9 @@
       <div id="deck">
         <div id="dict-banner" hidden>
           <svg class="icon" viewBox="0 0 24 24"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>
-          <span id="dict-banner-text">Add a dictionary to look up words.</span>
-          <button id="dict-banner-add" class="btn secondary">Add dictionary</button>
+          <span id="dict-banner-text">Look up words with Jitendex, a free Japanese–English dictionary.</span>
+          <button id="dict-banner-get" class="btn primary">Download Jitendex</button>
+          <button id="dict-banner-add" class="btn secondary">Add your own</button>
         </div>
 
         <div id="stage">
@@ -131,6 +132,10 @@
   <div id="keys-panel" class="sheet" hidden></div>
   <div id="dict-panel" class="sheet" hidden>
     <div class="sheet-title">Dictionaries</div>
+    <div id="dict-offer" hidden>
+      <div class="offer-head"><h3>Jitendex</h3><button id="dict-get" class="btn primary small">Download</button></div>
+      <p class="muted">A free Japanese–English dictionary from JMdict, with example sentences from Tatoeba, spelling tables and notes. About 40 MB to download (170 MB on disk once set up). CC BY-SA 4.0, by Stephen Kraus.</p>
+    </div>
     <div id="dict-list"></div>
     <div id="dict-drop">
       Drop a Yomitan dictionary (.zip) here, or
@@ -160,6 +165,14 @@
         </label>
         <p class="muted">A strip is the full screen width, centred on the cursor when you press the read key, so reading is much quicker. Put the cursor on the line of text first. Wrapped dialogue taller than the strip is cut off.</p>
         <p class="muted">Holding the read key gives a normal cursor in games that capture the mouse. The game loses focus while you read, so the mouse stops turning the camera, and gets it back after you dismiss the popup. Use borderless or windowed fullscreen: some exclusive-fullscreen games minimise.</p>
+      </div>
+    </section>
+    <section class="setting">
+      <h3>Dictionary popup</h3>
+      <div class="form">
+        <label class="check"><input id="dict-examples" type="checkbox" checked> Example sentences</label>
+        <label class="check"><input id="dict-forms" type="checkbox" checked> Spellings and readings (forms)</label>
+        <p class="muted">For Jitendex entries. Turning them off keeps the popup short.</p>
       </div>
     </section>
     <section class="setting">

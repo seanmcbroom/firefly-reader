@@ -8,11 +8,23 @@ export interface StatusResponse {
   anki: { configured: boolean };
 }
 
-/** An installed dictionary. `id` is its zip file name inside dict/. */
-export interface DictInfo { id: string; title: string; entries: number }
-/** A dictionary whose cache is being built from a freshly added zip. */
-export interface DictBuild { id: string; pct: number }
+/**
+ * An installed dictionary. `id` is its zip file name inside dict/. `revision` and `attribution` come from the zip's index.json;
+ * `updatable` is true when it names a URL to check for a newer revision (Jitendex does).
+ */
+export interface DictInfo { id: string; title: string; entries: number; revision?: string; attribution?: string; updatable: boolean }
+/** A dictionary being downloaded, or having its cache built from a freshly added zip. */
+export interface DictBuild { id: string; pct: number; stage: 'download' | 'build' }
 export interface DictsResponse { items: DictInfo[]; building: DictBuild[] }
+
+/** The zip name Jitendex is saved under, so the page can tell whether the default dictionary is installed. */
+export const JITENDEX_ID = 'jitendex-yomitan.zip';
+
+/** What a check for a newer revision found: already the latest, or an update is now downloading. */
+export interface DictUpdateResponse { status: 'current' | 'updating'; revision: string; latest: string }
+
+/** What the popups show of a structured (Jitendex) entry besides its senses. Off parts are left out of lookups. */
+export interface DictSettings { examples: boolean; forms: boolean }
 
 /** Light, dark, or follow Windows. */
 export type ThemeMode = 'auto' | 'light' | 'dark';
@@ -47,7 +59,9 @@ export type ServerEvent =
   | { type: 'lookup'; item: LookupItem }
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
-  | ({ type: 'dict'; error?: string } & DictsResponse);
+  | ({ type: 'dict'; error?: string } & DictsResponse)
+  /** What the popups show changed (examples, forms): cached lookups are out of date. */
+  | ({ type: 'dict-settings' } & DictSettings);
 
 /** A word you have looked up, and how many times. `key` is term|reading; times are epoch ms. */
 export interface LookupItem { key: string; term: string; reading: string; gloss: string; count: number; first: number; last: number }
@@ -130,6 +144,10 @@ export type OcrResponse = OcrResult | ErrorResponse;
 export interface DictEntry {
   term: string;
   reading: string;
+  /**
+   * One line per sense, tags first in square brackets ("[noun, m:colloquial] pistol"; see src/web/text/pos.ts). A structured
+   * entry has them too (derived from `senses`), for Anki, the lookup history and dictionaries without structure.
+   */
   glosses: string[];
   dict: string;
   /** Inflections undone to reach this entry from the text, outermost first (e.g. ["past", "polite"]). Absent when exact. */
@@ -141,10 +159,70 @@ export interface DictEntry {
    * each dictionary, in order. `glosses` then holds all of them and `dict` the dictionary names joined.
    */
   sections?: DictSection[];
+  /** Jitendex's structure: what the popups draw instead of `glosses` when present. */
+  senses?: DictSense[];
+  /** Spelling and reading variants (Jitendex's "forms"). */
+  forms?: DictForms;
+  /** The JMdict entry number, for a link to its page. */
+  seq?: number;
+  /** Tags on the headword itself, from the dictionary's tag bank: "★" (high priority entry), "rarely used form"… */
+  badges?: DictBadge[];
+  /** Reached through a search-only, old or irregular spelling: that form and its tags ("old kanji form"). */
+  via?: { form: string; tags: string[] };
 }
 
 /** One dictionary's part of a merged entry. */
-export interface DictSection { dict: string; glosses: string[] }
+export interface DictSection { dict: string; glosses: string[]; senses?: DictSense[]; forms?: DictForms }
+
+/** Jitendex's kinds of tag, each drawn in its own colour: part of speech, misc, field, dialect, and "kana" (JMdict uk). */
+export type TagKind = 'pos' | 'misc' | 'field' | 'dialect' | 'kana';
+
+/** A tag chip. `title` spells out an abbreviation ("noun (common) (futsuumeishi)"). */
+export interface DictTag { kind: TagKind; label: string; title?: string }
+
+/** A headword tag. `cat` is its tag-bank category: popular, frequent, archaism, expression… */
+export interface DictBadge { label: string; cat: string; title?: string }
+
+/** A run of Japanese text, with its furigana (`r`) and whether it is the looked-up word (`k`). */
+export interface RubyRun { t: string; r?: string; k?: true }
+
+/** An example sentence. `src` is its Tatoeba sentence number. */
+export interface DictExample { ja: RubyRun[]; en: string; src?: string }
+
+/** A cross-reference: "See also" or "Antonym", with the target's reading when the dictionary names one and its gloss. */
+export interface DictRef { kind: 'see' | 'antonym'; term: string; reading?: string; gloss?: string }
+
+/** A picture (served by GET /api/dicts/media) and its credit line. */
+export interface DictImage { src: string; w: number; h: number; credit: string; href?: string }
+
+/**
+ * One sense of a structured entry. `group` is set on the first sense of a group of senses sharing those tags (usually the part
+ * of speech); `only` restricts the group to some spellings ("駆り出す only"). `tags` belong to this sense alone.
+ */
+export interface DictSense {
+  group?: DictTag[];
+  only?: string;
+  tags?: DictTag[];
+  glosses: string[];
+  /** Explanation, Literally, Figuratively. */
+  info?: { label: string; text: string }[];
+  notes?: string[];
+  /** Language of origin ("Portuguese", 'English: "par play"'); `wasei` marks a loanword coined in Japan. */
+  origin?: { text: string; wasei?: true }[];
+  refs?: DictRef[];
+  examples?: DictExample[];
+  images?: DictImage[];
+}
+
+/** How a spelling and a reading go together in the forms table. */
+export type FormMark = '' | 'pri' | 'valid' | 'irr' | 'rare' | 'out' | 'old';
+
+/**
+ * Spelling and reading variants: a plain list (words without kanji), or a table with a column per kanji spelling and a row per
+ * reading. `senses` is "＊" when the reading applies to every sense, else their numbers ("①②"). "∅" heads a column of readings
+ * with no kanji spelling.
+ */
+export interface DictForms { list?: string[]; kanji?: string[]; rows?: { reading: string; senses: string; cells: FormMark[] }[] }
 
 export interface LookupResponse {
   matched: string;

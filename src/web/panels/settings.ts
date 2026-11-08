@@ -1,7 +1,7 @@
-// Settings sheet: the Desktop overlay (free cursor, read strip), the text reader (engine, MeikiOCR models), the Claude API key for
-// scene descriptions, Anki, and starting with Windows.
+// Settings sheet: the Desktop overlay (free cursor, read strip), what the dictionary popup shows, the text reader (engine,
+// MeikiOCR models), the Claude API key for scene descriptions, Anki, and starting with Windows.
 import {
-  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type ErrorResponse,
+  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type DictSettings, type ErrorResponse,
   type OcrSettingsResponse, type OverlaySettingsResponse, type ServerEvent, type StartupSettingsResponse,
 } from '../../shared/api.ts';
 import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
@@ -46,6 +46,8 @@ export class SettingsPanel {
   readonly #claudeRemove = $<HTMLButtonElement>('#claude-remove');
   readonly #startup = $<HTMLInputElement>('#start-with-windows');
   readonly #startupNote = $('#startup-note');
+  readonly #dictExamples = $<HTMLInputElement>('#dict-examples');
+  readonly #dictForms = $<HTMLInputElement>('#dict-forms');
 
   constructor() {
     const opener = $('#btn-settings');
@@ -61,6 +63,8 @@ export class SettingsPanel {
     this.#claudeKey.addEventListener('keydown', (e) => { if (e.key === 'Enter') void this.#saveKey(this.#claudeKey.value.trim()); });
     this.#claudeRemove.addEventListener('click', () => { void this.#saveKey(null); });
     this.#startup.addEventListener('change', () => { void this.#setStartup(this.#startup.checked); });
+    this.#dictExamples.addEventListener('change', () => { void this.#saveDict({ examples: this.#dictExamples.checked }); });
+    this.#dictForms.addEventListener('change', () => { void this.#saveDict({ forms: this.#dictForms.checked }); });
     this.#ocrDownload.addEventListener('click', () => {
       this.#ocrDownload.disabled = true;
       this.#ocrProgress.textContent = 'Starting…';
@@ -72,13 +76,31 @@ export class SettingsPanel {
     if (toggleSheet(this.#panel)) void this.refresh();
   }
 
-  /** Server events about the text reader: a download's progress, or the engine changing. */
+  /** Server events: a text reader download's progress, the engine changing, or what the dictionary popup shows. */
   apply(ev: ServerEvent): void {
-    if (ev.type === 'ocr-models') {
+    if (ev.type === 'dict-settings') this.#renderDict(ev);
+    else if (ev.type === 'ocr-models') {
       if (ev.error) this.#ocrProgress.textContent = ev.error;
       else if (ev.downloading) this.#ocrProgress.textContent = `Downloading… ${ev.pct}%`;
       else void this.#refreshOcr();
     } else if (ev.type === 'ocr-engine') void this.#refreshOcr();
+  }
+
+  #renderDict(s: DictSettings): void {
+    this.#dictExamples.checked = s.examples;
+    this.#dictForms.checked = s.forms;
+  }
+
+  async #saveDict(patch: Partial<DictSettings>): Promise<void> {
+    try {
+      this.#renderDict(ok(await postJson<DictSettings | ErrorResponse>('/api/dicts/settings', patch))); // every page also gets a dict-settings event
+    } catch (e) {
+      flash(`Could not save: ${errorMessage(e)}`, true);
+    }
+  }
+
+  async #refreshDict(): Promise<void> {
+    try { this.#renderDict(await getJson<DictSettings>('/api/dicts/settings')); } catch { /* keep what is shown */ }
   }
 
   async #saveOverlay(patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>): Promise<void> {
@@ -125,8 +147,9 @@ export class SettingsPanel {
     this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
   }
 
-  /** Reload everything the sheet shows: overlay settings, the text reader, the API key, startup, and Anki's state and settings. */
+  /** Reload everything the sheet shows: overlay and popup settings, the text reader, the API key, startup, and Anki. */
   async refresh(): Promise<void> {
+    void this.#refreshDict();
     void this.#refreshOcr();
     void this.#refreshOverlay();
     void this.#refreshKey();

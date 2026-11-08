@@ -2,13 +2,23 @@
 // section per dictionary, Yomitan's "group by term" style. Used for the Desktop overlay's popup.
 import type { DictEntry, DictSection } from '../../shared/api.ts';
 
-type Group = DictEntry & { sections: DictSection[] };
+type Group = DictEntry & { sections: DictSection[]; seqs: Map<string, number | undefined> };
 
-/** Add one dictionary's glosses to a group: a new section, or (the same dictionary again) appended without exact duplicates. */
-function addSection(group: Group, dict: string, glosses: string[]): void {
-  const same = group.sections.find((s) => s.dict === dict);
-  if (same) same.glosses = [...same.glosses, ...glosses.filter((g) => !same.glosses.includes(g))];
-  else group.sections.push({ dict, glosses });
+const sectionOf = (e: DictEntry | DictSection): DictSection => ({
+  dict: e.dict, glosses: e.glosses, ...(e.senses ? { senses: e.senses } : {}), ...(e.forms ? { forms: e.forms } : {}),
+});
+
+/** Add one dictionary's part to a group: a new section, or (the same dictionary again) appended without exact duplicates. */
+function addSection(group: Group, part: DictSection, seq?: number): void {
+  const same = group.sections.find((s) => s.dict === part.dict);
+  if (!same) {
+    group.sections.push(sectionOf(part));
+    group.seqs.set(part.dict, seq);
+    return;
+  }
+  same.glosses = [...same.glosses, ...part.glosses.filter((g) => !same.glosses.includes(g))];
+  if (part.senses) same.senses = [...(same.senses ?? []), ...part.senses];
+  same.forms ??= part.forms;
 }
 
 export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
@@ -17,12 +27,14 @@ export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
   for (const e of entries) {
     const key = `${e.term}\u0000${e.reading}`;
     const group = byKey.get(key);
-    if (group) {
-      addSection(group, e.dict, e.glosses);
+    // Two JMdict entries with one spelling and reading (a different `seq`) stay apart, each with its own forms table.
+    const separate = group !== undefined && e.seq !== undefined && group.seqs.has(e.dict) && group.seqs.get(e.dict) !== e.seq;
+    if (group && !separate) {
+      addSection(group, e, e.seq);
       group.seen ??= e.seen;
     } else {
-      const fresh: Group = { ...e, sections: [{ dict: e.dict, glosses: e.glosses }] };
-      byKey.set(key, fresh);
+      const fresh: Group = { ...e, sections: [sectionOf(e)], seqs: new Map([[e.dict, e.seq]]) };
+      if (!group) byKey.set(key, fresh); // other dictionaries join the first group for this headword
       groups.push(fresh); // the group keeps the place of its best-ranked entry
     }
   }
@@ -34,13 +46,15 @@ export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
     const withReading = groups.filter((o) => o !== g && o.term === g.term && o.reading);
     const target = withReading.length === 1 ? withReading[0] : undefined;
     if (!target) return true;
-    for (const s of g.sections) addSection(target, s.dict, s.glosses);
+    for (const s of g.sections) addSection(target, s);
     return false;
   });
 
-  return kept.map(({ sections, ...rest }) => {
+  return kept.map(({ sections, seqs: _seqs, ...rest }) => {
     const glosses = sections.flatMap((s) => s.glosses);
     // A word found in only one dictionary stays a plain entry.
-    return sections.length > 1 ? { ...rest, glosses, dict: sections.map((s) => s.dict).join(' · '), sections } : { ...rest, glosses };
+    if (sections.length > 1) return { ...rest, glosses, dict: sections.map((s) => s.dict).join(' · '), sections };
+    const only = sections[0];
+    return { ...rest, glosses, ...(only?.senses ? { senses: only.senses } : {}), ...(only?.forms ? { forms: only.forms } : {}) };
   });
 }

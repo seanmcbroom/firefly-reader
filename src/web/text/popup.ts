@@ -1,17 +1,9 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
+// A click on a cross-reference (See also, Antonym) shows that word in the popup; a back row returns to the previous one.
 import { isError, type AnkiCardRequest, type DictEntry, type ErrorResponse, type LookupResponse } from '../../shared/api.ts';
-import { lookupCount, rubyTerm } from '../lib/count.ts';
 import { errorMessage, esc, getJson, ok, postJson } from '../lib/util.ts';
+import { entryHtml } from './entry.ts';
 import { blockChars } from './jp-block.ts';
-import { parseTag, splitTags } from './pos.ts';
-
-/** One numbered sense: its tag chips on their own row (flush with the number), then the gloss. */
-function sense(gloss: string, n: number): string {
-  const { tags, text } = splitTags(gloss);
-  const chip = (t: string): string => { const { kind, label } = parseTag(t); return `<span class="tag k-${kind}">${esc(label)}</span>`; };
-  const chips = tags.length ? `<div class="tags">${tags.map(chip).join('')}</div>` : '';
-  return `<li class="sense">${chips}<span class="n">${n}.</span><span class="gloss">${esc(text)}</span></li>`;
-}
 
 const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆ヵヶ]/;
 const MAX_QUERY = 16;
@@ -32,6 +24,9 @@ const SENTENCE_STOPS = '。！？!?';
 /** What a card needs to know about where the word was read. */
 interface Context { block: HTMLElement; sentence: string; start: number; len: number }
 
+/** What the popup shows: its entries, and where they were read (none for a word reached through a cross-reference). */
+interface View { entries: DictEntry[]; context: Context | null }
+
 export class DictionaryPopup {
   enabled = false;
   /** Show an add-to-Anki button on each entry (a deck, note type and fields are set up). */
@@ -44,8 +39,9 @@ export class DictionaryPopup {
   #token = 0;
   #seenTimer = 0;
   #highlighted: Element[] = [];
-  #entries: DictEntry[] = [];
-  #context: Context | null = null;
+  #view: View = { entries: [], context: null };
+  /** The views a cross-reference click left, most recent last. */
+  #back: View[] = [];
 
   constructor(popup: HTMLElement) {
     this.#popup = popup;
@@ -55,12 +51,16 @@ export class DictionaryPopup {
       if (e.target instanceof Node && !this.#popup.hidden && !this.#popup.contains(e.target)) this.hide();
     });
     popup.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.anki-add') : null;
-      if (btn?.dataset.state === 'add') void this.#addToAnki(btn);
+      const el = e.target instanceof Element ? e.target : null;
+      const btn = el?.closest<HTMLButtonElement>('.anki-add');
+      if (btn?.dataset.state === 'add') { void this.#addToAnki(btn); return; }
+      const refBtn = el?.closest<HTMLButtonElement>('.ref');
+      if (refBtn?.dataset.term) { void this.#follow(refBtn.dataset.term, refBtn.dataset.reading ?? ''); return; }
+      if (el?.closest('.back')) this.#goBack();
     });
   }
 
-  /** Forget cached lookups (the installed dictionaries changed). */
+  /** Forget cached lookups (the installed dictionaries or what the popup shows changed). */
   clearCache(): void {
     this.#cache.clear();
     this.hide();
@@ -74,6 +74,7 @@ export class DictionaryPopup {
   hide(): void {
     clearTimeout(this.#seenTimer);
     this.#popup.hidden = true;
+    this.#back = [];
     this.#clearHighlight();
   }
 
@@ -95,31 +96,61 @@ export class DictionaryPopup {
     }
     const query = idx.map((j) => chars[j]).join('');
     const token = ++this.#token;
-    const res = await this.#lookup(query);
+    const res = await this.#lookup(`q=${encodeURIComponent(query)}`);
     if (token !== this.#token) return; // mouse moved on
+    if (!res.length) { this.#clearHighlight(); return; } // not a word: leave the current popup alone
 
     this.#clearHighlight();
-    if (!res.length) return; // not a word: leave the current popup alone
     this.#highlighted = idx.slice(0, res.length).flatMap((j) => block.children[j] ?? []);
     this.#highlighted.forEach((s) => s.classList.add('hl'));
-    this.#entries = res.entries;
-    this.#context = { block, ...sentenceAround(chars, i, res.length) };
-    this.#show(res, span.getBoundingClientRect());
+    this.#back = [];
+    this.#view = { entries: res.entries, context: { block, ...sentenceAround(chars, i, res.length) } };
+    this.#render();
+    this.#place(span.getBoundingClientRect());
     this.#countAfterDwell(res.entries[0]);
     if (this.ankiEnabled) void this.#markExisting(token, res.entries);
   }
 
-  #lookup(q: string): Promise<LookupResponse> {
-    let p = this.#cache.get(q);
+  /** `params` is the query string of /api/lookup. */
+  #lookup(params: string): Promise<LookupResponse> {
+    let p = this.#cache.get(params);
     if (!p) {
-      p = getJson<LookupResponse>(`/api/lookup?q=${encodeURIComponent(q)}`);
-      this.#cache.set(q, p);
+      p = getJson<LookupResponse>(`/api/lookup?${params}`);
+      this.#cache.set(params, p);
       if (this.#cache.size > CACHE_MAX) {
         const oldest = this.#cache.keys().next().value;
         if (oldest !== undefined) this.#cache.delete(oldest);
       }
     }
     return p;
+  }
+
+  /** Show a cross-reference's target in place of the current entries (not counted as a lookup, no sentence for a card). */
+  async #follow(term: string, reading: string): Promise<void> {
+    const token = ++this.#token;
+    clearTimeout(this.#seenTimer);
+    let res: LookupResponse;
+    try {
+      res = await this.#lookup(`exact=1&q=${encodeURIComponent(term)}&r=${encodeURIComponent(reading)}`);
+    } catch {
+      return;
+    }
+    if (token !== this.#token || !res.entries.length) return;
+    this.#back.push(this.#view);
+    this.#view = { entries: res.entries, context: null };
+    this.#render();
+    this.#keepOnScreen();
+    if (this.ankiEnabled) void this.#markExisting(token, res.entries);
+  }
+
+  #goBack(): void {
+    const prev = this.#back.pop();
+    if (!prev) return;
+    const token = ++this.#token;
+    this.#view = prev;
+    this.#render();
+    this.#keepOnScreen();
+    if (this.ankiEnabled) void this.#markExisting(token, prev.entries);
   }
 
   /** Report the top entry as a lookup if the mouse is still on the word after DWELL_MS. */
@@ -131,17 +162,17 @@ export class DictionaryPopup {
     }, DWELL_MS);
   }
 
-  #show(res: LookupResponse, anchor: DOMRect): void {
+  #render(): void {
+    const prev = this.#back[this.#back.length - 1]?.entries[0];
+    const back = prev ? `<button class="back" title="Back to ${esc(prev.term)}">← ${esc(prev.term)}</button>` : '';
+    this.#popup.innerHTML = back + this.#view.entries.map((en, n) => entryHtml(en, n, this.ankiEnabled)).join('');
+    this.#popup.scrollTop = 0;
+    this.#popup.hidden = false;
+  }
+
+  /** Put the popup below the word (above it when it does not fit), inside the window. */
+  #place(anchor: DOMRect): void {
     const popup = this.#popup;
-    popup.innerHTML = res.entries.map((en, n) => `
-      <div class="entry" data-i="${n}">
-        ${this.ankiEnabled ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
-        <span class="dict">${esc(en.dict)}</span>
-        <ruby class="term">${rubyTerm(en.term, en.reading)}</ruby>${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
-        <div class="anki-err" hidden></div>
-        <ol>${en.glosses.map((g, i) => sense(g, i + 1)).join('')}</ol>
-      </div>`).join('');
-    popup.hidden = false;
     popup.style.left = '0px'; // measure at its natural width, not squeezed by the old position
     popup.style.top = '0px';
     const pw = popup.offsetWidth, ph = popup.offsetHeight;
@@ -150,6 +181,14 @@ export class DictionaryPopup {
     if (top + ph > innerHeight - 8) top = Math.max(8, anchor.top - ph - 6);
     popup.style.left = `${left}px`;
     popup.style.top = `${top}px`;
+  }
+
+  /** After new content in the same place: pull it back inside the window if it grew past an edge. */
+  #keepOnScreen(): void {
+    const popup = this.#popup;
+    const r = popup.getBoundingClientRect();
+    if (r.right > innerWidth - 8) popup.style.left = `${Math.max(8, innerWidth - r.width - 8)}px`;
+    if (r.bottom > innerHeight - 8) popup.style.top = `${Math.max(8, innerHeight - r.height - 8)}px`;
   }
 
   /** Mark entries whose card already exists in Anki. */
@@ -173,8 +212,8 @@ export class DictionaryPopup {
 
   async #addToAnki(btn: HTMLButtonElement): Promise<void> {
     const entryEl = btn.closest<HTMLElement>('.entry');
-    const entry = this.#entries[Number(entryEl?.dataset.i)];
-    const ctx = this.#context;
+    const entry = this.#view.entries[Number(entryEl?.dataset.i)];
+    const ctx = this.#view.context;
     if (!entry || !entryEl) return;
     const err = entryEl.querySelector<HTMLElement>('.anki-err');
     if (err) err.hidden = true;

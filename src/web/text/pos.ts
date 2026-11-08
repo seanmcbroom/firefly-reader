@@ -1,8 +1,11 @@
-// Tags at the start of a gloss ("[noun, u:kana, f:food] oden"). Their colours are Jitendex's own, one per kind of tag:
-// part of speech (bare), misc (m:), field (f:) and dialect (d:), plus a red one for "kana" (u:, JMdict uk: usually written in
-// kana). The cache builder writes the prefixes (build.ts). Keep in step with Palette.TagKind() in native/overlay/Theme.cs.
+// Tags at the start of a plain gloss line ("[noun, u:kana, f:food] oden"). Their colours are Jitendex's own, one per kind of
+// tag: part of speech (bare), misc (m:), field (f:) and dialect (d:), plus a red one for "kana" (u:, JMdict uk: usually written in
+// kana). Jitendex entries also come with structured senses (DictSense) whose tags already carry their kind; these lines are
+// what other dictionaries, Anki and the lookup history use. The prefixes are written by plainGlosses() in
+// src/server/dictionary/jitendex.ts. Keep in step with Palette.TagKind() in native/overlay/Theme.cs.
+import type { TagKind } from '../../shared/api.ts';
 
-export type TagKind = 'pos' | 'misc' | 'field' | 'dialect' | 'kana';
+export type { TagKind };
 
 const KINDS: Record<string, TagKind> = { m: 'misc', f: 'field', d: 'dialect', u: 'kana' };
 

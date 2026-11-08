@@ -1,7 +1,7 @@
 // config.json in the data folder: defaults, loading (the user's values merged over the defaults) and saving changes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_HOTKEYS, type AnkiConfig, type FreeCursorMode, type Hotkeys, type OcrEngineName, type ThemeMode } from '../shared/api.ts';
+import { DEFAULT_HOTKEYS, type AnkiConfig, type DictSettings, type FreeCursorMode, type Hotkeys, type OcrEngineName, type ThemeMode } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
 export interface DescribeConfig {
@@ -26,6 +26,8 @@ export interface Config {
   freeCursor: FreeCursorMode;
   /** Desktop mode reads a strip this many pixels high around the cursor (full width); 0 reads the whole screen. */
   readHeight: number;
+  /** What the popups show of a Jitendex entry: example sentences, the spelling forms. */
+  dictionary: DictSettings;
 }
 
 const DEFAULTS: Config = {
@@ -38,6 +40,7 @@ const DEFAULTS: Config = {
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,
+  dictionary: { examples: true, forms: true },
   describe: {
     model: 'claude-opus-5-5',
     effort: 'low',
@@ -60,6 +63,7 @@ export function loadConfig(dataDir: string): Config {
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
     describe: { ...DEFAULTS.describe, ...user.describe },
     anki: { ...DEFAULTS.anki, ...user.anki },
+    dictionary: { ...DEFAULTS.dictionary, ...user.dictionary },
   };
 }
 

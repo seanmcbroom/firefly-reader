@@ -10,6 +10,7 @@ import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
 import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
+import { trimForDisplay } from '../dictionary/jitendex.ts';
 import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
@@ -128,15 +129,18 @@ export class Overlay {
         if (out.text) this.#lastText = out.text; // context for Describe
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
-          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Add one in the Yomiberry window.' });
+          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.' });
         }
         this.#send({ type: 'boxes', scale: m.scale, seq: m.seq, lines: out.boxes.map((l) => ({ chars: l.chars })) });
         return;
       }
       case 'lookup': {
-        const res = dict.lookup(String(m.q));
+        // `exact` (with an optional `reading`) is a click on a cross-reference in the popup; `ref` is echoed back for it.
+        const reading = typeof m.reading === 'string' && m.reading ? m.reading : undefined;
+        const res = m.exact ? dict.lookupExact(String(m.q), reading) : dict.lookup(String(m.q));
         // Same headword and reading in several dictionaries: one entry with a section per dictionary.
-        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries: mergeByHeadword(lookups.annotate(res.entries)) });
+        const entries = mergeByHeadword(trimForDisplay(lookups.annotate(res.entries), config.dictionary));
+        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries, ...(m.ref ? { ref: true } : {}) });
         return;
       }
       case 'describe': {

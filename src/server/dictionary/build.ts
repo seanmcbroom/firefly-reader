@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import type { DictForms } from '../../shared/api.ts';
+import { isNode, parseStructured, tidy, type ContentNode, type Node, type ParseContext, type StoredSense, type TagTable } from './jitendex.ts';
 import { readZip } from './zip.ts';
 
 // --- Yomitan term bank format ---
-interface Node { tag?: string; content?: ContentNode; data?: Record<string, string>; [k: string]: unknown }
-type ContentNode = string | ContentNode[] | Node;
 type Gloss =
   | string
   | { type: 'text'; text: string }
@@ -16,25 +16,39 @@ type Gloss =
   | [string, string[]]; // a redirect: this term is a form of [term], e.g. ["悪どい", ["redirected from 惡どい"]]
 // [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
 type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
+// [name, category, order, notes, score]
+type TagRow = [string, string, number, string, number];
 
 /**
  * One cache line. A redirect (`to`) stands for a form that is only there to be found: Jitendex's search-only spellings
  * (JMdict sK/sk, e.g. あかーん, あ・うんの呼吸), old kanji forms (惡どい) and irregular ones. A lookup shows the entry it
  * points to (term `to`, reading `tr` when given) instead of the form itself.
+ * A structured entry (Jitendex) keeps its senses and forms in `x` instead of gloss lines in `g`, and its JMdict number in `q`.
+ * `b` is the headword's tags (Yomitan definitionTags: "★", "rarely used form"), named in the dictionary's tag bank.
  */
-export interface CachedEntry { t: string; r: string; s: number; g: string[]; p?: string; to?: string; tr?: string }
+export interface CachedEntry {
+  t: string;
+  r: string;
+  s: number;
+  /** Gloss lines; absent for a redirect or a structured entry. */
+  g?: string[];
+  p?: string;
+  to?: string;
+  tr?: string;
+  x?: { sn: StoredSense[]; fm?: DictForms };
+  q?: number;
+  b?: string[];
+}
 
 const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summary', 'table']);
 const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
-/** Jitendex sections that are noise in a small popup (example sentences, spelling tables, credits…). */
+/** Jitendex sections that are noise as plain text (example sentences, spelling tables, credits…). */
 const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
-// 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag
-export const CACHE_VERSION = 6;
+// 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
+// 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/
+export const CACHE_VERSION = 7;
 
-const tidy = (s: string): string => s.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
-const isNode = (n: ContentNode | undefined): n is Node => typeof n === 'object' && n !== null && !Array.isArray(n);
-const kids = (n: Node): ContentNode[] => (n.content === undefined ? [] : Array.isArray(n.content) ? n.content : [n.content]);
-
+/** Plain text of structured content from a dictionary without Jitendex's structure. */
 function flattenContent(node: ContentNode | undefined): string {
   if (node == null) return '';
   if (typeof node === 'string') return node;
@@ -46,50 +60,11 @@ function flattenContent(node: ContentNode | undefined): string {
   return node.tag && BLOCK_TAGS.has(node.tag) ? `\n${inner}\n` : inner;
 }
 
-/**
- * Jitendex's tag kinds, each drawn in its own colour. A part-of-speech tag is stored bare ("noun"); the others carry a
- * kind prefix ("m:colloquial", "f:food", "d:Kansai") that the popups and Anki strip (see src/web/text/pos.ts). The misc tag
- * "kana" (JMdict uk, usually written in kana) gets its own prefix, "u:", so it can stand out.
- */
-const TAG_PREFIX: Record<string, string> = { 'part-of-speech-info': '', 'misc-info': 'm:', 'field-info': 'f:', 'dialect-info': 'd:' };
-
-function tagPrefix(n: Node): string | undefined {
-  const content = n.data?.content;
-  if (content === 'misc-info' && n.data?.code === 'uk') return 'u:';
-  return content === undefined ? undefined : TAG_PREFIX[content];
-}
-
-/** Jitendex layout: sense-group > [part-of-speech-info…, misc-info…, field-info…, sense > glossary > li…]. One output line per sense. */
-function senseLines(node: ContentNode | undefined, out: string[]): void {
-  if (Array.isArray(node)) { node.forEach((n) => senseLines(n, out)); return; }
-  if (!isNode(node)) return;
-  if (node.data?.content === 'sense-group') {
-    const pos = kids(node).filter(isNode).flatMap((k) => {
-      const prefix = tagPrefix(k);
-      return prefix === undefined ? [] : [prefix + flattenContent(k)];
-    });
-    const start = out.length;
-    kids(node).forEach((k) => senseLines(k, out)); // senses may be nested in ol/li wrappers
-    if (pos.length && out.length > start) out[start] = `[${pos.join(', ')}] ${out[start]}`;
-    return;
-  }
-  if (node.data?.content === 'glossary') {
-    const text = kids(node).map((li) => tidy(flattenContent(li))).filter(Boolean).join('; ');
-    if (text) out.push(text);
-    return;
-  }
-  kids(node).forEach((k) => senseLines(k, out));
-}
-
 function flattenGloss(g: Gloss): string[] {
   if (typeof g === 'string') return [g];
   if (Array.isArray(g)) return []; // a redirect: see redirectOf
   if (g.type === 'text') return [g.text];
-  if (g.type === 'structured-content') {
-    const lines: string[] = [];
-    senseLines(g.content, lines);
-    return lines.length ? lines : [tidy(flattenContent(g.content))];
-  }
+  if (g.type === 'structured-content') return [tidy(flattenContent(g.content))];
   return [];
 }
 
@@ -100,8 +75,9 @@ function firstHref(node: ContentNode | undefined): string | undefined {
     return undefined;
   }
   if (!isNode(node)) return undefined;
-  if (node.tag === 'a' && typeof node.href === 'string') return node.href;
-  return firstHref(node.content);
+  const n: Node = node;
+  if (n.tag === 'a' && typeof n.href === 'string') return n.href;
+  return firstHref(n.content);
 }
 
 /** Where a redirect row points: the term from its [term, reasons] gloss, and the reading from its "⟶ term" link, if any. */
@@ -117,47 +93,112 @@ function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
   return tr ? { to: target[0], tr } : { to: target[0] };
 }
 
-export interface BuildResult { title: string; count: number }
+/** A tag bank entry: its category (popular, archaism…) and what it means. */
+export interface BadgeInfo { cat: string; notes?: string }
+
+/**
+ * What a build learns about the dictionary, kept in meta.json. From index.json: the revision, attribution and, for an
+ * updatable dictionary (Jitendex), where to check for and download a newer revision. `badges` is the tag bank (headword
+ * tags), `tags` the sense tags Jitendex uses (see TagTable).
+ */
+export interface BuildResult {
+  title: string;
+  count: number;
+  revision?: string;
+  attribution?: string;
+  url?: string;
+  indexUrl?: string;
+  downloadUrl?: string;
+  badges: Record<string, BadgeInfo>;
+  tags: TagTable;
+}
+
+interface IndexJson { title?: string; revision?: string; attribution?: string; url?: string; isUpdatable?: boolean; indexUrl?: string; downloadUrl?: string }
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const httpsUrl = (v: unknown): string | undefined => { const s = str(v); return s && /^https:\/\//i.test(s) ? s : undefined; };
 
 /** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
 export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct: number) => void): BuildResult {
   fs.rmSync(cacheDir, { recursive: true, force: true });
   fs.mkdirSync(cacheDir, { recursive: true });
   const zip = readZip(fs.readFileSync(zipFile));
-  let title = path.basename(zipFile, '.zip');
+  let info: IndexJson = {};
   try {
-    title = (JSON.parse(zip.read('index.json')?.toString('utf8') ?? '{}') as { title?: string }).title ?? title;
-  } catch { /* keep filename as title */ }
+    info = JSON.parse(zip.read('index.json')?.toString('utf8') ?? '{}') as IndexJson;
+  } catch { /* keep the file name as the title */ }
+  const result: BuildResult = { title: str(info.title) ?? path.basename(zipFile, '.zip'), count: 0, badges: Object.create(null) as Record<string, BadgeInfo>, tags: Object.create(null) as TagTable };
+  for (const [key, value] of [['revision', str(info.revision)], ['attribution', str(info.attribution)], ['url', str(info.url)]] as const) {
+    if (value) result[key] = value;
+  }
+  if (info.isUpdatable) {
+    const indexUrl = httpsUrl(info.indexUrl), downloadUrl = httpsUrl(info.downloadUrl);
+    if (indexUrl) result.indexUrl = indexUrl;
+    if (downloadUrl) result.downloadUrl = downloadUrl;
+  }
+  for (const name of zip.names.filter((n) => /^tag_bank_\d+\.json$/.test(n))) {
+    try {
+      for (const [tag, cat, , notes] of JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TagRow[]) {
+        if (typeof tag === 'string' && tag) result.badges[tag] = { cat: String(cat ?? ''), ...(str(notes) ? { notes: String(notes) } : {}) };
+      }
+    } catch { /* a broken tag bank only loses the tag descriptions */ }
+  }
 
-  const out = fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'w');
+  const ctx: ParseContext = { tags: result.tags, images: new Map() };
+  const fd = fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'w');
   // No prototype, so terms like "constructor" are plain keys.
   const index = Object.create(null) as Record<string, number[]>;
   let offset = 0;
-  let count = 0;
   const add = (key: string, off: number, len: number): void => { (index[key] ??= []).push(off, len); };
   const banks = zip.names.filter((n) => /^term_bank_\d+\.json$/.test(n));
   for (const [bi, name] of banks.entries()) {
     const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
-    const lines: Buffer[] = [];
-    for (const [term, reading, , rules, score, glossary] of rows) {
+    const out: Buffer[] = [];
+    for (const [term, reading, defTags, rules, score, glossary, seq] of rows) {
       const glosses = Array.isArray(glossary) ? glossary : [];
+      const entry: CachedEntry = { t: term, r: reading, s: score || 0 };
       const redirect = redirectOf(glosses);
-      const g = redirect ? [] : glosses.flatMap(flattenGloss).map(tidy).filter(Boolean);
-      const entry: CachedEntry = { t: term, r: reading, s: score || 0, g, ...(rules ? { p: rules } : {}), ...redirect };
+      if (redirect) Object.assign(entry, redirect);
+      else {
+        const sn: StoredSense[] = [];
+        const lines: string[] = [];
+        let fm: DictForms | undefined;
+        for (const g of glosses) {
+          const parsed = typeof g === 'object' && !Array.isArray(g) && g.type === 'structured-content' ? parseStructured(g.content, ctx) : null;
+          if (parsed) { sn.push(...parsed.sn); fm ??= parsed.fm; } else lines.push(...flattenGloss(g).map(tidy).filter(Boolean));
+        }
+        if (lines.length) entry.g = lines;
+        if (sn.length) {
+          entry.x = fm ? { sn, fm } : { sn };
+          if (seq) entry.q = seq;
+        }
+      }
+      if (rules) entry.p = rules;
+      const b = (defTags ?? '').split(' ').filter(Boolean);
+      if (b.length) entry.b = b;
       const line = Buffer.from(JSON.stringify(entry) + '\n');
       add(term, offset, line.length - 1);
       if (reading && reading !== term) add(reading, offset, line.length - 1);
       offset += line.length;
-      lines.push(line);
-      count++;
+      out.push(line);
+      result.count++;
     }
-    fs.writeSync(out, Buffer.concat(lines));
+    fs.writeSync(fd, Buffer.concat(out));
     onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
   }
-  fs.closeSync(out);
-  if (!count) throw new Error('no dictionary entries found; is this a Yomitan dictionary zip?');
+  fs.closeSync(fd);
+  if (!result.count) throw new Error('no dictionary entries found; is this a Yomitan dictionary zip?');
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
-  return { title, count };
+  if (ctx.images.size) {
+    // Pictures the entries show (Jitendex has a few, as AVIF), served by GET /api/dicts/media.
+    const media = path.join(cacheDir, 'media');
+    fs.mkdirSync(media, { recursive: true });
+    for (const [file, zipPath] of ctx.images) {
+      const data = zip.read(zipPath);
+      if (data) fs.writeFileSync(path.join(media, file), data);
+    }
+  }
+  return result;
 }
 
 interface BuildJob { zipFile: string; cacheDir: string }

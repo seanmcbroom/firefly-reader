@@ -2,9 +2,8 @@
 // It looks like an engine itself, so the rest of the server just calls `ocr.recognize(...)`.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import type { MeikiStatus, OcrEngineName, OcrResponse } from '../../shared/api.ts';
+import { downloadFile } from '../download.ts';
 import type { OcrEngine } from './engine.ts';
 import { MEIKI_FILES, meikiInstalled, meikiRuntime, type MeikiOcr } from './meiki.ts';
 
@@ -65,19 +64,14 @@ export class OcrManager implements OcrEngine {
     try {
       fs.mkdirSync(this.#modelDir, { recursive: true });
       for (const [n, src] of MODEL_SOURCES.entries()) {
-        const res = await fetch(src.url, { redirect: 'follow' });
-        if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}) for ${src.file}`);
-        const total = Number(res.headers.get('content-length')) || 0;
-        const part = path.join(this.#modelDir, `${src.file}.part`);
-        const report = (got: number): void => {
-          const pct = Math.round(((n + (total ? got / total : 0)) / MODEL_SOURCES.length) * 100);
-          if (pct !== this.#pct) { this.#pct = pct; onChange(); }
-        };
-        await pipeline(Readable.fromWeb(res.body), async function* (chunks: AsyncIterable<Buffer>) {
-          let got = 0;
-          for await (const chunk of chunks) { got += chunk.length; report(got); yield chunk; }
-        }, fs.createWriteStream(part));
-        fs.renameSync(part, path.join(this.#modelDir, src.file));
+        try {
+          await downloadFile(src.url, path.join(this.#modelDir, src.file), (filePct) => {
+            const pct = Math.round((n * 100 + filePct) / MODEL_SOURCES.length);
+            if (pct !== this.#pct) { this.#pct = pct; onChange(); }
+          });
+        } catch (e) {
+          throw new Error(`${src.file}: ${(e as Error).message}`);
+        }
       }
       this.#pct = 100;
       if (this.#engine === 'meiki') this.#meiki.start(); // load them now
