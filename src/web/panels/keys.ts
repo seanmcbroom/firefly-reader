@@ -1,6 +1,6 @@
 // Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
-import { DEFAULT_HOTKEYS, isError, type ErrorResponse, type Hotkeys } from '../shared/api.ts';
-import { esc, flash, getJson } from './util.ts';
+import { DEFAULT_HOTKEYS, isError, type ErrorResponse, type Hotkeys } from '../../shared/api.ts';
+import { esc, flash, getJson } from '../lib/util.ts';
 
 export type Action = keyof Hotkeys;
 

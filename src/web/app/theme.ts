@@ -1,8 +1,8 @@
 // Light / Dark / Auto. Auto leaves `data-theme` off so the stylesheet follows the system (prefers-color-scheme). The choice is
 // remembered in localStorage (an inline script in index.html applies it before first paint) and sent to the server, so the
 // native overlay popup can follow it too.
-import type { ThemeMode } from '../shared/api.ts';
-import { store } from './util.ts';
+import type { ThemeMode } from '../../shared/api.ts';
+import { store } from '../lib/util.ts';
 
 const NEXT: Record<ThemeMode, ThemeMode> = { auto: 'light', light: 'dark', dark: 'auto' };
 const LABEL: Record<ThemeMode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };

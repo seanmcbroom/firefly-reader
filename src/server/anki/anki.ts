@@ -1,6 +1,6 @@
 // AnkiConnect client (https://foosoft.net/projects/anki-connect/): adds a looked-up word to Anki, Yomitan style.
 // Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button.
-import type { AnkiCardRequest, AnkiConfig, AnkiStatusResponse } from '../shared/api.ts';
+import type { AnkiCardRequest, AnkiConfig, AnkiStatusResponse } from '../../shared/api.ts';
 
 const API_VERSION = 6;
 

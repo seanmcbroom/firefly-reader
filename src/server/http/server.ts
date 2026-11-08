@@ -2,15 +2,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
-import type { AnkiCardRequest, AnkiConfig, AnkiSettingsResponse, DescribeRequest, OcrSettingsResponse, DictsResponse, Hotkeys, LookupItem, StatusResponse } from '../shared/api.ts';
-import { ankiConfigured, type Anki } from './anki.ts';
-import { saveConfig, type Config } from './config.ts';
-import { describeAvailable, describeScene } from './describe.ts';
-import type { Dictionary } from './dictionary.ts';
-import type { Events } from './events.ts';
-import type { LookupStore } from './lookups.ts';
-import type { OcrManager } from './ocr-manager.ts';
-import type { Overlay } from './overlay.ts';
+import type { AnkiCardRequest, AnkiConfig, AnkiSettingsResponse, DescribeRequest, OcrSettingsResponse, DictsResponse, Hotkeys, LookupItem, StatusResponse } from '../../shared/api.ts';
+import { ankiConfigured, type Anki } from '../anki/anki.ts';
+import { saveConfig, type Config } from '../config.ts';
+import { describeAvailable, describeScene } from '../describe/describe.ts';
+import type { Dictionary } from '../dictionary/dictionary.ts';
+import type { Events } from '../events.ts';
+import type { LookupStore } from '../lookups/store.ts';
+import type { OcrManager } from '../ocr/manager.ts';
+import type { Overlay } from '../overlay/overlay.ts';
 
 export interface AppContext {
   /** Repo root, where config.json lives. */

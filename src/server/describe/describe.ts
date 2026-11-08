@@ -1,7 +1,7 @@
 // AI scene description via the Claude API.
 import Anthropic from '@anthropic-ai/sdk';
-import type { DescribeRequest, DescribeResult } from '../shared/api.ts';
-import type { DescribeConfig } from './config.ts';
+import type { DescribeRequest, DescribeResult } from '../../shared/api.ts';
+import type { DescribeConfig } from '../config.ts';
 
 let client: Anthropic | null = null;
 

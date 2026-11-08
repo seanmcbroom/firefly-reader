@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_HOTKEYS, type AnkiConfig, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../shared/api.ts';
-import { DEFAULT_ANKI } from './anki.ts';
+import { DEFAULT_ANKI } from './anki/anki.ts';
 
 export interface DescribeConfig {
   model: string;

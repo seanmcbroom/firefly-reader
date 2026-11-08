@@ -1,6 +1,6 @@
 // Dictionaries panel (add / remove Yomitan zips) and the "no dictionary installed" banner.
-import { isError, type DictsResponse, type ErrorResponse } from '../shared/api.ts';
-import { $, errorMessage, esc, flash, getJson } from './util.ts';
+import { isError, type DictsResponse, type ErrorResponse } from '../../shared/api.ts';
+import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
 
 export class DictPanel {
   readonly #panel: HTMLElement;

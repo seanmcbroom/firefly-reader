@@ -3,14 +3,14 @@
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AnkiCardRequest, FreeCursorMode, Hotkeys, ThemeMode } from '../shared/api.ts';
-import { ankiConfigured, type Anki } from './anki.ts';
-import type { Config } from './config.ts';
-import { describeScene } from './describe.ts';
-import type { Dictionary } from './dictionary.ts';
-import type { Events } from './events.ts';
-import type { LookupStore } from './lookups.ts';
-import type { OcrEngine } from './ocr.ts';
+import type { AnkiCardRequest, FreeCursorMode, Hotkeys, ThemeMode } from '../../shared/api.ts';
+import { ankiConfigured, type Anki } from '../anki/anki.ts';
+import type { Config } from '../config.ts';
+import { describeScene } from '../describe/describe.ts';
+import type { Dictionary } from '../dictionary/dictionary.ts';
+import type { Events } from '../events.ts';
+import type { LookupStore } from '../lookups/store.ts';
+import type { OcrEngine } from '../ocr/windows.ts';
 
 type Msg = Record<string, unknown> & { type: string };
 
@@ -99,8 +99,8 @@ export class Overlay {
   }
 
   #build(): string {
-    const src = path.join(this.#d.root, 'native', 'Overlay.cs');
-    const manifest = path.join(this.#d.root, 'native', 'Overlay.manifest');
+    const src = path.join(this.#d.root, 'native', 'overlay', 'Overlay.cs');
+    const manifest = path.join(this.#d.root, 'native', 'overlay', 'Overlay.manifest');
     const exe = path.join(this.#d.root, 'bin', 'overlay.exe');
     const newest = Math.max(fs.statSync(src).mtimeMs, fs.statSync(manifest).mtimeMs);
     if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= newest) return exe;

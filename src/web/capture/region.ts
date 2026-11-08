@@ -1,6 +1,6 @@
 // Drag-to-select OCR region drawn on a canvas over the video. One saved region per source.
 import type { Region } from './capture.ts';
-import { store } from './util.ts';
+import { store } from '../lib/util.ts';
 
 interface Drag { x0: number; y0: number; x1: number; y1: number }
 

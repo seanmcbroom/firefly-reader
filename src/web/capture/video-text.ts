@@ -1,9 +1,9 @@
 // Invisible, hoverable copy of the OCR'd text laid over the capture-card video, so the dictionary popup works in place.
 // The spans carry the `.jp` markup that DictionaryPopup already listens for; they are transparent and only the
 // highlight (`.hl`) is visible.
-import type { OcrResult } from '../shared/api.ts';
+import type { OcrResult } from '../../shared/api.ts';
 import type { Region } from './capture.ts';
-import { jpBlock } from './text.ts';
+import { jpBlock } from '../text/jp-block.ts';
 
 export class VideoTextLayer {
   readonly #el: HTMLElement;

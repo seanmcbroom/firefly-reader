@@ -8,9 +8,9 @@
 // request (see models.ts) into models/meiki/; they are LGPL-3.0, so they are not bundled.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { OcrChar, OcrLine, OcrResponse } from '../shared/api.ts';
+import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
 import { decodeImage, type Raster } from './image.ts';
-import type { OcrEngine } from './ocr.ts';
+import type { OcrEngine } from './windows.ts';
 
 export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;
 

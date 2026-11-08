@@ -1,18 +1,18 @@
 import {
   isError, type DescribeRequest, type DescribeResponse, type ErrorResponse, type OcrResponse, type ServerEvent, type StatusResponse,
 } from '../shared/api.ts';
-import { AutoOcr } from './auto-ocr.ts';
-import { Capture, DESKTOP_SOURCE, canvasToBlob } from './capture.ts';
-import { DictPanel } from './dicts.ts';
-import { Keybinds, prettyCombo, type Action } from './keys.ts';
-import { LookupList } from './lookups.ts';
-import { DictionaryPopup } from './popup.ts';
-import { RegionSelector } from './region.ts';
-import { SettingsPanel } from './settings.ts';
-import { ThemeSwitch } from './theme.ts';
-import { History, ScenePanel } from './text.ts';
-import { VideoTextLayer } from './video-text.ts';
-import { $, errorMessage, esc, flash, getJson, store } from './util.ts';
+import { AutoOcr } from './capture/auto-ocr.ts';
+import { Capture, DESKTOP_SOURCE, canvasToBlob } from './capture/capture.ts';
+import { DictPanel } from './panels/dicts.ts';
+import { Keybinds, prettyCombo, type Action } from './panels/keys.ts';
+import { LookupList } from './panes/lookups.ts';
+import { DictionaryPopup } from './text/popup.ts';
+import { RegionSelector } from './capture/region.ts';
+import { SettingsPanel } from './panels/settings.ts';
+import { ThemeSwitch } from './app/theme.ts';
+import { History, ScenePanel } from './text/jp-block.ts';
+import { VideoTextLayer } from './capture/video-text.ts';
+import { $, errorMessage, esc, flash, getJson, store } from './lib/util.ts';
 
 const video = $<HTMLVideoElement>('#video');
 const stage = $('#stage');

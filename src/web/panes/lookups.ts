@@ -1,7 +1,7 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
-import type { LookupItem, ServerEvent } from '../shared/api.ts';
-import { tally } from './tally.ts';
-import { $, errorMessage, esc, flash, getJson } from './util.ts';
+import type { LookupItem, ServerEvent } from '../../shared/api.ts';
+import { tally } from '../lib/tally.ts';
+import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
 
 type Sort = 'recent' | 'most';
 

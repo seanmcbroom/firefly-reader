@@ -1,7 +1,7 @@
 // Yomitan-format dictionary loader + longest-match lookup.
 //
 // Big dictionaries (Jitendex is ~500 MB of JSON, 400k entries) are far too heavy to keep parsed in memory, so each zip
-// is converted once (in a worker thread, see dict-build.ts) into a compact cache in dict/.cache/<name>/ and only a
+// is converted once (in a worker thread, see build.ts) into a compact cache in dict/.cache/<name>/ and only a
 // key -> file-offset index is kept in RAM:
 //   entries.jsonl  one cleaned entry per line  {"t":term,"r":reading,"s":score,"g":[gloss lines]}
 //   index.json     { "<term or reading>": [offset, length, offset, length, …] }
@@ -10,9 +10,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { DictBuild, DictEntry, DictInfo, LookupResponse } from '../shared/api.ts';
+import type { DictBuild, DictEntry, DictInfo, LookupResponse } from '../../shared/api.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
-import { CACHE_VERSION, type BuildResult, type CachedEntry } from './dict-build.ts';
+import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
 
 interface Source {
   /** The zip's file name, e.g. "jitendex.zip". */
@@ -189,10 +189,10 @@ function readJson<T>(file: string): T | null {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T; } catch { return null; }
 }
 
-/** Run dict-build.ts in a worker thread so the server keeps answering while a big dictionary converts. */
+/** Run build.ts in a worker thread so the server keeps answering while a big dictionary converts. */
 function buildInWorker(zipFile: string, cacheDir: string, onProgress: (pct: number) => void): Promise<BuildResult> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./dict-build.ts', import.meta.url), {
+    const worker = new Worker(new URL('./build.ts', import.meta.url), {
       workerData: { zipFile, cacheDir },
       resourceLimits: { maxOldGenerationSizeMb: 4096 },
     });

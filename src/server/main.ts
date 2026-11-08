@@ -2,21 +2,21 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.ts';
-import { Dictionary } from './dictionary.ts';
+import { Dictionary } from './dictionary/dictionary.ts';
 import { Events } from './events.ts';
-import { Anki } from './anki.ts';
-import { createServer } from './http.ts';
-import { LookupStore } from './lookups.ts';
-import { MeikiOcr } from './ocr-meiki.ts';
-import { OcrManager } from './ocr-manager.ts';
-import { OcrWorker } from './ocr.ts';
-import { Overlay } from './overlay.ts';
+import { Anki } from './anki/anki.ts';
+import { createServer } from './http/server.ts';
+import { LookupStore } from './lookups/store.ts';
+import { MeikiOcr } from './ocr/meiki.ts';
+import { OcrManager } from './ocr/manager.ts';
+import { OcrWorker } from './ocr/windows.ts';
+import { Overlay } from './overlay/overlay.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const config = loadConfig(ROOT);
 
 const modelDir = path.join(ROOT, 'models', 'meiki');
-const ocr = new OcrManager(new OcrWorker(path.join(ROOT, 'scripts', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir), modelDir, config.ocrEngine);
+const ocr = new OcrManager(new OcrWorker(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir), modelDir, config.ocrEngine);
 ocr.start();
 
 const events = new Events();

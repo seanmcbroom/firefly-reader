@@ -2,7 +2,7 @@
 // One small JSON file (data/lookups.json), rewritten shortly after each change; nothing runs while idle.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DictEntry, LookupItem } from '../shared/api.ts';
+import type { DictEntry, LookupItem } from '../../shared/api.ts';
 
 /** The same word reported again this soon is hover jitter, not a new lookup. */
 const REPEAT_WINDOW_MS = 3000;

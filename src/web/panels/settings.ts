@@ -1,7 +1,7 @@
 // Settings sheet. For now: Anki (where cards go and what goes on them).
-import type { AnkiConfig, AnkiSettingsResponse, AnkiStatusResponse, ErrorResponse, OcrSettingsResponse, ServerEvent } from '../shared/api.ts';
-import { isError } from '../shared/api.ts';
-import { $, errorMessage, esc, flash, getJson } from './util.ts';
+import type { AnkiConfig, AnkiSettingsResponse, AnkiStatusResponse, ErrorResponse, OcrSettingsResponse, ServerEvent } from '../../shared/api.ts';
+import { isError } from '../../shared/api.ts';
+import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
 
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {

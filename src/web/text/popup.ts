@@ -1,9 +1,9 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
-import type { AnkiCardRequest, DictEntry, ErrorResponse, LookupResponse } from '../shared/api.ts';
-import { isError } from '../shared/api.ts';
-import { tally } from './tally.ts';
-import { blockChars } from './text.ts';
-import { errorMessage, esc, getJson } from './util.ts';
+import type { AnkiCardRequest, DictEntry, ErrorResponse, LookupResponse } from '../../shared/api.ts';
+import { isError } from '../../shared/api.ts';
+import { tally } from '../lib/tally.ts';
+import { blockChars } from './jp-block.ts';
+import { errorMessage, esc, getJson } from '../lib/util.ts';
 
 const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆ヵヶ]/;
 const MAX_QUERY = 16;
