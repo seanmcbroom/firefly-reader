@@ -4,12 +4,13 @@ import { isError } from '../../shared/api.ts';
 import { lookupCount } from '../lib/count.ts';
 import { errorMessage, esc, getJson } from '../lib/util.ts';
 import { blockChars } from './jp-block.ts';
-import { splitTags, tagGroup } from './pos.ts';
+import { parseTag, splitTags } from './pos.ts';
 
-/** One numbered sense: its part-of-speech chips on their own row (flush with the number), then the gloss. */
+/** One numbered sense: its tag chips on their own row (flush with the number), then the gloss. */
 function sense(gloss: string, n: number): string {
   const { tags, text } = splitTags(gloss);
-  const chips = tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag t-${tagGroup(t)}">${esc(t)}</span>`).join('')}</div>` : '';
+  const chip = (t: string): string => { const { kind, label } = parseTag(t); return `<span class="tag k-${kind}">${esc(label)}</span>`; };
+  const chips = tags.length ? `<div class="tags">${tags.map(chip).join('')}</div>` : '';
   return `<li class="sense">${chips}<span class="n">${n}.</span><span class="gloss">${esc(text)}</span></li>`;
 }
 

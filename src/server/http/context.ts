@@ -9,8 +9,10 @@ import type { OcrManager } from '../ocr/manager.ts';
 import type { Overlay } from '../overlay/overlay.ts';
 
 export interface AppContext {
-  /** Repo root, where config.json lives. */
+  /** The app files: static/, dist/, native/, bin/, models/. */
   root: string;
+  /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Blueberry when packaged. */
+  dataDir: string;
   config: Config;
   ocr: OcrManager;
   dict: Dictionary;

@@ -23,13 +23,13 @@ export const overlayRoutes: Routes = {
     if (b.freeCursor !== undefined) {
       if (b.freeCursor !== 'auto' && b.freeCursor !== 'always' && b.freeCursor !== 'off') return json(res, 400, { error: 'freeCursor must be "auto", "always" or "off"' });
       config.freeCursor = b.freeCursor;
-      saveConfig(ctx.root, { freeCursor: b.freeCursor });
+      saveConfig(ctx.dataDir, { freeCursor: b.freeCursor });
       overlay.setFreeCursor(b.freeCursor);
     }
     if (b.readHeight !== undefined) {
       if (typeof b.readHeight !== 'number' || !Number.isInteger(b.readHeight) || b.readHeight < 0 || b.readHeight > 2000) return json(res, 400, { error: 'readHeight must be a whole number of pixels, 0 to 2000' });
       config.readHeight = b.readHeight;
-      saveConfig(ctx.root, { readHeight: b.readHeight });
+      saveConfig(ctx.dataDir, { readHeight: b.readHeight });
       overlay.setReadHeight(b.readHeight);
     }
     json(res, 200, { freeCursor: config.freeCursor, readHeight: config.readHeight });

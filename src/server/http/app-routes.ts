@@ -34,7 +34,7 @@ export const appRoutes: Routes = {
       return json(res, 400, { error: 'Each action needs a different key.' });
     }
     config.hotkeys = next;
-    saveConfig(ctx.root, { hotkeys: next });
+    saveConfig(ctx.dataDir, { hotkeys: next });
     overlay.setHotkeys(next);
     json(res, 200, next);
   },
@@ -43,7 +43,7 @@ export const appRoutes: Routes = {
     const b = await readJson<{ theme?: unknown }>(req);
     if (b.theme !== 'auto' && b.theme !== 'light' && b.theme !== 'dark') return json(res, 400, { error: 'theme must be "auto", "light" or "dark"' });
     ctx.config.theme = b.theme;
-    saveConfig(ctx.root, { theme: b.theme });
+    saveConfig(ctx.dataDir, { theme: b.theme });
     ctx.overlay.setTheme(b.theme);
     json(res, 200, { theme: b.theme });
   },

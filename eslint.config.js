@@ -3,7 +3,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/'] },
+  { ignores: ['dist/', 'node_modules/', 'release/'] },
   js.configs.recommended,
   {
     files: ['**/*.ts'],
@@ -20,6 +20,6 @@ export default tseslint.config(
       '@typescript-eslint/prefer-nullish-coalescing': 'off',
     },
   },
-  { files: ['src/server/**/*.ts', '*.js'], languageOptions: { globals: globals.node } },
+  { files: ['src/server/**/*.ts', 'scripts/**/*.ts', '*.js'], languageOptions: { globals: globals.node } },
   { files: ['src/web/**/*.ts'], languageOptions: { globals: globals.browser } },
 );

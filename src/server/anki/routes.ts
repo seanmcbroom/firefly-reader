@@ -22,7 +22,7 @@ export const ankiRoutes: Routes = {
       next.fields = Object.fromEntries(Object.entries(b.fields).filter((kv): kv is [string, string] => typeof kv[1] === 'string'));
     }
     config.anki = next;
-    saveConfig(ctx.root, { anki: next });
+    saveConfig(ctx.dataDir, { anki: next });
     overlay.refreshAnki();
     ctx.events.emit({ type: 'anki', configured: ankiConfigured(next) });
     json(res, 200, { config: next, configured: ankiConfigured(next) } satisfies AnkiSettingsResponse);

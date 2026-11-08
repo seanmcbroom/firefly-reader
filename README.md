@@ -9,19 +9,23 @@ A lightweight GameSentenceMiner-style tool for learning Japanese with console ga
 
 Idle cost is close to zero. Nothing runs until you press a key.
 
-## Setup
+## Install
 
-1. Install [Node.js](https://nodejs.org) 24+ and run `npm install`.
-2. Make sure Windows has the Japanese OCR component. If the status bar says it's missing, run this in an **admin** PowerShell:
+1. Get either build (Windows 10/11, x64). Both are self-contained, so you don't need to install Node.
+   - **Installer:** `Blueberry-<version>-setup.exe`. It installs for your user only (no admin rights) and adds a Start menu entry. It can also add a desktop shortcut and start Blueberry with Windows.
+   - **Portable zip:** `Blueberry-<version>-portable.zip`. Unzip it anywhere and run `Blueberry.exe`.
+2. Start Blueberry. It opens its window and puts a blueberry in the tray. Closing the window leaves it running, so the hotkeys keep working. Click the tray icon to reopen the window, or right-click it to quit.
+3. Dictionary: add Yomitan `.zip` files (e.g. Jitendex, JMdict) from the **Dictionaries** panel, or drop them into the `dict` folder (tray menu > **Open data folder**).
+4. Text reader: MeikiOCR is bundled; pick it under **Settings > Text reader**. The Windows reader needs Windows' Japanese OCR component. If the status bar says it's missing, run this in an **admin** PowerShell:
    ```powershell
    Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
    ```
-3. Dictionary (optional): put one or more Yomitan dictionary `.zip` files (e.g. Jitendex, JMdict) in `./dict/`.
-4. AI scene description (optional): set your Claude API key, then open a new terminal:
+5. AI scene description (optional): set your Claude API key, then restart Blueberry:
    ```powershell
    setx ANTHROPIC_API_KEY "sk-ant-..."
    ```
-5. Run `npm start`. Add `-- --no-browser` if you don't want it to open the Edge window.
+
+Your settings, lookup history, dictionaries and log live in `%APPDATA%\Blueberry`. Upgrading or uninstalling leaves that folder alone.
 
 ## Usage
 
@@ -34,12 +38,15 @@ Settings (port, model, prompt) live in `config.json`.
 
 ## Development
 
+Install [Node.js](https://nodejs.org) 24+ and run `npm install`. When run from a checkout, Blueberry keeps `config.json`, `data/` and `dict/` in the repo folder.
+
 | Command             | What it does                                       |
 | ------------------- | -------------------------------------------------- |
-| `npm start`         | Build the web client and start the server          |
+| `npm start`         | Build the web client and start the server (`-- --no-browser` to skip the window) |
 | `npm run build`     | Compile `src/web` → `dist/`                        |
 | `npm run typecheck` | Type-check server and web                          |
 | `npm run lint`      | ESLint (typescript-eslint, type-aware)             |
+| `npm run package`   | Build `release/Blueberry/`, `releases/*-portable.zip` and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed, `releases/*-setup.exe` |
 
 The server is TypeScript run directly by Node's built-in type stripping, so it has no build step. The browser code is compiled by `tsc` to native ES modules, with no bundler.
 
@@ -55,6 +62,8 @@ src/web/               main.ts (wiring) and:
   capture/ text/ panes/ panels/ lib/
 native/ocr.ps1         persistent Windows OCR worker (stdin/stdout JSON lines)
 native/overlay/        desktop overlay helper in C# (hotkeys, capture, hover layer, popup), built to bin/
+native/launcher/       Blueberry.exe, the packaged app's tray launcher (C#)
+scripts/package.ts     the release build; installer/blueberry.iss is the Inno Setup script
 ```
 
 ## Notes

@@ -23,7 +23,9 @@ const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g,
 /** A gloss like "[v1, vi] to be late" -> tags and text. (Jitendex puts the part of speech in square brackets.) */
 function splitGloss(g: string): { tags: string; text: string } {
   const m = /^\[([^\]]*)\]\s*(.*)$/s.exec(g);
-  return m ? { tags: m[1] ?? '', text: m[2] ?? '' } : { tags: '', text: g };
+  // Drop the kind prefixes the cache gives misc, field and dialect tags ("m:kana" -> "kana"; see dictionary/build.ts).
+  const tags = (m?.[1] ?? '').split(', ').map((t) => (/^[mfd]:/.test(t) ? t.slice(2) : t)).join(', ');
+  return m ? { tags, text: m[2] ?? '' } : { tags: '', text: g };
 }
 
 /** Values for the {tokens} a field template can use. */

@@ -12,6 +12,7 @@ const MIME: Record<string, string> = {
   '.map': 'application/json',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
 };
 
 export function readBody(req: http.IncomingMessage, limit = 25 * 1024 * 1024): Promise<Buffer> {

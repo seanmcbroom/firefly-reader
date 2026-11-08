@@ -16,6 +16,13 @@
   --read: "Noto Serif JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
   --ar: 1.7778; /* video aspect ratio, set from the page once the capture card reports its size */
   --chrome: 148px; /* app bar + dock + gaps; what the video must leave room for */
+  /* gloss tag chips: Jitendex's own colours, one per kind of tag, the same in light and dark (src/web/text/pos.ts;
+     the native popup's Palette.Tag* match) */
+  --tag-pos: #565656;
+  --tag-misc: #a52a2a; /* brown */
+  --tag-field: #800080; /* purple */
+  --tag-dialect: #008000; /* green */
+  --on-tag: #fff;
 }
 
 /* ---------- light: latte and cocoa ---------- */
@@ -44,11 +51,6 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
-  /* part-of-speech chips (src/web/text/pos.ts groups; the native popup's Palette.Tag* match) */
-  --tag-noun: #2f5d8a;
-  --tag-verb: #2f6b3a;
-  --tag-adj: #7b3d73;
-  --tag-adv: #86560a;
 }
 
 /* ---------- dark: ink at night (near-black, warm grey, cream; no orange) ---------- */
@@ -77,10 +79,6 @@
   --toast-bg: #24211e;
   --toast-fg: #ece6dd;
   --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
-  --tag-noun: #8fb4dd;
-  --tag-verb: #95c98a;
-  --tag-adj: #d6a2cc;
-  --tag-adv: #d9b25a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -108,10 +106,6 @@
     --toast-bg: #24211e;
     --toast-fg: #ece6dd;
     --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
-    --tag-noun: #8fb4dd;
-    --tag-verb: #95c98a;
-    --tag-adj: #d6a2cc;
-    --tag-adv: #d9b25a;
   }
 }
 
@@ -357,14 +351,12 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .sense .n { color: var(--muted); }
 #popup .sense .gloss { white-space: pre-wrap; }
 #popup .tag {
-  padding: 0 5px; border: 1px solid currentColor; border-radius: var(--r);
-  font-size: 11.5px; line-height: 15px; color: var(--muted);
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: 0 5px; border-radius: var(--r);
+  font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--on-tag); background: var(--tag-pos);
 }
-#popup .tag.t-noun { color: var(--tag-noun); }
-#popup .tag.t-verb { color: var(--tag-verb); }
-#popup .tag.t-adj { color: var(--tag-adj); }
-#popup .tag.t-adv { color: var(--tag-adv); }
+#popup .tag.k-misc { background: var(--tag-misc); }
+#popup .tag.k-field { background: var(--tag-field); }
+#popup .tag.k-dialect { background: var(--tag-dialect); }
 #popup .anki-add {
   position: absolute; right: 0; top: 2px; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: var(--r);
   background: var(--page); color: var(--ink); font-size: 18px; line-height: 1; font-weight: 600;

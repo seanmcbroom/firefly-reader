@@ -1,18 +1,15 @@
-// Part-of-speech tags at the start of a gloss ("[noun, suru] distribution"), grouped for colouring.
-// Keep the groups in step with Palette.TagGroup() in native/overlay/Theme.cs.
+// Tags at the start of a gloss ("[noun, m:kana, f:food] oden"). Their colours are Jitendex's own, one per kind of tag:
+// part of speech (bare), misc (m:), field (f:) and dialect (d:); the cache builder writes the prefixes (build.ts).
+// Keep in step with Palette.TagKind() in native/overlay/Theme.cs.
 
-export type TagGroup = 'noun' | 'verb' | 'adj' | 'adv' | 'other';
+export type TagKind = 'pos' | 'misc' | 'field' | 'dialect';
 
-const GROUPS: Record<string, TagGroup> = {
-  noun: 'noun', pronoun: 'noun', numeric: 'noun', counter: 'noun',
-  suru: 'verb', kuru: 'verb', zuru: 'verb', 'su-verb': 'verb', 'ri-verb': 'verb', 'nu-verb': 'verb', verb: 'verb', 'aux-verb': 'verb',
-  transitive: 'verb', intransitive: 'verb',
-  adjective: 'adj', 'na-adj': 'adj', 'no-adj': 'adj', adjectival: 'adj', taru: 'adj', 'ku-adj': 'adj', shiku: 'adj', nari: 'adj', 'aux-adj': 'adj',
-  adverb: 'adv', 'to-adverb': 'adv',
-};
+const KINDS: Record<string, TagKind> = { m: 'misc', f: 'field', d: 'dialect' };
 
-export function tagGroup(tag: string): TagGroup {
-  return GROUPS[tag] ?? (tag.includes('-dan') ? 'verb' : 'other'); // 5-dan, 1-dan, 5-dan (spec.), ...
+/** A stored tag's kind and the label to show ("m:kana" -> misc, "kana"). */
+export function parseTag(tag: string): { kind: TagKind; label: string } {
+  const kind = tag[1] === ':' ? KINDS[tag[0] ?? ''] : undefined;
+  return kind ? { kind, label: tag.slice(2) } : { kind: 'pos', label: tag };
 }
 
 /** Split "[noun, suru] distribution" into its tags and the gloss text. Glosses without a leading [...] have no tags. */

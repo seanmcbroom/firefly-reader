@@ -22,7 +22,7 @@ const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summ
 const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
 /** Jitendex sections that are noise in a small popup (example sentences, spelling tables, credits…). */
 const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
-export const CACHE_VERSION = 4; // 4: entries keep their word class (`p`) for deinflection
+export const CACHE_VERSION = 5; // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags
 
 const tidy = (s: string): string => s.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
 const isNode = (n: ContentNode | undefined): n is Node => typeof n === 'object' && n !== null && !Array.isArray(n);
@@ -39,12 +39,21 @@ function flattenContent(node: ContentNode | undefined): string {
   return node.tag && BLOCK_TAGS.has(node.tag) ? `\n${inner}\n` : inner;
 }
 
-/** Jitendex layout: sense-group > [part-of-speech-info…, sense > glossary > li…]. One output line per sense. */
+/**
+ * Jitendex's tag kinds, each drawn in its own colour. A part-of-speech tag is stored bare ("noun"); the others carry a
+ * kind prefix ("m:kana", "f:food", "d:Kansai") that the popups and Anki strip (see src/web/text/pos.ts).
+ */
+const TAG_PREFIX: Record<string, string> = { 'part-of-speech-info': '', 'misc-info': 'm:', 'field-info': 'f:', 'dialect-info': 'd:' };
+
+/** Jitendex layout: sense-group > [part-of-speech-info…, misc-info…, field-info…, sense > glossary > li…]. One output line per sense. */
 function senseLines(node: ContentNode | undefined, out: string[]): void {
   if (Array.isArray(node)) { node.forEach((n) => senseLines(n, out)); return; }
   if (!isNode(node)) return;
   if (node.data?.content === 'sense-group') {
-    const pos = kids(node).filter((k) => isNode(k) && k.data?.content === 'part-of-speech-info').map(flattenContent);
+    const pos = kids(node).filter(isNode).flatMap((k) => {
+      const prefix = k.data?.content === undefined ? undefined : TAG_PREFIX[k.data.content];
+      return prefix === undefined ? [] : [prefix + flattenContent(k)];
+    });
     const start = out.length;
     kids(node).forEach((k) => senseLines(k, out)); // senses may be nested in ol/li wrappers
     if (pos.length && out.length > start) out[start] = `[${pos.join(', ')}] ${out[start]}`;

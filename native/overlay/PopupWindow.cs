@@ -33,7 +33,7 @@ class PopupWindow : LayeredForm
     Point cardOrigin;
     Rectangle[] buttons = new Rectangle[0]; // content coordinates, one per entry
     int hoverButton = -1;
-    Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic;
+    Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic, fTag;
     readonly StringFormat sfLine = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
     readonly StringFormat sfWrap = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoClip };
 
@@ -201,13 +201,14 @@ class PopupWindow : LayeredForm
 
     void MakeFonts()
     {
-        if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); }
+        if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); fTag.Dispose(); }
         fTerm = new Font(JpFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel);
         fReading = new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fBody = new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmallItalic = new Font(UiFont, 11.5f * u, FontStyle.Italic, GraphicsUnit.Pixel);
         fSmallBold = new Font(UiFont, 12.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
+        fTag = new Font(UiFont, 11.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
     }
 
     void ScrollBy(float dy)
@@ -413,40 +414,40 @@ class PopupWindow : LayeredForm
         return y + h + 4 * u;
     }
 
-    /// <summary>Numbered senses, each with its part-of-speech chips on a row above it. Returns the y below them.</summary>
+    /// <summary>Numbered senses, each with its tag chips on a row above it. Returns the y below them.</summary>
     float PaintSenses(Graphics g, object[] glosses, float y, float pad, float inner, bool draw, Brush muted, Brush ink2)
     {
         int n = 0;
         foreach (object o in glosses)
         {
             n++;
-            string raw = o == null ? "" : o.ToString(), tags = "", text = raw;
-            if (raw.StartsWith("["))
+            string gloss = o == null ? "" : o.ToString(), tags = "", text = gloss;
+            if (gloss.StartsWith("["))
             {
-                int close = raw.IndexOf(']');
-                if (close > 0) { tags = raw.Substring(1, close - 1); text = raw.Substring(close + 1).TrimStart(); }
+                int close = gloss.IndexOf(']');
+                if (close > 0) { tags = gloss.Substring(1, close - 1); text = gloss.Substring(close + 1).TrimStart(); }
             }
             float tx = pad + 24 * u;
             if (tags.Length > 0)
             {
-                // Part-of-speech chips: flush left with the sense numbers, coloured by group, wrapping when they run out of room.
+                // Tag chips in Jitendex's colours (part of speech, misc, field, dialect): flush left with the sense
+                // numbers, filled, white bold labels, wrapping when they run out of room.
                 float cx = pad;
-                foreach (string tag in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string raw in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    var tsz = g.MeasureString(tag, fSmall, 100000, sfLine);
-                    float chipW = tsz.Width + 12 * u;
+                    string tag;
+                    Color c = Palette.TagKind(raw, out tag);
+                    var tsz = g.MeasureString(tag, fTag, 100000, sfLine);
+                    float chipW = tsz.Width + 10 * u;
                     if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
                     if (draw)
                     {
-                        Color c = P.TagColor(tag);
-                        using (var p = Gfx.Rounded(new RectangleF(cx + 0.5f, y + 2 * u + 0.5f, chipW, 16 * u), 2 * u))
-                        using (var fill = new SolidBrush(Color.FromArgb(26, c)))
-                        using (var edge = new Pen(c, 1))
-                        using (var label = new SolidBrush(c))
+                        using (var p = Gfx.Rounded(new RectangleF(cx, y + 2 * u, chipW, 16 * u), 2 * u))
+                        using (var fill = new SolidBrush(c))
+                        using (var label = new SolidBrush(Palette.OnTag))
                         {
                             g.FillPath(fill, p);
-                            g.DrawPath(edge, p);
-                            g.DrawString(tag, fSmall, label, cx + 6 * u, y + 3 * u, sfLine);
+                            g.DrawString(tag, fTag, label, cx + 5 * u, y + 3 * u, sfLine);
                         }
                     }
                     cx += chipW + 6 * u;

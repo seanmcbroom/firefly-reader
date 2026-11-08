@@ -1,5 +1,5 @@
 {
-  // Server + shared code. Node runs these .ts files directly (type stripping), so no emit.
+  // Server + shared code, and the build scripts. Node runs these .ts files directly (type stripping), so no emit.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "module": "nodenext",
@@ -8,5 +8,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/server", "src/shared"]
+  "include": ["src/server", "src/shared", "scripts"]
 }

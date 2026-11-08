@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p src/web",
     "start": "npm run build && node src/server/main.ts",
+    "package": "node scripts/package.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/web --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"

@@ -23,7 +23,7 @@ export const ocrRoutes: Routes = {
     if (b.engine !== 'windows' && b.engine !== 'meiki') return json(res, 400, { error: 'engine must be "windows" or "meiki"' });
     ocr.use(b.engine);
     config.ocrEngine = b.engine;
-    saveConfig(ctx.root, { ocrEngine: b.engine });
+    saveConfig(ctx.dataDir, { ocrEngine: b.engine });
     ctx.events.emit({ type: 'ocr-engine', engine: b.engine });
     json(res, 200, await ocrSettings(ocr));
   },

@@ -3,3 +3,5 @@ dist/
 dict/
 data/
 bin/
+release/
+releases/
