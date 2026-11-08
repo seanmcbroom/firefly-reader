@@ -1,4 +1,4 @@
-// Video sources: capture cards (getUserMedia). PC games use the native desktop overlay instead.
+// Video sources: capture cards (getUserMedia). Desktop mode uses the native overlay helper instead.
 
 /** Pseudo-source: no video; the native overlay helper captures the real screen. */
 export const DESKTOP_SOURCE = 'desktop';
@@ -19,6 +19,7 @@ export class Capture {
   source: string | null = null;
 
   readonly #video: HTMLVideoElement;
+  #thumb: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 
   constructor(video: HTMLVideoElement) {
     this.#video = video;
@@ -68,6 +69,27 @@ export class Capture {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas;
+  }
+
+  /** Small grayscale copy of `crop` (0..1 of the frame), for cheap change detection. Null until a frame exists. */
+  thumbnail(crop: Region, w = 160, h = 40): Uint8Array | null {
+    const v = this.#video;
+    if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return null;
+    if (!this.#thumb || this.#thumb.canvas.width !== w || this.#thumb.canvas.height !== h) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.imageSmoothingQuality = 'medium';
+      this.#thumb = { canvas, ctx };
+    }
+    const sw = Math.max(1, Math.round(crop.w * v.videoWidth)), sh = Math.max(1, Math.round(crop.h * v.videoHeight));
+    this.#thumb.ctx.drawImage(v, Math.round(crop.x * v.videoWidth), Math.round(crop.y * v.videoHeight), sw, sh, 0, 0, w, h);
+    const px = this.#thumb.ctx.getImageData(0, 0, w, h).data;
+    const out = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = ((px[j] ?? 0) * 3 + (px[j + 1] ?? 0) * 6 + (px[j + 2] ?? 0)) / 10;
+    return out;
   }
 
   #setStream(stream: MediaStream, source: string): void {

@@ -1,30 +1,34 @@
-// Runs native/Overlay.cs (compiled with Windows' own csc.exe): transparent click-through hover overlay over a PC game,
+// Runs native/Overlay.cs (compiled with Windows' own csc.exe): transparent click-through hover overlay over the desktop,
 // plus global hotkeys and screen capture. Talks JSON lines over stdin/stdout, like OcrWorker.
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Hotkeys, OverlayRegion } from '../shared/api.ts';
+import type { AnkiCardRequest, FreeCursorMode, Hotkeys, ThemeMode } from '../shared/api.ts';
+import { ankiConfigured, type Anki } from './anki.ts';
 import type { Config } from './config.ts';
-import { saveConfig } from './config.ts';
 import { describeScene } from './describe.ts';
 import type { Dictionary } from './dictionary.ts';
 import type { Events } from './events.ts';
-import type { OcrWorker } from './ocr.ts';
+import type { LookupStore } from './lookups.ts';
+import type { OcrEngine } from './ocr.ts';
 
 type Msg = Record<string, unknown> & { type: string };
 
 export interface OverlayDeps {
   root: string;
   config: Config;
-  ocr: OcrWorker;
+  ocr: OcrEngine;
   dict: Dictionary;
   events: Events;
+  lookups: LookupStore;
+  anki: Anki;
 }
 
 export class Overlay {
   readonly #d: OverlayDeps;
   #proc: ChildProcessWithoutNullStreams | null = null;
   #lastText = '';
+  #lastDictWarn = 0;
 
   constructor(deps: OverlayDeps) {
     this.#d = deps;
@@ -57,9 +61,10 @@ export class Overlay {
       this.#d.events.emit({ type: 'overlay', running: false });
     });
     this.setHotkeys(this.#d.config.hotkeys);
-    const r = this.#d.config.overlayRegion;
-    if (r) this.#send({ type: 'region', ...r });
-    if (this.#d.config.autoOcr) this.#send({ type: 'autoOcr', enabled: true });
+    this.refreshAnki();
+    this.setTheme(this.#d.config.theme);
+    this.setFreeCursor(this.#d.config.freeCursor);
+    this.setReadHeight(this.#d.config.readHeight);
     console.log('[overlay] started');
     this.#d.events.emit({ type: 'overlay', running: true });
   }
@@ -73,6 +78,24 @@ export class Overlay {
 
   setHotkeys(hotkeys: Hotkeys): void {
     this.#send({ type: 'hotkeys', hotkeys });
+  }
+
+  /** The popup follows the page's theme (light, dark, or auto = Windows' setting). */
+  setTheme(mode: ThemeMode): void {
+    this.#send({ type: 'theme', mode });
+  }
+
+  setReadHeight(px: number): void {
+    this.#send({ type: 'readHeight', px });
+  }
+
+  setFreeCursor(mode: FreeCursorMode): void {
+    this.#send({ type: 'freeCursor', mode });
+  }
+
+  /** Tell the helper whether its popup should show add-to-Anki buttons. */
+  refreshAnki(): void {
+    this.#send({ type: 'ankiConfig', enabled: ankiConfigured(this.#d.config.anki) });
   }
 
   #build(): string {
@@ -101,21 +124,23 @@ export class Overlay {
   }
 
   async #onMessage(m: Msg): Promise<void> {
-    const { ocr, dict, events, config, root } = this.#d;
+    const { ocr, dict, events, config, lookups, anki } = this.#d;
     switch (m.type) {
       case 'ocr': {
-        const out = await ocr.recognize(Buffer.from(String(m.png), 'base64'));
+        const out = await ocr.recognize(String(m.img));
         if ('error' in out) { this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` }); return; }
-        if (out.text && out.text !== this.#lastText) {
-          this.#lastText = out.text;
-          events.emit({ type: 'ocr', text: out.text, ms: out.ms });
+        console.log(`[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`);
+        if (out.text) this.#lastText = out.text; // context for Describe
+        if (!dict.loaded && Date.now() - this.#lastDictWarn > 60_000) {
+          this.#lastDictWarn = Date.now();
+          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Add one in the Blueberry window.' });
         }
-        this.#send({ type: 'boxes', scale: m.scale, lines: out.boxes.map((l) => ({ chars: l.chars })) });
+        this.#send({ type: 'boxes', scale: m.scale, seq: m.seq, lines: out.boxes.map((l) => ({ chars: l.chars })) });
         return;
       }
       case 'lookup': {
         const res = dict.lookup(String(m.q));
-        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries: res.entries });
+        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries: lookups.annotate(res.entries) });
         return;
       }
       case 'describe': {
@@ -128,16 +153,33 @@ export class Overlay {
         }
         return;
       }
-      case 'region': {
-        const region: OverlayRegion = { x: Number(m.x), y: Number(m.y), w: Number(m.w), h: Number(m.h) };
-        config.overlayRegion = region;
-        saveConfig(root, { overlayRegion: region });
+      case 'ankiCheck': {
+        // Which of the popup's words are already in Anki? (The helper marks those buttons as added.)
+        try {
+          const words = (m.items as { term: string; reading: string }[]).map((w) => ({ term: String(w.term), reading: String(w.reading) }));
+          this.#send({ type: 'ankiChecked', id: m.id, canAdd: await anki.canAdd(words) });
+        } catch { /* Anki closed: leave the buttons as they are */ }
         return;
       }
-      case 'autoOcr':
-        config.autoOcr = Boolean(m.enabled);
-        saveConfig(root, { autoOcr: config.autoOcr });
+      case 'anki': {
+        try {
+          await anki.add(m.card as AnkiCardRequest);
+          this.#send({ type: 'ankiResult', id: m.id, ok: true });
+        } catch (e) {
+          this.#send({ type: 'ankiResult', id: m.id, ok: false, error: (e as Error).message });
+        }
         return;
+      }
+      case 'seen': {
+        // The helper's popup stayed up long enough to count as a lookup.
+        const item = lookups.record({
+          term: typeof m.term === 'string' ? m.term : '',
+          reading: typeof m.reading === 'string' ? m.reading : '',
+          gloss: typeof m.gloss === 'string' ? m.gloss : '',
+        });
+        if (item) events.emit({ type: 'lookup', item });
+        return;
+      }
       case 'log':
         console.log('[overlay]', m.msg);
         return;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_HOTKEYS, type Hotkeys, type OverlayRegion } from '../shared/api.ts';
+import { DEFAULT_HOTKEYS, type AnkiConfig, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../shared/api.ts';
+import { DEFAULT_ANKI } from './anki.ts';
 
 export interface DescribeConfig {
   model: string;
@@ -14,11 +15,16 @@ export interface Config {
   openBrowser: boolean;
   ocrLanguage: string;
   hotkeys: Hotkeys;
-  /** Last region picked for the desktop overlay; saved automatically. */
-  overlayRegion: OverlayRegion | null;
-  /** Desktop overlay re-reads the region whenever its text changes. Toggled with the autoOcr hotkey. */
-  autoOcr: boolean;
   describe: DescribeConfig;
+  anki: AnkiConfig;
+  /** Which OCR engine reads text. */
+  ocrEngine: 'windows' | 'meiki';
+  /** The page's theme; the native overlay popup follows it. */
+  theme: ThemeMode;
+  /** Whether holding the read key frees the cursor in games that capture the mouse. */
+  freeCursor: FreeCursorMode;
+  /** Desktop mode reads a strip this many pixels high around the cursor (full width); 0 reads the whole screen. */
+  readHeight: number;
 }
 
 const DEFAULTS: Config = {
@@ -26,8 +32,11 @@ const DEFAULTS: Config = {
   openBrowser: true,
   ocrLanguage: 'ja',
   hotkeys: DEFAULT_HOTKEYS,
-  overlayRegion: null,
-  autoOcr: false,
+  anki: DEFAULT_ANKI,
+  ocrEngine: 'windows',
+  theme: 'auto',
+  freeCursor: 'auto',
+  readHeight: 0,
   describe: {
     model: 'claude-opus-5-5',
     effort: 'low',
@@ -48,6 +57,7 @@ export function loadConfig(root: string): Config {
     ...user,
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
     describe: { ...DEFAULTS.describe, ...user.describe },
+    anki: { ...DEFAULTS.anki, ...user.anki },
   };
 }
 

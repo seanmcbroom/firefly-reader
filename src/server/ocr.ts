@@ -5,7 +5,7 @@ import type { OcrChar, OcrLine, OcrResponse } from '../shared/api.ts';
 interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
 interface RawWord { t: string; x: number; y: number; w: number; h: number }
 interface RawLine { text: string; words: RawWord[] }
-interface ResultMessage { lines?: RawLine[]; width?: number; height?: number; error?: string }
+interface ResultMessage { lines?: RawLine[]; width?: number; height?: number; engineMs?: number; error?: string }
 type Pending = (msg: ResultMessage) => void;
 
 const CJK = '\\u3000-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
@@ -32,7 +32,20 @@ export function lineChars(line: RawLine): OcrLine {
   return { text: chars.map((b) => b.c).join(''), chars };
 }
 
-export class OcrWorker {
+/** What the server needs from an OCR engine. Windows' built-in OCR and MeikiOCR both provide it. */
+export interface OcrEngine {
+  readonly name: string;
+  ready: boolean;
+  error: string | null;
+  maxDim: number;
+  start(): void;
+  stop(): void;
+  /** `image` is the file bytes (PNG or BMP), or the same bytes base64-encoded. */
+  recognize(image: Buffer | string): Promise<OcrResponse>;
+}
+
+export class OcrWorker implements OcrEngine {
+  readonly name = 'windows';
   ready = false;
   error: string | null = null;
   maxDim = 10000;
@@ -90,7 +103,8 @@ export class OcrWorker {
     this.#proc?.kill();
   }
 
-  recognize(image: Buffer): Promise<OcrResponse> {
+  /** `image` is the file bytes, or the same bytes already base64-encoded (skips a decode/encode round trip for big screenshots). */
+  recognize(image: Buffer | string): Promise<OcrResponse> {
     const t0 = Date.now();
     return new Promise((resolve) => {
       if (!this.#proc) { resolve({ error: 'OCR worker not running' }); return; }
@@ -102,9 +116,10 @@ export class OcrWorker {
         resolve({
           lines, text: lines.join('\n'), boxes: raw.map(lineChars),
           width: msg.width ?? 0, height: msg.height ?? 0, ms: Date.now() - t0,
+          ...(msg.engineMs === undefined ? {} : { engineMs: msg.engineMs }),
         });
       });
-      this.#proc.stdin.write(image.toString('base64') + '\n');
+      this.#proc.stdin.write((typeof image === 'string' ? image : image.toString('base64')) + '\n');
     });
   }
 

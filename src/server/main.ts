@@ -4,22 +4,31 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.ts';
 import { Dictionary } from './dictionary.ts';
 import { Events } from './events.ts';
+import { Anki } from './anki.ts';
 import { createServer } from './http.ts';
+import { LookupStore } from './lookups.ts';
+import { MeikiOcr } from './ocr-meiki.ts';
+import { OcrManager } from './ocr-manager.ts';
 import { OcrWorker } from './ocr.ts';
 import { Overlay } from './overlay.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const config = loadConfig(ROOT);
 
-const dict = new Dictionary();
-dict.loadDir(path.join(ROOT, 'dict'));
-if (!dict.loaded) console.log('[dict] no dictionary loaded (put a Yomitan .zip in ./dict)');
-
-const ocr = new OcrWorker(path.join(ROOT, 'scripts', 'ocr.ps1'), config.ocrLanguage);
+const modelDir = path.join(ROOT, 'models', 'meiki');
+const ocr = new OcrManager(new OcrWorker(path.join(ROOT, 'scripts', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir), modelDir, config.ocrEngine);
 ocr.start();
 
 const events = new Events();
-const overlay = new Overlay({ root: ROOT, config, ocr, dict, events });
+
+const dict = new Dictionary(path.join(ROOT, 'dict'));
+dict.onChange = (error) => events.emit({ type: 'dict', items: dict.items(), building: dict.building(), ...(error ? { error } : {}) });
+void dict.loadDir().then(() => {
+  if (!dict.loaded) console.log('[dict] no dictionary installed: add a Yomitan .zip from the Dictionaries panel in the app');
+});
+const lookups = new LookupStore(path.join(ROOT, 'data', 'lookups.json'));
+const anki = new Anki(() => config.anki);
+const overlay = new Overlay({ root: ROOT, config, ocr, dict, events, lookups, anki });
 
 const server = createServer({
   root: ROOT,
@@ -28,6 +37,8 @@ const server = createServer({
   dict,
   overlay,
   events,
+  lookups,
+  anki,
   staticDirs: {
     '/': path.join(ROOT, 'static'),
     '/dist/': path.join(ROOT, 'dist'),
@@ -52,6 +63,7 @@ server.listen(config.port, '127.0.0.1', () => {
 });
 
 function shutdown(): void {
+  lookups.flush();
   overlay.stop();
   ocr.stop();
   process.exit(0);

@@ -1,0 +1,125 @@
+// Converts a Yomitan zip into the on-disk cache (entries.jsonl + index.json). Big dictionaries take a while, so the
+// server runs this file as a worker thread (see Dictionary.add) to keep lookups and SSE responsive during a build.
+import fs from 'node:fs';
+import path from 'node:path';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { readZip } from './zip.ts';
+
+// --- Yomitan term bank format ---
+interface Node { tag?: string; content?: ContentNode; data?: Record<string, string>; [k: string]: unknown }
+type ContentNode = string | ContentNode[] | Node;
+type Gloss =
+  | string
+  | { type: 'text'; text: string }
+  | { type: 'structured-content'; content: ContentNode }
+  | { type: 'image'; [k: string]: unknown };
+// [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
+type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
+
+export interface CachedEntry { t: string; r: string; s: number; g: string[]; p?: string }
+
+const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summary', 'table']);
+const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
+/** Jitendex sections that are noise in a small popup (example sentences, spelling tables, credits…). */
+const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
+export const CACHE_VERSION = 4; // 4: entries keep their word class (`p`) for deinflection
+
+const tidy = (s: string): string => s.replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
+const isNode = (n: ContentNode | undefined): n is Node => typeof n === 'object' && n !== null && !Array.isArray(n);
+const kids = (n: Node): ContentNode[] => (n.content === undefined ? [] : Array.isArray(n.content) ? n.content : [n.content]);
+
+function flattenContent(node: ContentNode | undefined): string {
+  if (node == null) return '';
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(flattenContent).join('');
+  if (node.tag === 'br') return '\n';
+  if (node.tag && SKIP_TAGS.has(node.tag)) return '';
+  if (node.data?.content && SKIP_CONTENT.has(node.data.content)) return '';
+  const inner = flattenContent(node.content);
+  return node.tag && BLOCK_TAGS.has(node.tag) ? `\n${inner}\n` : inner;
+}
+
+/** Jitendex layout: sense-group > [part-of-speech-info…, sense > glossary > li…]. One output line per sense. */
+function senseLines(node: ContentNode | undefined, out: string[]): void {
+  if (Array.isArray(node)) { node.forEach((n) => senseLines(n, out)); return; }
+  if (!isNode(node)) return;
+  if (node.data?.content === 'sense-group') {
+    const pos = kids(node).filter((k) => isNode(k) && k.data?.content === 'part-of-speech-info').map(flattenContent);
+    const start = out.length;
+    kids(node).forEach((k) => senseLines(k, out)); // senses may be nested in ol/li wrappers
+    if (pos.length && out.length > start) out[start] = `[${pos.join(', ')}] ${out[start]}`;
+    return;
+  }
+  if (node.data?.content === 'glossary') {
+    const text = kids(node).map((li) => tidy(flattenContent(li))).filter(Boolean).join('; ');
+    if (text) out.push(text);
+    return;
+  }
+  kids(node).forEach((k) => senseLines(k, out));
+}
+
+function flattenGloss(g: Gloss): string[] {
+  if (typeof g === 'string') return [g];
+  if (g.type === 'text') return [g.text];
+  if (g.type === 'structured-content') {
+    const lines: string[] = [];
+    senseLines(g.content, lines);
+    return lines.length ? lines : [tidy(flattenContent(g.content))];
+  }
+  return [];
+}
+
+export interface BuildResult { title: string; count: number }
+
+/** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
+export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct: number) => void): BuildResult {
+  fs.rmSync(cacheDir, { recursive: true, force: true });
+  fs.mkdirSync(cacheDir, { recursive: true });
+  const zip = readZip(fs.readFileSync(zipFile));
+  let title = path.basename(zipFile, '.zip');
+  try {
+    title = (JSON.parse(zip.read('index.json')?.toString('utf8') ?? '{}') as { title?: string }).title ?? title;
+  } catch { /* keep filename as title */ }
+
+  const out = fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'w');
+  const index: Record<string, number[]> = {};
+  let offset = 0;
+  let count = 0;
+  const add = (key: string, off: number, len: number): void => {
+    const list = Object.hasOwn(index, key) ? index[key] : (index[key] = []);
+    list?.push(off, len);
+  };
+  const banks = zip.names.filter((n) => /^term_bank_\d+\.json$/.test(n));
+  banks.forEach((name, bi) => {
+    const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
+    const lines: Buffer[] = [];
+    for (const [term, reading, , rules, score, glossary] of rows) {
+      const g = (Array.isArray(glossary) ? glossary : []).flatMap(flattenGloss).map(tidy).filter(Boolean);
+      const line = Buffer.from(JSON.stringify({ t: term, r: reading, s: score || 0, g, ...(rules ? { p: rules } : {}) } satisfies CachedEntry) + '\n');
+      add(term, offset, line.length - 1);
+      if (reading && reading !== term) add(reading, offset, line.length - 1);
+      offset += line.length;
+      lines.push(line);
+      count++;
+    }
+    fs.writeSync(out, Buffer.concat(lines));
+    onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
+  });
+  fs.closeSync(out);
+  if (!count) throw new Error('no dictionary entries found; is this a Yomitan dictionary zip?');
+  fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
+  return { title, count };
+}
+
+export interface BuildJob { zipFile: string; cacheDir: string }
+
+// Worker entry point: Dictionary.add starts this file with a BuildJob.
+const job = workerData as Partial<BuildJob> | null;
+if (!isMainThread && parentPort && job?.zipFile && job.cacheDir) {
+  const port = parentPort;
+  try {
+    port.postMessage({ done: buildCache(job.zipFile, job.cacheDir, (pct) => port.postMessage({ pct })) });
+  } catch (e) {
+    port.postMessage({ error: (e as Error).message });
+  }
+}

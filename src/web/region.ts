@@ -12,6 +12,8 @@ function normalize({ x0, y0, x1, y1 }: Drag): Region {
 
 export class RegionSelector {
   region: Region | null = null;
+  /** Called when the region is cleared or re-drawn, so things positioned from the old one can be dropped. */
+  onChange: (() => void) | null = null;
 
   readonly #canvas: HTMLCanvasElement;
   readonly #hint: HTMLElement;
@@ -32,12 +34,14 @@ export class RegionSelector {
     this.#source = source;
     this.region = store.get<Region | null>(this.#key, null);
     this.draw();
+    this.onChange?.();
   }
 
   clear(): void {
     this.region = null;
     store.set(this.#key, null);
     this.draw();
+    this.onChange?.();
   }
 
   draw(): void {
@@ -54,7 +58,7 @@ export class RegionSelector {
     ctx.fillRect(0, y + h, W, H - y - h);
     ctx.fillRect(0, y, x, h);
     ctx.fillRect(x + w, y, W - x - w, h);
-    ctx.strokeStyle = '#7b8cff';
+    ctx.strokeStyle = '#ffe14d'; // the highlighter yellow, so it reads on any video
     ctx.lineWidth = 2 * devicePixelRatio;
     ctx.strokeRect(x, y, w, h);
   }
@@ -94,6 +98,7 @@ export class RegionSelector {
     if (r.w > 0.01 && r.h > 0.01) {
       this.region = r;
       store.set(this.#key, r);
+      this.onChange?.();
     }
     this.draw();
   }

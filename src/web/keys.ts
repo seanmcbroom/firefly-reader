@@ -5,17 +5,29 @@ import { esc, flash, getJson } from './util.ts';
 export type Action = keyof Hotkeys;
 
 const LABELS: Record<Action, string> = {
-  ocr: 'OCR the region',
-  describe: 'Describe the scene',
-  toggleOverlay: 'Show / hide overlay',
-  selectRegion: 'Select text region',
-  autoOcr: 'Auto OCR on/off (PC game)',
+  ocr: 'Read text (capture card)',
+  describe: 'Describe scene',
+  toggleOverlay: 'Hold to read and look up words',
+  selectRegion: 'Pick text region (capture card)',
+  autoOcr: 'Auto-read on/off (capture card)',
 };
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;
 
 /** "KeyF" -> "F", "Digit1" -> "1"; other codes (F8, Space, Backquote…) are kept. */
 const keyName = (code: string): string => code.replace(/^(Key|Digit)/, '');
+
+const KEY_SYMBOLS: Record<string, string> = {
+  Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
+  Comma: ',', Period: '.', Slash: '/', ArrowLeft: '←', ArrowUp: '↑', ArrowRight: '→', ArrowDown: '↓',
+};
+
+/** How a stored combo reads on a keycap: "Alt+Backquote" -> "Alt+`". */
+export function prettyCombo(combo: string): string {
+  const parts = combo.split('+');
+  const last = parts.pop() ?? '';
+  return [...parts, KEY_SYMBOLS[last] ?? last].join('+');
+}
 
 /** Combo string for a keydown, e.g. "Ctrl+F8"; null for a bare modifier press. */
 export function comboOf(e: KeyboardEvent): string | null {
@@ -86,12 +98,12 @@ export class Keybinds {
 
   #render(): void {
     const rows = (Object.keys(LABELS) as Action[]).map((a) => `
-      <button data-action="${a}" class="keyrow">
+      <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${esc(LABELS[a])}</span>
-        <kbd>${this.#listening === a ? 'press a key…' : esc(this.binds[a])}</kbd>
+        <kbd>${this.#listening === a ? 'press a key…' : esc(prettyCombo(this.binds[a]))}</kbd>
       </button>`);
-    this.#panel.innerHTML = `${rows.join('')}
-      <div class="keyfoot"><span class="muted">Click an action, then press the new key. Esc cancels.</span>
-      <button data-reset class="small">Reset</button></div>`;
+    this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}
+      <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels.</span>
+      <button data-reset class="btn secondary small">Reset all</button></div>`;
   }
 }

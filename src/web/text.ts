@@ -53,7 +53,7 @@ export class History {
 
   clear(): void {
     this.lastText = '';
-    this.#el.replaceChildren(muted('Select a region and press the OCR key to read it.'));
+    this.#el.replaceChildren(muted('Lines you read show up here. Hover a word to look it up.'));
   }
 }
 
@@ -62,10 +62,10 @@ export class ScenePanel {
 
   constructor(el: HTMLElement) {
     this.#el = el;
-    this.#el.replaceChildren(muted('Press the Describe key to have Claude describe the current scene.'));
+    this.#el.replaceChildren(muted('Ask for a scene description to get story context and useful vocabulary.'));
   }
 
-  loading(): void { this.#el.replaceChildren(muted('Describing…')); }
+  loading(): void { this.#el.replaceChildren(muted('Looking at the scene…')); }
 
   show(text: string): void { this.#el.replaceChildren(jpBlock(text)); }
 

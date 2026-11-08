@@ -43,6 +43,7 @@ while ($true) {
     if ($line.Length -eq 0) { continue }
     try {
         if ($null -eq $engine) { throw "Windows OCR language '$lang' is not installed." }
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $bytes = [Convert]::FromBase64String($line)
         $ms = New-Object System.IO.MemoryStream (, $bytes)
         $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
@@ -57,7 +58,7 @@ while ($true) {
             }) }
         })
         $bitmap.Dispose(); $ras.Dispose(); $ms.Dispose()
-        Emit @{ width = $w; height = $h; lines = $lines }
+        Emit @{ width = $w; height = $h; lines = $lines; engineMs = [int]$sw.ElapsedMilliseconds }
     } catch {
         Emit @{ error = $_.Exception.Message }
     }
