@@ -1,4 +1,4 @@
-// GDI+ helpers: DPI scale, rounded rectangles, font fallback, tally marks.
+// GDI+ helpers: DPI scale, rounded rectangles, font fallback.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -30,34 +30,5 @@ static class Gfx
             foreach (var f in FontFamily.Families)
                 if (string.Equals(f.Name, n, StringComparison.OrdinalIgnoreCase)) return f.Name;
         return names[names.Length - 1];
-    }
-
-    /// <summary>
-    /// Tally marks for n (gates of five: four strokes crossed by a diagonal; from ten up a single gate, with the number drawn by the
-    /// caller). Returns the width used; draws only when asked, so it can be used to measure.
-    /// </summary>
-    public static float Tally(Graphics g, int n, float x, float y, float h, Color c, float lw, bool draw)
-    {
-        int gates = n >= 10 ? 1 : n / 5, rem = n >= 10 ? 0 : n % 5;
-        float s = Math.Max(3f, h * 0.3f), cx = x;
-        using (var pen = new Pen(c, lw))
-        {
-            pen.StartCap = LineCap.Flat; pen.EndCap = LineCap.Flat;
-            for (int k = 0; k < gates; k++)
-            {
-                if (draw)
-                {
-                    for (int i = 0; i < 4; i++) g.DrawLine(pen, cx + i * s, y, cx + i * s, y + h);
-                    g.DrawLine(pen, cx - s * 0.5f, y + h * 0.78f, cx + 3 * s + s * 0.5f, y + h * 0.22f);
-                }
-                cx += 3 * s + s * 1.7f;
-            }
-            for (int i = 0; i < rem; i++)
-            {
-                if (draw) g.DrawLine(pen, cx, y, cx, y + h);
-                cx += s;
-            }
-        }
-        return cx - x;
     }
 }

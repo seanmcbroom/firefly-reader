@@ -1,6 +1,6 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
 import type { LookupItem, ServerEvent } from '../../shared/api.ts';
-import { tally } from '../lib/tally.ts';
+import { lookupCount } from '../lib/count.ts';
 import { $, errorMessage, esc, flash, getJson } from '../lib/util.ts';
 
 type Sort = 'recent' | 'most';
@@ -99,7 +99,7 @@ export class LookupList {
           </div>
           <div class="lk-side">
             <button class="lk-x" data-remove="${esc(r.key)}" title="Remove from history" aria-label="Remove ${esc(r.term)}">✕</button>
-            ${tally(r.count)}
+            ${lookupCount(r.count)}
           </div>
           <div class="lk-gloss">${esc(r.gloss)}</div>
           <div class="lk-when">${ago(r.last)}</div>

@@ -33,7 +33,7 @@ class PopupWindow : LayeredForm
     Point cardOrigin;
     Rectangle[] buttons = new Rectangle[0]; // content coordinates, one per entry
     int hoverButton = -1;
-    Font fTerm, fReading, fBody, fSmall, fSmallItalic;
+    Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic;
     readonly StringFormat sfLine = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
     readonly StringFormat sfWrap = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoClip };
 
@@ -192,12 +192,13 @@ class PopupWindow : LayeredForm
 
     void MakeFonts()
     {
-        if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallItalic.Dispose(); }
+        if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); }
         fTerm = new Font(JpFont, 26 * u, FontStyle.Bold, GraphicsUnit.Pixel);
         fReading = new Font(JpFont, 15 * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fBody = new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmallItalic = new Font(UiFont, 11.5f * u, FontStyle.Italic, GraphicsUnit.Pixel);
+        fSmallBold = new Font(UiFont, 12.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
     }
 
     void ScrollBy(float dy)
@@ -325,8 +326,7 @@ class PopupWindow : LayeredForm
                         var cs = g.MeasureString("Looked up", fSmall, 100000, sfLine);
                         if (draw) g.DrawString("Looked up", fSmall, muted, x, y + 2 * u, sfLine);
                         x += cs.Width + 8 * u;
-                        float tw = Gfx.Tally(g, seen, x, y + 1 * u, 15 * u, P.Ink, Math.Max(1f, 1.5f * u), draw);
-                        if (seen >= 10 && draw) g.DrawString("×" + seen, fSmall, ink, x + tw + 4 * u, y + 2 * u, sfLine);
+                        if (draw) g.DrawString(seen + "×", fSmallBold, ink, x, y + 2 * u, sfLine);
                     }
                     y += 22 * u;
                 }

@@ -1,7 +1,7 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
 import type { AnkiCardRequest, DictEntry, ErrorResponse, LookupResponse } from '../../shared/api.ts';
 import { isError } from '../../shared/api.ts';
-import { tally } from '../lib/tally.ts';
+import { lookupCount } from '../lib/count.ts';
 import { errorMessage, esc, getJson } from '../lib/util.ts';
 import { blockChars } from './jp-block.ts';
 import { splitTags, tagGroup } from './pos.ts';
@@ -131,7 +131,7 @@ export class DictionaryPopup {
       <div class="entry" data-i="${n}">
         ${this.ankiEnabled ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
         <span class="dict">${esc(en.dict)}</span>
-        <span class="term">${esc(en.term)}</span>${en.reading && en.reading !== en.term ? `<span class="reading">${esc(en.reading)}</span>` : ''}${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${tally(en.seen)}</span>` : ''}
+        <span class="term">${esc(en.term)}</span>${en.reading && en.reading !== en.term ? `<span class="reading">${esc(en.reading)}</span>` : ''}${en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : ''}${en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : ''}
         <div class="anki-err" hidden></div>
         <ol>${en.glosses.map((g, i) => sense(g, i + 1)).join('')}</ol>
       </div>`).join('');

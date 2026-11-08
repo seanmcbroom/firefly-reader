@@ -15,7 +15,7 @@
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…]}
 //              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
-//              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its tally)
+//              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its count)
 using System;
 using System.Collections.Generic;
 using System.Drawing;

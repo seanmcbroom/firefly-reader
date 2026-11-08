@@ -165,7 +165,7 @@ static partial class Program
     // ---- lookup history ----
     static void StopSeen() { seenTimer.Stop(); seenEntry = null; }
 
-    /// <summary>The server counted a lookup: update the open popup's "Looked up" tally for that word.</summary>
+    /// <summary>The server counted a lookup: update the open popup's "Looked up" count for that word.</summary>
     static void OnSeenCount(Dictionary<string, object> m)
     {
         popup.SetSeen(Field(m, "term"), Field(m, "reading"), I(m["count"]));
