@@ -1,7 +1,9 @@
-// GDI+ helpers: DPI scale, transparent canvases, rounded rectangles, font fallback.
+// GDI+ helpers: DPI scale, transparent canvases, rounded rectangles, private fonts, font fallback.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
 
 static class Gfx
 {
@@ -43,6 +45,29 @@ static class Gfx
     {
         using (var pen = new Pen(c, 1))
         using (var p = Rounded(r, rad)) g.DrawPath(pen, p);
+    }
+
+    static PrivateFontCollection privateFonts; // kept for the process lifetime: the families it hands out point into it
+
+    /// <summary>
+    /// The family in the given font files (in `dir`), loaded privately so it needn't be installed; null if any is missing or
+    /// unreadable. Several files of one family (Regular + Bold) become one family with real bold.
+    /// </summary>
+    public static FontFamily PrivateFamily(string dir, params string[] files)
+    {
+        try
+        {
+            var pfc = new PrivateFontCollection();
+            foreach (var f in files) pfc.AddFontFile(Path.Combine(dir, f));
+            if (pfc.Families.Length != 1) { pfc.Dispose(); return null; }
+            privateFonts = pfc;
+            return pfc.Families[0];
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("[overlay] font: " + e.Message);
+            return null;
+        }
     }
 
     /// <summary>First installed family from the list, so a missing font falls back to the next instead of GDI+'s default.</summary>

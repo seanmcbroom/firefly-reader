@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.IO;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
@@ -16,6 +17,10 @@ using Timer = System.Windows.Forms.Timer;
 class PopupWindow : LayeredForm
 {
     static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial");
+    // The entry itself (headword, reading, glosses) is in the page's reading face, Noto Serif JP, from static TTFs next to the
+    // page's woff2 (scripts/make-popup-fonts.py; the exe is in bin/, beside static/). Labels, chips and counts stay Segoe UI.
+    static readonly FontFamily ReadFont = Gfx.PrivateFamily(
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "static", "fonts"), "NotoSerifJP-Regular.ttf", "NotoSerifJP-Bold.ttf");
 
     Palette pal = Palette.Light;
     readonly Timer toastTimer = new Timer { Interval = 1800 }; // how long a toast stays
@@ -212,9 +217,9 @@ class PopupWindow : LayeredForm
     void MakeFonts()
     {
         if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); fTag.Dispose(); }
-        fTerm = new Font(JpFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel);
-        fReading = new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
-        fBody = new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
+        fTerm = ReadFont != null ? new Font(ReadFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel) : new Font(JpFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel);
+        fReading = ReadFont != null ? new Font(ReadFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel) : new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
+        fBody = ReadFont != null ? new Font(ReadFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel) : new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
         fSmallItalic = new Font(UiFont, 11.5f * u, FontStyle.Italic, GraphicsUnit.Pixel);
         fSmallBold = new Font(UiFont, 12.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
@@ -342,7 +347,7 @@ class PopupWindow : LayeredForm
                 float metaLimit = hasReading ? right : dictLeft - 12 * u;
                 bool metaInline = metaW > 0 && metaX + metaW <= metaLimit;
                 if (metaInline && draw) DrawMeta(g, how, seen, metaX, termY + termH - 22 * u, muted, ink);
-                y = termY + termH - 6 * u; // Yu Mincho's line box has a deep descent: pull the next row up
+                y = termY + termH - (ReadFont != null ? 2 : 6) * u; // a little of the line box's descent (deep in Yu Mincho) is spare
                 if (metaW > 0 && !metaInline)
                 {
                     if (draw) DrawMeta(g, how, seen, pad, y + 2 * u, muted, ink);

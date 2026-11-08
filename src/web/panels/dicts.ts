@@ -1,6 +1,7 @@
 // Dictionaries panel (add / remove Yomitan zips) and the "no dictionary installed" banner.
 import type { DictsResponse, ErrorResponse } from '../../shared/api.ts';
 import { $, errorMessage, esc, flash, getJson, ok } from '../lib/util.ts';
+import { openSheet, registerSheet, toggleSheet } from './sheets.ts';
 
 export class DictPanel {
   readonly #panel = $('#dict-panel');
@@ -13,6 +14,7 @@ export class DictPanel {
   #uploading: string[] = [];
 
   constructor() {
+    registerSheet(this.#panel, this.#button);
     this.#button.addEventListener('click', () => this.toggle());
     $('#dict-banner-add').addEventListener('click', () => this.open());
     $('#dict-pick').addEventListener('click', () => this.#input.click());
@@ -35,8 +37,8 @@ export class DictPanel {
     this.#render();
   }
 
-  open(): void { this.#panel.hidden = false; }
-  toggle(): void { this.#panel.hidden = !this.#panel.hidden; }
+  open(): void { openSheet(this.#panel); }
+  toggle(): void { toggleSheet(this.#panel); }
 
   get empty(): boolean { return this.#state.items.length === 0 && this.#state.building.length === 0; }
 

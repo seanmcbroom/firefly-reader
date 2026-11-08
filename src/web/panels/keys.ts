@@ -1,6 +1,7 @@
 // Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
 import { DEFAULT_HOTKEYS, isError, type ErrorResponse, type Hotkeys } from '../../shared/api.ts';
 import { errorMessage, esc, flash, getJson, postJson } from '../lib/util.ts';
+import { registerSheet, toggleSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
 
@@ -43,8 +44,11 @@ export class Keybinds {
   readonly #panel: HTMLElement;
   #listening: Action | null = null;
 
-  constructor(panel: HTMLElement) {
+  constructor(panel: HTMLElement, opener: HTMLElement) {
     this.#panel = panel;
+    // Closing mid-rebind must stop listening, or match() would ignore every hotkey.
+    registerSheet(panel, opener, () => { this.#listening = null; });
+    opener.addEventListener('click', () => this.toggle());
     panel.addEventListener('click', (e) => {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
@@ -73,9 +77,7 @@ export class Keybinds {
   }
 
   toggle(): void {
-    this.#panel.hidden = !this.#panel.hidden;
-    this.#listening = null;
-    this.#render();
+    if (toggleSheet(this.#panel)) this.#render();
   }
 
   #onBindKey(e: KeyboardEvent): void {

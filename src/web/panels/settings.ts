@@ -5,6 +5,7 @@ import {
   type OcrSettingsResponse, type OverlaySettingsResponse, type ServerEvent, type StartupSettingsResponse,
 } from '../../shared/api.ts';
 import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
+import { registerSheet, toggleSheet } from './sheets.ts';
 
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
@@ -47,6 +48,9 @@ export class SettingsPanel {
   readonly #startupNote = $('#startup-note');
 
   constructor() {
+    const opener = $('#btn-settings');
+    registerSheet(this.#panel, opener);
+    opener.addEventListener('click', () => this.toggle());
     $('#anki-refresh').addEventListener('click', () => { void this.refresh(); });
     $('#anki-save').addEventListener('click', () => { void this.#save(); });
     this.#model.addEventListener('change', () => { void this.#loadFields(this.#model.value, true); });
@@ -65,10 +69,7 @@ export class SettingsPanel {
   }
 
   toggle(): void {
-    if (!this.#panel.hidden) { this.#panel.hidden = true; return; }
-    document.querySelectorAll<HTMLElement>('.sheet').forEach((s) => { s.hidden = true; });
-    this.#panel.hidden = false;
-    void this.refresh();
+    if (toggleSheet(this.#panel)) void this.refresh();
   }
 
   /** Server events about the text reader: a download's progress, or the engine changing. */

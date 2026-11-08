@@ -12,6 +12,7 @@ import { $, errorMessage, flash } from './lib/util.ts';
 import { DictPanel } from './panels/dicts.ts';
 import { Keybinds, prettyCombo, type Action } from './panels/keys.ts';
 import { SettingsPanel } from './panels/settings.ts';
+import { closeSheets } from './panels/sheets.ts';
 import { History } from './panes/lines.ts';
 import { LookupList } from './panes/lookups.ts';
 import { ScenePanel } from './panes/scene.ts';
@@ -28,7 +29,7 @@ const regions = new RegionSelector($<HTMLCanvasElement>('#overlay'), $('#stage-h
 const history = new History($('#history'));
 const scene = new ScenePanel($('#scene'));
 const popup = new DictionaryPopup($('#popup'));
-const keybinds = new Keybinds($('#keys-panel'));
+const keybinds = new Keybinds($('#keys-panel'), $('#btn-keys'));
 const dicts = new DictPanel();
 const videoText = new VideoTextLayer($('#video-text'));
 const lookups = new LookupList();
@@ -86,7 +87,7 @@ keybinds.onChange = () => {
 };
 document.addEventListener('keydown', (e) => {
   if (e.target instanceof Element && e.target.matches('input, textarea, select')) return;
-  if (e.code === 'Escape') { popup.hide(); videoText.clear(); return; }
+  if (e.code === 'Escape') { popup.hide(); videoText.clear(); closeSheets(); return; }
   const action = keybinds.match(e);
   if (!action) return;
   // Desktop mode has no video here: the overlay helper handles the hotkeys, globally.
@@ -98,8 +99,6 @@ document.addEventListener('keydown', (e) => {
   else if (action === 'selectRegion') regions.clear();
   else if (action === 'autoOcr') reader.toggleAuto();
 });
-$('#btn-keys').addEventListener('click', () => keybinds.toggle());
-$('#btn-settings').addEventListener('click', () => settings.toggle());
 
 // The overlay is a hold key: the hoverable text shows only while it is down.
 let holdCode: string | null = null;
