@@ -1,27 +1,99 @@
-// Type-aware typescript-eslint for the server and scripts (Node globals) and the web client (browser globals).
-import js from '@eslint/js';
-import { defineConfig } from 'eslint/config';
-import globals from 'globals';
+import tsParser from '@typescript-eslint/parser';
+import prettierConfig from 'eslint-config-prettier';
+import eslintPluginPrettier from 'eslint-plugin-prettier';
+import eslintPluginImport from 'eslint-plugin-import';
+import eslintPluginUnusedImports from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
 
-export default defineConfig(
-  { ignores: ['dist/', 'node_modules/', 'release/'] },
-  js.configs.recommended,
+/** @type {import('eslint').Linter.Config[]} */
+export default [
+  // TypeScript recommended and stylistic configs
+  ...tseslint.configs.recommended,
   {
-    files: ['**/*.ts'],
-    extends: [...tseslint.configs.recommendedTypeChecked, ...tseslint.configs.stylisticTypeChecked],
+    files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
     languageOptions: {
+      parser: tsParser,
       parserOptions: {
-        projectService: true,
-        tsconfigRootDir: import.meta.dirname,
+        project: './tsconfig.json',
       },
     },
+    plugins: {
+      import: eslintPluginImport,
+      'unused-imports': eslintPluginUnusedImports,
+      prettier: eslintPluginPrettier,
+    },
     rules: {
-      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      '@typescript-eslint/prefer-nullish-coalescing': 'off',
+      // -------------------------
+      // Prettier formatting
+      // -------------------------
+      // Prettier handles all code style: line length, indentation, spacing, blank lines
+      'prettier/prettier': ['error', { printWidth: 80 }],
+
+      // -------------------------
+      // TypeScript-specific rules
+      // -------------------------
+      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-unused-vars': 'off', // handled by unused-imports
+
+      // -------------------------
+      // Unused imports / variables
+      // -------------------------
+      'unused-imports/no-unused-imports': 'error',
+      'unused-imports/no-unused-vars': [
+        'warn',
+        {
+          vars: 'all',
+          varsIgnorePattern: '^_',
+          args: 'after-used',
+          argsIgnorePattern: '^_',
+        },
+      ],
+
+      // -------------------------
+      // Import rules
+      // -------------------------
+      'import/order': [
+        'warn',
+        {
+          groups: [['builtin', 'external'], ['internal'], ['parent', 'sibling', 'index']],
+          'newlines-between': 'always',
+          alphabetize: {
+            order: 'asc',
+            caseInsensitive: true,
+          },
+        },
+      ],
+      'import/extensions': [
+        'error',
+        'ignorePackages',
+        {
+          js: 'always',
+          ts: 'never',
+        },
+      ],
+      'import/no-unresolved': [
+        'error',
+        {
+          ignore: ['\\.js$', '\\.json$'],
+        },
+      ],
     },
   },
-  { files: ['src/server/**/*.ts', 'scripts/**/*.ts', '*.js'], languageOptions: { globals: globals.node } },
-  { files: ['src/web/**/*.ts'], languageOptions: { globals: globals.browser } },
-);
+
+  // -------------------------
+  // Prettier rules override
+  // -------------------------
+  {
+    rules: {
+      ...prettierConfig.rules,
+    },
+  },
+
+  // -------------------------
+  // Ignored files
+  // -------------------------
+  {
+    ignores: ['dist/**/*', 'eslint.config.js'],
+  },
+];s
