@@ -32,7 +32,7 @@ export class StatusBar {
     try {
       status = await getJson<StatusResponse>('/api/status');
     } catch {
-      this.#el.innerHTML = chip('bad', 'Server not reachable', 'Is Blueberry still running?');
+      this.#el.innerHTML = chip('bad', 'Server not reachable', 'Is Yomiberry still running?');
       return;
     }
     this.#status = status;

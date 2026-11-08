@@ -4,10 +4,11 @@ Guidance for Claude Code (claude.ai/code) and other contributors working in this
 
 ## What this is
 
-Blueberry is a deliberately minimal alternative to GameSentenceMiner for learning Japanese from games: OCR (capture card or the Windows desktop), a hover popup dictionary (Yomitan zips), Anki mining and Claude scene descriptions. Windows only. **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
+Yomiberry (called Blueberry up to 0.3) is a deliberately minimal alternative to GameSentenceMiner for reading Japanese anywhere on screen, games first: OCR (capture card or the Windows desktop), a hover popup dictionary (Yomitan zips), Anki mining and Claude scene descriptions. Windows only. **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
 - no background polling or idle CPU work: everything is event driven;
-- the one ML runtime, `onnxruntime-node` (for the MeikiOCR engine), is loaded lazily, so nothing changes unless that engine is selected.
+- the one ML runtime, `onnxruntime-node` (for the MeikiOCR engine), is loaded lazily, so nothing changes unless that engine is selected;
+- the packaged app's window is WebView2, the Edge engine Windows already ships, hosted by the tray launcher; the only addition is Microsoft's ~0.9 MB SDK DLLs (`native/launcher/webview2/`).
 
 Features are added in small iterations.
 
@@ -17,7 +18,7 @@ Features are added in small iterations.
 - `npm run build`: `tsc -p src/web` into `dist/`.
 - `npm run typecheck`: both TS projects (`tsconfig.json` server + shared, `src/web/tsconfig.json` browser + shared).
 - `npm run lint` / `npm run lint:fix`: type-aware typescript-eslint with Prettier (`.prettierrc`: 80 columns, single quotes, trailing commas).
-- `npm run package`: builds `release/Blueberry/`, the portable zip and (if Inno Setup 6 is found) the installer into `releases/`.
+- `npm run package`: builds `release/Yomiberry/`, the portable zip and (if Inno Setup 6 is found) the installer into `releases/`.
 
 There is no test suite; see **Verifying a change** below.
 
@@ -33,7 +34,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 **Layout** (grouped by feature; each feature owns its routes)
 - `src/server/`: `main.ts` is the composition root (builds services, passes them and every route table to `createServer`); `config.ts`, `events.ts`; features `ocr/`, `dictionary/`, `anki/`, `lookups/`, `describe/`, `overlay/`; `http/` (`server.ts`, `context.ts`, `app-routes.ts` for status, events, hotkeys, theme).
 - **Routes**: each feature's `routes.ts` exports a `Routes` table keyed `"METHOD /path"`. Add endpoints there; add a new feature's table to `createServer(...)` in `main.ts`. Duplicate keys throw at startup.
-- `src/web/`: `main.ts` only builds and wires. `app/` page controllers (status chips, reader, sources, tabs, theme), `capture/` (video, region, auto-read, on-video text), `text/` (`jp-block.ts`, hover `popup.ts`, `pos.ts`), `panes/` (lines, scene, lookups), `panels/` sheets (settings, dicts, keys; `sheets.ts` keeps one open and closes them on an outside click or Esc; each sheet calls `registerSheet` with its app-bar button), `lib/`.
+- `src/web/`: `main.ts` only builds and wires. `app/` page controllers (status chips, reader, sources, tabs, theme, `window.ts` window buttons), `capture/` (video, region, auto-read, on-video text), `text/` (`jp-block.ts`, hover `popup.ts`, `pos.ts`), `panes/` (lines, scene, lookups), `panels/` sheets (settings, dicts, keys; `sheets.ts` keeps one open and closes them on an outside click or Esc; each sheet calls `registerSheet` with its app-bar button), `lib/`.
 - `native/`: `ocr.ps1` (WinRT OCR worker) and `overlay/` (C# helper, one class per file, all compiled together; `Program` is partial: `Program.cs` state/Main/protocol/hotkeys, `Program.Hold.cs` hold to read, free cursor, capture, `Program.Lookup.cs` boxes, lookups, Anki, history).
 - Static serving: `/` → `static/`, `/dist/` → compiled client; `static/index.html` loads `/dist/web/main.js`.
 - Server→page notifications go through `GET /api/events` (SSE, `ServerEvent` in `api.ts`).
@@ -71,19 +72,25 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 
 **Sources and hotkeys**: the page starts in Desktop mode; capture cards (`getUserMedia`) are listed after, asking for camera permission only while names are hidden. Each camera keeps its region in `localStorage` `region:<sourceId>` (normalized 0–1). Hotkeys (`panels/keys.ts`, `/api/hotkeys`, `config.json` `hotkeys`): Alt+Q read, Alt+W describe, Alt+E hold to read, Alt+R region, Alt+A auto-read. In Desktop mode Alt+W/Alt+E are global (helper); otherwise the page handles them while focused.
 
-**Start with Windows** (`src/server/startup.ts`): per-user Run value `Blueberry` via `reg.exe`, only when started by the tray launcher (`--managed`).
+**Start with Windows** (`src/server/startup.ts`): per-user Run value `Yomiberry` via `reg.exe`, only when started by the tray launcher (`--managed`).
 
 **Look and feel ("study desk")** (`static/style.css`, `app/theme.ts`)
 - Light is latte paper and cocoa ink; dark is "ink at night" (near-black, warm grey, cream; no orange or brown). Brick red marks errors and the Lines margin rule; a highlighter marks the hovered word and newest line.
 - Corners ≤2px (`--r`), no pills, no blurred shadows (hard offset shadows only). **All colours are tokens**; the dark set exists twice (`:root[data-theme="dark"]` and the Auto copy under `prefers-color-scheme`). Re-run a contrast audit (AA text, 3:1 borders) after touching them.
 - The theme (Auto/Light/Dark) is kept in `localStorage` and `config.json` `theme`, so the native popup follows; its palettes in `Theme.cs` **mirror the CSS tokens**.
 - Fonts: Noto Serif JP (OFL, `static/fonts/NotoSerifJP-subset.woff2`) for the wordmark, headings, Japanese text and popup entries; Segoe UI for UI text and popup labels. GDI+ can't load woff2 or variable fonts, so the native popup loads `NotoSerifJP-Regular/Bold.ttf` (made by `scripts/make-popup-fonts.py`, needs fonttools; rerun if the woff2 changes) via `Gfx.PrivateFamily`, falling back to Yu Mincho/Segoe UI.
-- App-bar mark: a blueberry seen from above (its five-pointed crown; inline SVG in `index.html`, tokens `--berry`, `--berry-core`, `--calyx`, `--mark-shadow`) beside a quiet wordmark with its reading ブルーベリー above. `static/icon.ico` is the same drawing, made by `scripts/make-icon.ps1`; change both together.
+- App-bar mark: a blueberry seen from above (its five-pointed crown; inline SVG in `index.html`, tokens `--berry`, `--berry-core`, `--calyx`, `--mark-shadow`) beside a quiet wordmark. `static/icon.ico` is the same drawing, made by `scripts/make-icon.ps1`; change both together.
 
 ## Packaging and config
 
-- `release/Blueberry/`: `Blueberry.exe` tray launcher (`native/launcher/`, C# 5) + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`: onnxruntime win32/x64 without DirectML).
-- Launcher: `--data` (default `%APPDATA%\Blueberry`), `--background`, `--quit`; single instance via mutex `BlueberryApp`, events `BlueberryOpen`/`BlueberryQuit`; logs in `<data>\logs\blueberry.log`. The installer is per user and runs `--quit` before upgrades/uninstalls.
+- `release/Yomiberry/`: `Yomiberry.exe` tray launcher (`native/launcher/`, C# 5) and the WebView2 SDK DLLs beside it + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`: onnxruntime win32/x64 without DirectML).
+- Launcher: `--data` (default `%APPDATA%\Yomiberry`; a `%APPDATA%\Blueberry` from before the rename is moved there on first start), `--background`, `--quit`; single instance via mutex `BlueberryApp`, events `BlueberryOpen`/`BlueberryQuit` (old names kept on purpose, so a Blueberry.exe and a Yomiberry.exe never run side by side); logs in `<data>\logs\yomiberry.log`. The installer (`installer/yomiberry.iss`, same AppId as Blueberry) is per user, runs `--quit` before upgrades/uninstalls, and on upgrade removes `Blueberry.exe` and its shortcuts and moves a `Blueberry` Run value to `Yomiberry`.
+- **App window** (`native/launcher/AppWindow.cs`): the launcher shows the page in its own WebView2 window with no Windows title bar; without the WebView2 runtime it falls back to `msedge --app`. `npm start` (dev) still opens a plain Edge window.
+  - The window keeps its normal styles (snapping, animations, resize borders on the left, right and bottom) and drops only the caption, by stretching the client area to the top in `WM_NCCALCSIZE` (keeping the frame's overhang when maximized; none in fullscreen).
+  - WinForms sizes windows as if they had a title bar, so `SizeFromClientSize` is overridden and its private `restoredWindowBoundsSpecified` is cleared when maximized or minimized; otherwise every restore grows the window by a title bar. Maximize/minimize from the page go through `ShowWindow`.
+  - The page detects `window.chrome.webview` (inline script in `index.html` → `html.own-window`): the app bar gets `app-region: drag` (WebView2 `IsNonClientRegionSupportEnabled`; its buttons and chips are `no-drag`) and shows `#caption`, whose buttons post `minimize` / `maximize` / `close`; the window answers `maximized` / `normal` (`src/web/app/window.ts`).
+  - Closing disposes the window and its browser processes; the tray opens a new one. Camera/microphone are allowed for the app's own origin and saved in the profile (`<data>\webview`). Browser shortcuts (F5, Ctrl+F…) are off, new-window links open in the default browser, page fullscreen covers the monitor. Size, position and maximized state are kept in `<data>\window.txt`.
+  - SDK DLLs come from `scripts/get-webview2.ps1 [version]` (nuget.org, committed with its `LICENSE.txt`); `scripts/package.ts` references them when compiling and copies them next to `Yomiberry.exe`.
 - Server flags: `--data <dir>` (where `config.json`, `data/`, `dict/` live; default the repo root), `--managed` (exit when stdin closes).
 - `config.json` (merged over defaults in `src/server/config.ts`): port, openBrowser, ocrLanguage, ocrEngine, theme, hotkeys, readHeight, freeCursor, describe, anki.
 
@@ -106,6 +113,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 3. OCR worker alone: pipe one base64 PNG per line into `powershell -File native/ocr.ps1 ja`. To compare engines, render synthetic game screens with known text and score character accuracy through `/api/ocr`.
 4. Dictionary: a small hand-built Yomitan zip in `dict/` (gitignored); delete it afterwards.
 5. Native helper: delete `bin/overlay.exe` so it recompiles, then try it in Desktop mode in both themes. Run `csc` from PowerShell; Git Bash mangles its paths.
+   App window: compile `AppWindow.cs` with a tiny `Main` (and a stub `Launcher.ShowError`) against the SDK DLLs and open it on the test server; `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>` lets CDP drive the page. The packaged `Yomiberry.exe` holds the `BlueberryApp` mutex, so it can't run beside an installed copy. Dragging the window needs a real mouse.
 6. Anki: a fake AnkiConnect.
 
 **AI-assisted contributions**

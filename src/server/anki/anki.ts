@@ -11,7 +11,7 @@ export const DEFAULT_ANKI: AnkiConfig = {
   deck: '',
   model: '',
   fields: {},
-  tags: ['blueberry'],
+  tags: ['yomiberry'],
   allowDuplicates: false,
 };
 
@@ -126,7 +126,7 @@ export class Anki {
   async add(card: AnkiCardRequest): Promise<number> {
     let media: string | null = null;
     if (card.image) {
-      media = `blueberry_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
+      media = `yomiberry_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
       await this.#invoke('storeMediaFile', { filename: media, data: card.image });
     }
     return this.#invoke<number>('addNote', { note: this.#note(card, media) });

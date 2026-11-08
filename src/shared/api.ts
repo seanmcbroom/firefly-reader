@@ -94,7 +94,7 @@ export interface OcrSettingsResponse {
 export interface OverlaySettingsResponse { freeCursor: FreeCursorMode; readHeight: number }
 
 /**
- * Start with Windows. `available` is false when Blueberry runs from a source checkout (there is no Blueberry.exe to start);
+ * Start with Windows. `available` is false when Yomiberry runs from a source checkout (there is no Yomiberry.exe to start);
  * `enabled` is whether Windows starts it at sign-in.
  */
 export interface StartupSettingsResponse { available: boolean; enabled: boolean }

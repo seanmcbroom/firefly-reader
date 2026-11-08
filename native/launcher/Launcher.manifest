@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Windows 10 compatibility and system DPI awareness, so the tray menu and dialogs are drawn crisp instead of bitmap-scaled. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="1.0.0.0" name="Blueberry.Launcher"/>
+  <assemblyIdentity version="1.0.0.0" name="Yomiberry.Launcher"/>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>

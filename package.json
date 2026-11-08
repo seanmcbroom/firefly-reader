@@ -1,7 +1,7 @@
 {
-  "name": "blueberry",
+  "name": "yomiberry",
   "version": "0.3.0",
-  "description": "Lightweight OCR + popup dictionary + AI scene description for learning Japanese with games",
+  "description": "Lightweight OCR, popup dictionary and Anki mining for reading Japanese anywhere on your screen",
   "private": true,
   "type": "module",
   "engines": {

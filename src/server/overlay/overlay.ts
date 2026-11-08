@@ -128,7 +128,7 @@ export class Overlay {
         if (out.text) this.#lastText = out.text; // context for Describe
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
-          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Add one in the Blueberry window.' });
+          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Add one in the Yomiberry window.' });
         }
         this.#send({ type: 'boxes', scale: m.scale, seq: m.seq, lines: out.boxes.map((l) => ({ chars: l.chars })) });
         return;
@@ -143,7 +143,7 @@ export class Overlay {
         try {
           const out = await describeScene({ image: String(m.jpeg), mediaType: 'image/jpeg', context: this.#lastText }, config.describe, apiKey);
           events.emit({ type: 'scene', text: out.text + (out.truncated ? '\n…(cut off)' : '') });
-          this.#send({ type: 'toast', msg: 'Scene description is in the Blueberry window' });
+          this.#send({ type: 'toast', msg: 'Scene description is in the Yomiberry window' });
         } catch (e) {
           this.#send({ type: 'toast', msg: `Describe failed: ${(e as Error).message}` });
         }

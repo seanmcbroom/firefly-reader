@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Blueberry</title>
+  <title>Yomiberry</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
     // Apply a saved Light / Dark choice before first paint (Auto = no attribute, the stylesheet follows the system).
     try { var t = JSON.parse(localStorage.getItem('theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+    // In the launcher's own window (WebView2, no title bar) the app bar is the title bar: see .own-window in style.css.
+    if (window.chrome && window.chrome.webview) document.documentElement.classList.add('own-window');
   </script>
   <link rel="icon" href="/icon.ico">
   <link rel="stylesheet" href="/style.css">
@@ -20,7 +22,7 @@
         <path class="calyx" d="M16 9.2l1.91 4.58 4.94.4-3.77 3.22 1.15 4.82L16 19.64l-4.23 2.58 1.15-4.82-3.77-3.22 4.94-.4z"/>
         <circle class="core" cx="16" cy="16.2" r="1.9"/>
       </svg>
-      <span class="wordmark"><ruby>Blueberry<rt>ブルーベリー</rt></ruby></span>
+      <span class="wordmark">Yomiberry</span>
     </div>
     <div id="status" role="status" aria-live="polite"></div>
     <nav class="tools" aria-label="Setup">
@@ -49,6 +51,11 @@
         <span id="theme-label" class="label">Auto</span>
       </button>
     </nav>
+    <div id="caption" class="caption" role="group" aria-label="Window">
+      <button data-window="minimize" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+      <button data-window="maximize" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+      <button data-window="close" class="close" title="Close (Yomiberry keeps running in the tray)"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
+    </div>
   </header>
 
   <main id="layout">
@@ -180,7 +187,7 @@
         </label>
       </div>
       <div class="formfoot">
-        <span class="muted">Kept on this PC, in Blueberry's data folder. Get a key at console.anthropic.com.</span>
+        <span class="muted">Kept on this PC, in Yomiberry's data folder. Get a key at console.anthropic.com.</span>
         <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
         <button id="claude-save" class="btn primary small">Save</button>
       </div>
@@ -192,7 +199,7 @@
         <label>Deck <select id="anki-deck"></select></label>
         <label>Note type <select id="anki-model"></select></label>
         <div id="anki-fields"></div>
-        <label>Tags <input id="anki-tags" type="text" placeholder="blueberry" spellcheck="false"></label>
+        <label>Tags <input id="anki-tags" type="text" placeholder="yomiberry" spellcheck="false"></label>
         <label class="check"><input id="anki-dupes" type="checkbox"> Allow duplicate cards</label>
         <datalist id="anki-tokens">
           <option value="{expression}"></option><option value="{reading}"></option><option value="{glossary}"></option>
@@ -209,7 +216,7 @@
     <section class="setting">
       <h3>Startup</h3>
       <div class="form">
-        <label class="check"><input id="start-with-windows" type="checkbox"> Start Blueberry when you sign in to Windows</label>
+        <label class="check"><input id="start-with-windows" type="checkbox"> Start Yomiberry when you sign in to Windows</label>
         <p id="startup-note" class="muted">It starts in the tray, without opening its window.</p>
       </div>
     </section>

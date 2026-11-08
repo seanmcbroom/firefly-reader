@@ -1,4 +1,4 @@
-// Blueberry desktop overlay helper (compiled with the .NET Framework csc.exe that ships with Windows).
+// Yomiberry desktop overlay helper (compiled with the .NET Framework csc.exe that ships with Windows).
 //
 // Hold the overlay key: the screen under the cursor is read, and a transparent, click-through, always-on-top window gets
 // invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup

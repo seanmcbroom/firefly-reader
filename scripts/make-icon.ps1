@@ -1,4 +1,4 @@
-﻿# Draws the Blueberry icon (a blueberry seen from above: its five-pointed crown, an ink outline and a hard offset shadow, the same
+﻿# Draws the Yomiberry icon (a blueberry seen from above: its five-pointed crown, an ink outline and a hard offset shadow, the same
 # drawing as the app bar's mark in static/index.html) and writes static/icon.ico
 # with 16, 24, 32, 48 and 256 px images (small sizes as 32-bit DIBs so .NET's Icon class reads them, 256 as PNG).
 # Run once after changing the drawing; the .ico is committed:  powershell -File scripts/make-icon.ps1 [preview.png]

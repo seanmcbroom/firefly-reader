@@ -1,4 +1,4 @@
-/* Blueberry: a study desk. Warm paper and cocoa ink, a brick-red pen for marks, a honey highlighter for the word you are on.
+/* Yomiberry: a study desk. Warm paper and cocoa ink, a brick-red pen for marks, a honey highlighter for the word you are on.
    Noto Serif JP for headings and Japanese text. Square-ish (2px) corners, hairline ink borders, no blurred shadows. Every colour is a token; light and dark are two sets.
    The dark set is written twice (explicit and for Auto under prefers-color-scheme): keep them identical. */
 
@@ -188,7 +188,7 @@ select:hover { background: var(--hover); }
 
 /* ---------- app bar ---------- */
 #appbar { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 16px; min-height: 52px; background: var(--page); border-bottom: 1px solid var(--line); }
-/* the mark: a blueberry seen from above (its five-pointed crown), then a quiet wordmark with its reading above */
+/* the mark: a blueberry seen from above (its five-pointed crown) beside a quiet wordmark */
 .brand { display: flex; align-items: center; gap: 9px; }
 .mark { flex: none; width: 26px; height: 26px; }
 .mark .shadow { fill: var(--mark-shadow); }
@@ -196,9 +196,19 @@ select:hover { background: var(--hover); }
 .mark .calyx { fill: var(--calyx); }
 .mark .core { fill: var(--berry-core); }
 .wordmark { font: 600 15px/1 var(--display); letter-spacing: .01em; color: var(--ink-2); }
-.wordmark rt { font: 400 8.5px/1.2 var(--display); letter-spacing: .12em; color: var(--ink-2); ruby-align: center; }
 #status { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools { margin-left: auto; display: flex; gap: 2px; }
+/* the launcher's own window (native/launcher/AppWindow.cs) has no title bar: the app bar drags the window and ends in
+   its minimize / maximize / close buttons, full height and flush right like Windows' own */
+.caption { display: none; }
+.own-window #appbar { padding-right: 0; -webkit-app-region: drag; app-region: drag; }
+.own-window #appbar :is(button, select, input, a), .own-window #status > * { -webkit-app-region: no-drag; app-region: no-drag; }
+.own-window .caption { display: flex; align-self: stretch; margin: -8px 0 -8px -10px; }
+.caption button { display: grid; place-items: center; width: 46px; border: 0; border-radius: 0; background: none; color: var(--ink); }
+.caption button:hover { background: var(--hover); }
+.caption .close:hover { background: var(--red); color: var(--page); }
+.caption button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.caption svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
 
 /* status: small rectangular tags with a square light */
 .chip {

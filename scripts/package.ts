@@ -1,7 +1,7 @@
-// npm run package: builds the self-contained Windows app in release/Blueberry/, zips it into releases/, and (when
+// npm run package: builds the self-contained Windows app in release/Yomiberry/, zips it into releases/, and (when
 // Inno Setup 6 is installed) wraps it in an installer. Layout:
-//   release/Blueberry/Blueberry.exe   tray launcher (native/launcher)
-//   release/Blueberry/app/            node.exe, server .ts sources, static/, dist/, prebuilt bin/overlay.exe, models/, node_modules/
+//   release/Yomiberry/Yomiberry.exe   tray launcher (native/launcher)
+//   release/Yomiberry/app/            node.exe, server .ts sources, static/, dist/, prebuilt bin/overlay.exe, models/, node_modules/
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ const DROP_FROM_ORT = ['DirectML.dll', 'dxcompiler.dll'];
 const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const STAGE = path.join(ROOT, 'release', 'Blueberry');
+const STAGE = path.join(ROOT, 'release', 'Yomiberry');
 const APP = path.join(STAGE, 'app');
 const OUT = path.join(ROOT, 'releases');
 const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
@@ -50,7 +50,7 @@ function findIscc(): string | null {
   }
 }
 
-step(`Packaging Blueberry ${version}`);
+step(`Packaging Yomiberry ${version}`);
 fs.rmSync(path.join(ROOT, 'release'), { recursive: true, force: true });
 fs.mkdirSync(APP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -92,26 +92,30 @@ const info = path.join(ROOT, 'release', 'AssemblyInfo.cs');
 const numeric = version.split(/[^\d.]/)[0];
 fs.writeFileSync(info, [
   'using System.Reflection;',
-  '[assembly: AssemblyTitle("Blueberry")]',
-  '[assembly: AssemblyProduct("Blueberry")]',
-  '[assembly: AssemblyDescription("Blueberry: OCR and a popup dictionary for learning Japanese with games")]',
+  '[assembly: AssemblyTitle("Yomiberry")]',
+  '[assembly: AssemblyProduct("Yomiberry")]',
+  '[assembly: AssemblyDescription("Yomiberry: read Japanese anywhere on your screen (OCR, a popup dictionary, Anki mining)")]',
   `[assembly: AssemblyVersion("${numeric}.0")]`,
   `[assembly: AssemblyFileVersion("${numeric}.0")]`,
   `[assembly: AssemblyInformationalVersion("${version}")]`,
   '',
 ].join('\n'));
 const icon = path.join(ROOT, 'static', 'icon.ico');
-compileCs(path.join(ROOT, 'native', 'launcher'), path.join(STAGE, 'Blueberry.exe'), {
+// The launcher's window is WebView2 (native/launcher/AppWindow.cs): its SDK DLLs sit next to Yomiberry.exe.
+const webview2 = path.join(ROOT, 'native', 'launcher', 'webview2');
+compileCs(path.join(ROOT, 'native', 'launcher'), path.join(STAGE, 'Yomiberry.exe'), {
   manifest: path.join(ROOT, 'native', 'launcher', 'Launcher.manifest'),
   icon,
-  resources: [[icon, 'Blueberry.icon.ico']],
+  refs: ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll'].map((f) => path.join(webview2, f)),
+  resources: [[icon, 'Yomiberry.icon.ico']],
   extraSources: [info],
 });
 fs.rmSync(info);
+for (const f of fs.readdirSync(webview2).filter((f) => f.endsWith('.dll'))) fs.copyFileSync(path.join(webview2, f), path.join(STAGE, f));
 
-fs.writeFileSync(path.join(STAGE, 'NOTICES.txt'), `Blueberry ${version}
+fs.writeFileSync(path.join(STAGE, 'NOTICES.txt'), `Yomiberry ${version}
 
-Blueberry bundles these third-party components:
+Yomiberry bundles these third-party components:
 
 - Node.js ${process.version} (app\\node.exe), MIT license, https://nodejs.org
 - ONNX Runtime (app\\node_modules\\onnxruntime-node), MIT license, https://onnxruntime.ai
@@ -119,24 +123,28 @@ Blueberry bundles these third-party components:
 - MeikiOCR models (app\\models\\meiki), LGPL-3.0, https://github.com/rtr46/meikiocr
   and https://huggingface.co/rtr46
 - Noto Serif JP (app\\static\\fonts), SIL Open Font License 1.1, see app\\static\\fonts\\OFL.txt
+- Microsoft WebView2 SDK (Microsoft.Web.WebView2.*.dll, WebView2Loader.dll), BSD 3-clause license,
+  https://www.nuget.org/packages/Microsoft.Web.WebView2
 
-Your settings, lookup history and dictionaries live in %APPDATA%\\Blueberry (tray icon > Open data folder).
+${fs.readFileSync(path.join(webview2, 'LICENSE.txt'), 'utf8').replace(/\r\n/g, '\n').trim()}
+
+Your settings, lookup history and dictionaries live in %APPDATA%\\Yomiberry (tray icon > Open data folder).
 `.replace(/\n/g, '\r\n'));
 
 step('Zipping');
-const zip = path.join(OUT, `Blueberry-${version}-portable.zip`);
+const zip = path.join(OUT, `Yomiberry-${version}-portable.zip`);
 fs.rmSync(zip, { force: true });
 // Windows' own bsdtar (not Git's GNU tar) writes zip archives.
 const tar = path.join(WINDIR, 'System32', 'tar.exe');
-execFileSync(tar, ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Blueberry'], { stdio: 'inherit' });
+execFileSync(tar, ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Yomiberry'], { stdio: 'inherit' });
 
 step('Building the installer');
 const iscc = findIscc();
 let setup: string | null = null;
 if (iscc) {
   execFileSync(iscc, ['/Q', `/DAppVersion=${version}`, `/DSourceDir=${STAGE}`, `/DOutputDir=${OUT}`, `/DIconFile=${icon}`,
-    path.join(ROOT, 'installer', 'blueberry.iss')], { stdio: 'inherit' });
-  setup = path.join(OUT, `Blueberry-${version}-setup.exe`);
+    path.join(ROOT, 'installer', 'yomiberry.iss')], { stdio: 'inherit' });
+  setup = path.join(OUT, `Yomiberry-${version}-setup.exe`);
 } else {
   console.log('Inno Setup 6 not found, so no installer was built. Install it with: winget install JRSoftware.InnoSetup');
 }

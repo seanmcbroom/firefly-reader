@@ -119,7 +119,7 @@ export class SettingsPanel {
     const needsSetup = s.engine === 'meiki' && (!m.runtime || !m.installed || m.downloading);
     this.#ocrMeiki.hidden = !needsSetup;
     this.#ocrNote.textContent = !m.runtime
-      ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Blueberry folder, then restart.'
+      ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Yomiberry folder, then restart.'
       : 'Two models, about 31 MB from Hugging Face (LGPL-3.0). It runs on the CPU. Horizontal text only; vertical text is not supported yet.';
     this.#ocrDownload.disabled = !m.runtime || m.downloading;
     this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
@@ -200,7 +200,7 @@ export class SettingsPanel {
     this.#startup.disabled = !s.available;
     this.#startupNote.textContent = s.available
       ? 'It starts in the tray, without opening its window.'
-      : 'Only the installed or portable Blueberry can start with Windows; this one runs from its source folder.';
+      : 'Only the installed or portable Yomiberry can start with Windows; this one runs from its source folder.';
   }
 
   #renderStatus(s: AnkiStatusResponse): void {

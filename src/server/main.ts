@@ -23,7 +23,7 @@ import { overlayRoutes } from './overlay/routes.ts';
 import { Startup } from './startup.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
-// checkout; the packaged launcher passes --data %APPDATA%\Blueberry.
+// checkout; the packaged launcher passes --data %APPDATA%\Yomiberry.
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const dataArg = process.argv.indexOf('--data');
 const DATA = dataArg >= 0 && process.argv[dataArg + 1] ? path.resolve(process.argv[dataArg + 1]!) : ROOT;
@@ -67,13 +67,13 @@ const server = createServer({
 }, appRoutes, ocrRoutes, dictionaryRoutes, lookupRoutes, ankiRoutes, overlayRoutes, describeRoutes);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is Blueberry already running?` : e);
+  console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is Yomiberry already running?` : e);
   shutdown(1);
 });
 
 server.listen(config.port, '127.0.0.1', () => {
   const appUrl = `http://localhost:${config.port}`;
-  console.log(`Blueberry running at ${appUrl}`);
+  console.log(`Yomiberry running at ${appUrl}`);
   if (config.openBrowser && !process.argv.includes('--no-browser')) {
     spawn('cmd.exe', ['/c', 'start', '', 'msedge', `--app=${appUrl}`], {
       detached: true, stdio: 'ignore', windowsHide: true,
