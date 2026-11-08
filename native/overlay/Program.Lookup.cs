@@ -100,28 +100,79 @@ static partial class Program
 
     static void OnLookupResult(Dictionary<string, object> m)
     {
-        if (I(m["id"]) != lookupId || layer.Hover < 0) return; // mouse moved on
+        bool isRef = m.ContainsKey("ref") && m["ref"] is bool && (bool)m["ref"];
+        if (I(m["id"]) != lookupId || (!isRef && layer.Hover < 0)) return; // mouse moved on
         var entries = new List<Dictionary<string, object>>();
         foreach (Dictionary<string, object> e in (object[])m["entries"]) entries.Add(e);
+        if (isRef)
+        {
+            // A cross-reference's target: shown in place of the current entries, which the back row returns to.
+            if (entries.Count == 0 || !popup.Showing) return;
+            refBack.Add(new PopupView { Entries = popupEntries, Sentence = sentenceText, Start = sentenceStart, Len = sentenceLen, Shot = popupShot });
+            ShowView(new PopupView { Entries = entries, Sentence = "", Shot = false });
+            return;
+        }
         if (entries.Count == 0) { layer.Redraw(); return; } // not a word: leave the current popup alone
         layer.HoverLen = I(m["length"]);
         layer.Redraw();
         var b = layer.Flat[layer.Hover];
-        var anchor = new Rectangle(area.X + b.X, area.Y + b.Y, b.W, b.H);
-        popup.ShowEntries(entries, anchor, Screen.FromRectangle(anchor).Bounds); // every entry; long ones scroll
+        popupAnchor = new Rectangle(area.X + b.X, area.Y + b.Y, b.W, b.H);
+        refBack.Clear();
+        int len = I(m["length"]), start;
+        string sentence = SentenceAround(layer.Hover, len, out start);
+        ShowView(new PopupView { Entries = entries, Sentence = sentence, Start = start, Len = len, Shot = true });
         seenEntry = entries[0]; // counts as a lookup if the popup stays up
         seenTimer.Stop(); seenTimer.Start();
+    }
 
+    // ---- cross-references ----
+
+    /// <summary>What the popup shows: entries, the sentence they were read in (none for a cross-reference's target), and whether a card gets the screenshot.</summary>
+    class PopupView
+    {
+        public List<Dictionary<string, object>> Entries;
+        public string Sentence;
+        public int Start, Len;
+        public bool Shot;
+    }
+
+    /// <summary>The views a click on a cross-reference left, most recent last; the back row returns to them.</summary>
+    static readonly List<PopupView> refBack = new List<PopupView>();
+    static Rectangle popupAnchor;
+    static bool popupShot;
+
+    /// <summary>Show a view at the current word, with a back row when there is one to go back to, and check its words in Anki.</summary>
+    static void ShowView(PopupView v)
+    {
+        popup.BackTo = refBack.Count > 0 && refBack[refBack.Count - 1].Entries.Count > 0 ? Dict.Str(refBack[refBack.Count - 1].Entries[0], "term") : null;
+        popup.ShowEntries(v.Entries, popupAnchor, Screen.FromRectangle(popupAnchor).Bounds); // every entry; long ones scroll
         popupLookupId = lookupId;
-        popupEntries = entries;
-        sentenceLen = I(m["length"]);
-        sentenceText = SentenceAround(layer.Hover, sentenceLen, out sentenceStart);
+        popupEntries = v.Entries;
+        sentenceText = v.Sentence; sentenceStart = v.Start; sentenceLen = v.Len;
+        popupShot = v.Shot;
         if (ankiOn)
         {
             var items = new List<object>();
-            foreach (var e in entries) items.Add(new Dictionary<string, object> { { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") } });
+            foreach (var e in v.Entries) items.Add(new Dictionary<string, object> { { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") } });
             Send("ankiCheck", "id", lookupId, "items", items);
         }
+    }
+
+    /// <summary>A cross-reference was clicked: look its target up (exactly, not as the start of a text). Not counted as a lookup.</summary>
+    static void OnRef(string term, string reading)
+    {
+        StopSeen();
+        lookupId++;
+        Send("lookup", "id", lookupId, "q", term, "exact", true, "reading", reading, "ref", true);
+    }
+
+    static void OnBack()
+    {
+        if (refBack.Count == 0) return;
+        var v = refBack[refBack.Count - 1];
+        refBack.RemoveAt(refBack.Count - 1);
+        lookupId++; // a target still on its way is no longer wanted
+        ShowView(v);
     }
 
     // ---- Anki ----
@@ -144,11 +195,9 @@ static partial class Program
         object v;
         if (e.TryGetValue("reasons", out v)) entry["reasons"] = v;
         if (e.TryGetValue("sections", out v)) entry["sections"] = v; // merged dictionaries: the card keeps them apart
-        var card = new Dictionary<string, object>
-        {
-            { "entry", entry }, { "sentence", sentenceText }, { "start", sentenceStart }, { "len", sentenceLen },
-        };
-        if (lastShot != null) card["image"] = JpegBase64(lastShot, 1280, 82);
+        var card = new Dictionary<string, object> { { "entry", entry } };
+        if (sentenceText.Length > 0) { card["sentence"] = sentenceText; card["start"] = sentenceStart; card["len"] = sentenceLen; }
+        if (lastShot != null && popupShot) card["image"] = JpegBase64(lastShot, 1280, 82);
         popup.SetAddState(i, PopupWindow.Adding, null);
         int id = ++ankiId;
         AnkiPending[id] = new int[] { i, popupLookupId };

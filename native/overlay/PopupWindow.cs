@@ -12,11 +12,13 @@ using Timer = System.Windows.Forms.Timer;
 /// <summary>
 /// The lookup popup and the toasts. Drawn with GDI+ into a per-pixel-alpha window, styled like the page (static/style.css):
 /// square 2px corners, a hairline ink border and a hard offset shadow. The popup is interactive (wheel scrolling, the add-to-Anki
-/// buttons) and stays until a click outside it.
+/// buttons, cross-references) and stays until a click outside it. Jitendex's structured entries are drawn in
+/// PopupWindow.Senses.cs.
 /// </summary>
-class PopupWindow : LayeredForm
+partial class PopupWindow : LayeredForm
 {
-    static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial");
+    static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial"),
+        MarkFont = Gfx.Family("Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic");
     // The entry itself (headword, reading, glosses) is in the page's reading face, Noto Serif JP, from static TTFs next to the
     // page's woff2 (scripts/make-popup-fonts.py; the exe is in bin/, beside static/). Labels, chips and counts stay Segoe UI.
     static readonly FontFamily ReadFont = Gfx.PrivateFamily(
@@ -36,9 +38,13 @@ class PopupWindow : LayeredForm
     float u = 1f;
     int cardW, viewH, contentH, scrollY, shadow;
     Point cardOrigin;
-    Rectangle[] buttons = new Rectangle[0]; // content coordinates, one per entry
-    int hoverButton = -1;
+    readonly List<Hit> hits = new List<Hit>(); // what can be clicked, in content coordinates; rebuilt by every layout pass
+    Hit hover; // the hit under the mouse
+    readonly List<Font> fonts = new List<Font>();
     Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic, fTag;
+    // Jitendex's parts: sense numbers (①, in Yu Mincho: the Noto subset lacks them), small Japanese, cross-reference terms,
+    // example sentences, the forms table's headings and stamps, headword tags.
+    Font fNum, fJpSmall, fRef, fExample, fHead, fMark, fBadge;
     readonly StringFormat sfLine = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
     readonly StringFormat sfWrap = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoClip };
 
@@ -58,12 +64,15 @@ class PopupWindow : LayeredForm
         clickProc = ClickHook;
         toastTimer.Tick += delegate { toastTimer.Stop(); HideWindow(); };
         MouseMove += delegate (object s, MouseEventArgs e) { HoverAt(e.X - shadow, e.Y - shadow + scrollY); };
-        MouseLeave += delegate { if (hoverButton >= 0) { hoverButton = -1; Cursor = Cursors.Default; Compose(); } };
+        MouseLeave += delegate { if (hover != null) { hover = null; Cursor = Cursors.Default; Compose(); } };
         MouseDown += delegate (object s, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
-            int i = ButtonAt(e.X - shadow, e.Y - shadow + scrollY);
-            if (i >= 0 && i < addState.Length && addState[i] == CanAdd && OnAdd != null) OnAdd(i);
+            Hit h = HitAt(e.X - shadow, e.Y - shadow + scrollY);
+            if (h == null) return;
+            if (h.Kind == HitAdd && h.Entry < addState.Length && addState[h.Entry] == CanAdd && OnAdd != null) OnAdd(h.Entry);
+            else if (h.Kind == HitRef && OnRef != null) OnRef(h.Term, h.Reading ?? "");
+            else if (h.Kind == HitBack && OnBack != null) OnBack();
         };
         MouseWheel += delegate (object s, MouseEventArgs e) { ScrollBy(-e.Delta / 120.0f * 48 * u); };
     }
@@ -159,7 +168,7 @@ class PopupWindow : LayeredForm
         placedAbove = below < useful && above > below;
         anchorEdge = placedAbove ? anchor.Top - gap : anchor.Bottom + gap;
         popupMaxH = Math.Max((int)(60 * u), Math.Min(maxH, placedAbove ? above : below));
-        scrollY = 0; hoverButton = -1; Cursor = Cursors.Default;
+        scrollY = 0; hover = null; Cursor = Cursors.Default;
         cardOrigin = new Point(Math.Max(screen.Left + 8, Math.Min(anchor.Left, screen.Right - cardW - 8)), anchorEdge);
         Place();
         if (Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_CAPTURE") != null)
@@ -216,14 +225,39 @@ class PopupWindow : LayeredForm
 
     void MakeFonts()
     {
-        if (fTerm != null) { fTerm.Dispose(); fReading.Dispose(); fBody.Dispose(); fSmall.Dispose(); fSmallBold.Dispose(); fSmallItalic.Dispose(); fTag.Dispose(); }
-        fTerm = ReadFont != null ? new Font(ReadFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel) : new Font(JpFont, 24 * u, FontStyle.Bold, GraphicsUnit.Pixel);
-        fReading = ReadFont != null ? new Font(ReadFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel) : new Font(JpFont, 13 * u, FontStyle.Regular, GraphicsUnit.Pixel);
-        fBody = ReadFont != null ? new Font(ReadFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel) : new Font(UiFont, 13.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
-        fSmall = new Font(UiFont, 11.5f * u, FontStyle.Regular, GraphicsUnit.Pixel);
-        fSmallItalic = new Font(UiFont, 11.5f * u, FontStyle.Italic, GraphicsUnit.Pixel);
-        fSmallBold = new Font(UiFont, 12.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
-        fTag = new Font(UiFont, 11.5f * u, FontStyle.Bold, GraphicsUnit.Pixel);
+        foreach (var f in fonts) f.Dispose();
+        fonts.Clear();
+        widths.Clear(); // measured with the old fonts
+        fTerm = Read(24, FontStyle.Bold, JpFont);
+        fReading = Read(13, FontStyle.Regular, JpFont);
+        fBody = Read(13.5f, FontStyle.Regular, UiFont);
+        fSmall = Make(UiFont, 11.5f, FontStyle.Regular);
+        fSmallItalic = Make(UiFont, 11.5f, FontStyle.Italic);
+        fSmallBold = Make(UiFont, 12.5f, FontStyle.Bold);
+        fTag = Make(UiFont, 11.5f, FontStyle.Bold);
+        fNum = Make(JpFont, 13.5f, FontStyle.Regular);
+        fJpSmall = Read(11.5f, FontStyle.Regular, JpFont);
+        fRef = Read(14.5f, FontStyle.Bold, JpFont);
+        fExample = Read(14.5f, FontStyle.Regular, JpFont);
+        fHead = Read(15, FontStyle.Regular, JpFont);
+        fMark = Make(MarkFont, 11, FontStyle.Bold);
+        fBadge = Make(UiFont, 11, FontStyle.Bold);
+    }
+
+    Font Make(string family, float px, FontStyle style)
+    {
+        var f = new Font(family, px * u, style, GraphicsUnit.Pixel);
+        fonts.Add(f);
+        return f;
+    }
+
+    /// <summary>The reading face (Noto Serif JP) at `px`, or `fallback` when its files are missing.</summary>
+    Font Read(float px, FontStyle style, string fallback)
+    {
+        if (ReadFont == null) return Make(fallback, px, style);
+        var f = new Font(ReadFont, px * u, style, GraphicsUnit.Pixel);
+        fonts.Add(f);
+        return f;
     }
 
     void ScrollBy(float dy)
@@ -235,19 +269,19 @@ class PopupWindow : LayeredForm
         Compose();
     }
 
-    int ButtonAt(int cx, int cy)
+    Hit HitAt(int cx, int cy)
     {
-        if (!AddEnabled) return -1;
-        for (int i = 0; i < buttons.Length; i++) if (buttons[i].Contains(cx, cy)) return i;
-        return -1;
+        foreach (var h in hits) if (h.R.Contains(cx, cy)) return h;
+        return null;
     }
 
     void HoverAt(int cx, int cy)
     {
-        int i = ButtonAt(cx, cy);
-        Cursor = i >= 0 && i < addState.Length && addState[i] == CanAdd ? Cursors.Hand : Cursors.Default;
-        if (i == hoverButton) return;
-        hoverButton = i;
+        Hit h = HitAt(cx, cy);
+        bool clickable = h != null && (h.Kind != HitAdd || (h.Entry < addState.Length && addState[h.Entry] == CanAdd));
+        Cursor = clickable ? Cursors.Hand : Cursors.Default;
+        if (h == null ? hover == null : h.Same(hover)) return;
+        hover = h;
         Compose();
     }
 
@@ -287,10 +321,24 @@ class PopupWindow : LayeredForm
     {
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 4 * u;
-        if (buttons.Length != entries.Count) buttons = new Rectangle[entries.Count];
+        hits.Clear();
         using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
         using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1))
         {
+            if (BackTo != null)
+            {
+                // Reached through a cross-reference: a row back to the word before.
+                string back = "← " + BackTo;
+                var r = new RectangleF(pad, y, TextW(g, back, fSmallBold) + 4 * u, 20 * u);
+                bool hot = hover != null && hover.Kind == HitBack;
+                if (draw)
+                {
+                    g.DrawString(back, fSmallBold, hot ? ink : ink2, pad, y + 2 * u, sfLine);
+                    if (hot) using (var pen = new Pen(pal.Ink, 1)) g.DrawLine(pen, pad, y + 18 * u, pad + r.Width - 4 * u, y + 18 * u);
+                }
+                hits.Add(new Hit { R = r, Kind = HitBack, Entry = -1 });
+                y += 26 * u;
+            }
             for (int e = 0; e < entries.Count; e++)
             {
                 var en = entries[e];
@@ -321,9 +369,10 @@ class PopupWindow : LayeredForm
                 float right = cardW - pad;
                 if (AddEnabled)
                 {
-                    buttons[e] = new Rectangle((int)(right - 26 * u), (int)(y + 2 * u), (int)(26 * u), (int)(26 * u));
-                    if (draw) DrawAddButton(g, buttons[e], e);
-                    right = buttons[e].Left - 8 * u;
+                    var button = new Rectangle((int)(right - 26 * u), (int)(y + 2 * u), (int)(26 * u), (int)(26 * u));
+                    hits.Add(new Hit { R = button, Kind = HitAdd, Entry = e });
+                    if (draw) DrawAddButton(g, button, e);
+                    right = button.Left - 8 * u;
                 }
                 object[] sections = Dict.Arr(en, "sections");
                 bool merged = sections != null && sections.Length > 1; // one headword from several dictionaries
@@ -339,20 +388,17 @@ class PopupWindow : LayeredForm
                     }
                 }
 
-                string how = Reasons(en);
-                int seen = Dict.Num(en, "seen");
-                float metaW = MetaWidth(g, how, seen);
+                // After the headword: its tags (★ common, rarely used form…), how it was reached (inflections, an old spelling) and
+                // how often it was looked up. On the term's line when they fit, else on lines of their own below it.
+                var pieces = MetaPieces(g, en);
+                float metaW = PiecesWidth(pieces);
                 float metaX = pad + headW + 12 * u;
                 // Without a reading the term row is also the dictionary label's row, so keep clear of the label.
                 float metaLimit = hasReading ? right : dictLeft - 12 * u;
                 bool metaInline = metaW > 0 && metaX + metaW <= metaLimit;
-                if (metaInline && draw) DrawMeta(g, how, seen, metaX, termY + termH - 22 * u, muted, ink);
+                if (metaInline && draw) DrawPieces(g, pieces, metaX, metaLimit, metaX, termY + termH - 24 * u, true);
                 y = termY + termH - (ReadFont != null ? 2 : 6) * u; // a little of the line box's descent (deep in Yu Mincho) is spare
-                if (metaW > 0 && !metaInline)
-                {
-                    if (draw) DrawMeta(g, how, seen, pad, y + 2 * u, muted, ink);
-                    y += 20 * u;
-                }
+                if (metaW > 0 && !metaInline) y = DrawPieces(g, pieces, pad, pad + inner, pad, y, draw);
                 if (e < addState.Length && addState[e] == AddFailed && !string.IsNullOrEmpty(addError[e]))
                 {
                     var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
@@ -369,47 +415,28 @@ class PopupWindow : LayeredForm
                         var sec = so as Dictionary<string, object>;
                         if (sec == null) continue;
                         y = PaintSectionLabel(g, Dict.Str(sec, "dict"), y, pad, inner, draw);
-                        object[] sg = Dict.Arr(sec, "glosses");
-                        if (sg != null) y = PaintSenses(g, sg, y, pad, inner, draw, muted, ink2);
+                        y = PaintBody(g, sec, y, pad, inner, draw, muted, ink2);
                     }
                 }
-                else
-                {
-                    object[] gl = Dict.Arr(en, "glosses");
-                    if (gl != null) y = PaintSenses(g, gl, y, pad, inner, draw, muted, ink2);
-                }
+                else y = PaintBody(g, en, y, pad, inner, draw, muted, ink2);
                 y += 4 * u;
             }
         }
         return (int)(y + pad - 4 * u);
     }
 
-    /// <summary>Width of the "past ← polite   Looked up 3×" line (0 when there is neither).</summary>
-    float MetaWidth(Graphics g, string how, int seen)
+    /// <summary>An entry's (or one dictionary's section's) senses: Jitendex's structure when it has one, else numbered glosses.</summary>
+    float PaintBody(Graphics g, Dictionary<string, object> part, float y, float pad, float inner, bool draw, Brush muted, Brush ink2)
     {
-        float w = 0;
-        if (how.Length > 0) w += LineSize(g, how, fSmallItalic).Width;
-        if (seen > 0)
+        object[] senses = Dict.Arr(part, "senses");
+        if (senses != null && senses.Length > 0)
         {
-            if (w > 0) w += 14 * u;
-            w += LineSize(g, "Looked up", fSmall).Width + 5 * u + LineSize(g, seen + "×", fSmallBold).Width;
+            object forms;
+            part.TryGetValue("forms", out forms);
+            return PaintRichSenses(g, senses, forms as Dictionary<string, object>, y, pad, inner, draw);
         }
-        return w;
-    }
-
-    void DrawMeta(Graphics g, string how, int seen, float x, float y, Brush muted, Brush ink)
-    {
-        if (how.Length > 0)
-        {
-            g.DrawString(how, fSmallItalic, muted, x, y, sfLine);
-            x += LineSize(g, how, fSmallItalic).Width + 14 * u;
-        }
-        if (seen > 0)
-        {
-            g.DrawString("Looked up", fSmall, muted, x, y, sfLine);
-            x += LineSize(g, "Looked up", fSmall).Width + 5 * u;
-            g.DrawString(seen + "×", fSmallBold, ink, x, y - 1 * u, sfLine);
-        }
+        object[] gl = Dict.Arr(part, "glosses");
+        return gl != null ? PaintSenses(g, gl, y, pad, inner, draw, muted, ink2) : y;
     }
 
     /// <summary>The band that opens one dictionary's part of a merged entry: a tinted strip with an ink bar and the dictionary's name.</summary>
@@ -464,7 +491,7 @@ class PopupWindow : LayeredForm
             var size = g.MeasureString(text, fBody, (int)(inner - 24 * u), sfWrap);
             if (draw)
             {
-                g.DrawString(n + ".", fBody, muted, pad, y, sfLine);
+                g.DrawString(SenseNumber(n), fNum, muted, pad, y + Ascent(fBody) - Ascent(fNum), sfLine); // on the gloss's first baseline
                 g.DrawString(text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
             }
             y += size.Height + 3 * u;
@@ -476,11 +503,11 @@ class PopupWindow : LayeredForm
     void DrawAddButton(Graphics g, Rectangle r, int i)
     {
         int state = i < addState.Length ? addState[i] : CanAdd;
-        bool hover = i == hoverButton && state == CanAdd;
+        bool hot = state == CanAdd && hover != null && hover.Kind == HitAdd && hover.Entry == i;
         Color edge = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : pal.Line;
-        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hover ? pal.Page : pal.Ink;
+        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.Page : pal.Ink;
         var key = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-        Gfx.FillRounded(g, hover ? pal.Ink : pal.Page, key, 2 * u);
+        Gfx.FillRounded(g, hot ? pal.Ink : pal.Page, key, 2 * u);
         Gfx.DrawRounded(g, edge, key, 2 * u);
         using (var pen = new Pen(glyph, Math.Max(1.5f, 1.8f * u)) { StartCap = LineCap.Square, EndCap = LineCap.Square, LineJoin = LineJoin.Miter })
         {

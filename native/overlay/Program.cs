@@ -7,13 +7,14 @@
 // the only mouse hooks are the hover one (while held) and the click-off one (while a popup is up).
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
-// Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs).
+// Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs and PopupWindow.Senses.cs).
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
 //   -> server: {type:"ocr",img,scale,seq} {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
+//              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
-//              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…]}
+//              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its count)
 using System;
@@ -73,10 +74,13 @@ static partial class Program
         popup = new PopupWindow();
         layer.Ignore = delegate (Point p) { return popup.Covers(p); };
         popup.OnAdd = AddToAnki;
+        popup.OnRef = OnRef;
+        popup.OnBack = OnBack;
         shield = new InputShield();
         popup.OnDismissed = delegate
         {
             StopSeen(); // dismissed before the dwell time: not a lookup
+            refBack.Clear();
             if (!layer.Held) ReleaseFreeCursor(); // the click that dismissed it also gives the game back
         };
         holdTimer = new Timer { Interval = 30 };
