@@ -1,7 +1,7 @@
 {
   "name": "blueberry",
-  "version": "0.2.0",
-  "description": "Lightweight capture card OCR + popup dictionary + AI scene description for learning Japanese with games",
+  "version": "0.3.0",
+  "description": "Lightweight OCR + popup dictionary + AI scene description for learning Japanese with games",
   "private": true,
   "type": "module",
   "engines": {
