@@ -25,12 +25,20 @@ export class Capture {
     this.#video = video;
   }
 
-  /** Ask for camera permission once (so labels are visible), then list video inputs. */
+  /**
+   * List video inputs. Their names are hidden until camera permission is granted, so only then is permission asked for, which
+   * briefly opens a camera. Once granted, listing does not touch the capture card (so it stays free for other apps).
+   */
   async listCameras(): Promise<MediaDeviceInfo[]> {
-    const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
-    tmp.getTracks().forEach((t) => t.stop());
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter((d) => d.kind === 'videoinput');
+    const inputs = async (): Promise<MediaDeviceInfo[]> =>
+      (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    let cameras = await inputs();
+    if (cameras.some((d) => !d.label)) {
+      const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
+      tmp.getTracks().forEach((t) => t.stop());
+      cameras = await inputs();
+    }
+    return cameras;
   }
 
   async useCamera(deviceId: string): Promise<void> {

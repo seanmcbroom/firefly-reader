@@ -3,7 +3,7 @@ import { isError, type ErrorResponse } from '../../shared/api.ts';
 import { DESKTOP_SOURCE, type Capture } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { errorMessage, esc, flash, getJson, store } from '../lib/util.ts';
+import { errorMessage, esc, flash, getJson } from '../lib/util.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { Reader } from './reader.ts';
 import type { Tabs } from './tabs.ts';
@@ -36,10 +36,11 @@ export class Sources {
     deps.select.addEventListener('change', () => { void this.select(deps.select.value); });
   }
 
-  /** List the cameras and open the saved one (or the first, or Desktop when there is none). */
+  /** Start in Desktop mode, then list the capture cards so one can be picked from the dropdown. */
   async init(): Promise<void> {
     const { select, capture } = this.#d;
     select.innerHTML = DESKTOP_OPTION;
+    const started = this.select(DESKTOP_SOURCE);
     let cameras: MediaDeviceInfo[] = [];
     try {
       cameras = await capture.listCameras();
@@ -50,9 +51,8 @@ export class Sources {
       DESKTOP_OPTION,
       ...cameras.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `Camera ${i + 1}`)}</option>`),
     ].join('');
-    const saved = store.get<string | null>('deviceId', null);
-    const initial = cameras.find((d) => d.deviceId === saved) ?? cameras[0];
-    await this.select(initial?.deviceId ?? DESKTOP_SOURCE);
+    await started;
+    select.value = capture.source ?? DESKTOP_SOURCE; // rebuilding the options reset the selection
   }
 
   async select(source: string): Promise<void> {
@@ -65,7 +65,6 @@ export class Sources {
       } else {
         await setOverlay(false); // camera mode: page-level keys, no global hotkeys
         await capture.useCamera(source);
-        store.set('deviceId', source);
       }
       select.value = source;
       stage.classList.toggle('desktop-mode', source === DESKTOP_SOURCE);
