@@ -53,6 +53,7 @@ export class WindowsOcr implements OcrEngine {
 
   start(): void {
     this.ready = false;
+    this.#stopped = false; // started again after a stop (engine switched back): crashes restart it again
     const proc = spawn('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.#script, this.#lang,
     ], { windowsHide: true });
@@ -77,7 +78,7 @@ export class WindowsOcr implements OcrEngine {
       for (const pending of this.#queue.splice(0)) pending({ error: 'OCR worker crashed' });
       if (this.#stopped || this.#proc !== proc) return;
       console.error(`[ocr] worker exited (${code}), restarting`);
-      setTimeout(() => this.start(), 1000);
+      setTimeout(() => { if (!this.#stopped) this.start(); }, 1000);
     });
   }
 

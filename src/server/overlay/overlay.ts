@@ -51,7 +51,10 @@ export class Overlay {
     readline.createInterface({ input: proc.stdout }).on('line', (raw) => {
       const line = raw.trim();
       if (!line) return;
-      try { void this.#onMessage(JSON.parse(line) as Msg); } catch (e) { console.error('[overlay] bad message:', (e as Error).message); }
+      let msg: Msg;
+      try { msg = JSON.parse(line) as Msg; } catch (e) { console.error('[overlay] bad message:', (e as Error).message); return; }
+      // A failing handler must not become an unhandled rejection, which would stop the server.
+      this.#onMessage(msg).catch((e: unknown) => console.error(`[overlay] ${msg.type} failed:`, (e as Error).message));
     });
     proc.stderr.on('data', (d: Buffer) => console.error('[overlay stderr]', d.toString().trim()));
     proc.on('exit', (code) => {
