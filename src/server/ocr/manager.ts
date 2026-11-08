@@ -3,31 +3,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type { OcrResponse } from '../../shared/api.ts';
-import { MEIKI_FILES, meikiInstalled, meikiRuntime, type MeikiOcr } from './meiki.ts';
+import { pipeline } from 'node:stream/promises';
+import type { MeikiStatus, OcrEngineName, OcrResponse } from '../../shared/api.ts';
 import type { OcrEngine } from './engine.ts';
-
-export type EngineName = 'windows' | 'meiki';
+import { MEIKI_FILES, meikiInstalled, meikiRuntime, type MeikiOcr } from './meiki.ts';
 
 const HF = 'https://huggingface.co/rtr46';
-/** The two models (LGPL-3.0, so downloaded on request rather than bundled). */
+/** Where the two models (LGPL-3.0) come from when models/meiki/ lacks them. */
 const MODEL_SOURCES = [
   { file: MEIKI_FILES.detect, url: `${HF}/meiki.text.detect.v0/resolve/main/meiki.text.detect.v0.1.960x544.onnx` },
   { file: MEIKI_FILES.recognize, url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx` },
 ];
 
-export interface MeikiStatus { runtime: boolean; installed: boolean; downloading: boolean; pct: number; error?: string }
-
 export class OcrManager implements OcrEngine {
   readonly #windows: OcrEngine;
   readonly #meiki: MeikiOcr;
   readonly #modelDir: string;
-  #engine: EngineName;
+  #engine: OcrEngineName;
   #downloading = false;
   #pct = 0;
   #downloadError: string | undefined;
 
-  constructor(windows: OcrEngine, meiki: MeikiOcr, modelDir: string, initial: EngineName) {
+  constructor(windows: OcrEngine, meiki: MeikiOcr, modelDir: string, initial: OcrEngineName) {
     this.#windows = windows;
     this.#meiki = meiki;
     this.#modelDir = modelDir;
@@ -36,6 +33,7 @@ export class OcrManager implements OcrEngine {
 
   get #current(): OcrEngine { return this.#engine === 'meiki' ? this.#meiki : this.#windows; }
   get name(): string { return this.#engine; }
+  get engine(): OcrEngineName { return this.#engine; }
   get ready(): boolean { return this.#current.ready; }
   get error(): string | null { return this.#current.error; }
   get maxDim(): number { return this.#current.maxDim; }
@@ -45,7 +43,7 @@ export class OcrManager implements OcrEngine {
   recognize(image: Buffer | string): Promise<OcrResponse> { return this.#current.recognize(image); }
 
   /** Switch engine: stop the old one (frees its memory) and start the new one. */
-  use(engine: EngineName): void {
+  use(engine: OcrEngineName): void {
     if (engine === this.#engine) return;
     this.#current.stop();
     this.#engine = engine;
@@ -71,16 +69,14 @@ export class OcrManager implements OcrEngine {
         if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}) for ${src.file}`);
         const total = Number(res.headers.get('content-length')) || 0;
         const part = path.join(this.#modelDir, `${src.file}.part`);
-        const out = fs.createWriteStream(part);
-        let got = 0;
-        for await (const chunk of Readable.fromWeb(res.body)) {
-          const buf = chunk as Buffer;
-          got += buf.length;
-          if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
+        const report = (got: number): void => {
           const pct = Math.round(((n + (total ? got / total : 0)) / MODEL_SOURCES.length) * 100);
           if (pct !== this.#pct) { this.#pct = pct; onChange(); }
-        }
-        await new Promise<void>((resolve, reject) => { out.end((e?: Error | null) => (e ? reject(e) : resolve())); });
+        };
+        await pipeline(Readable.fromWeb(res.body), async function* (chunks: AsyncIterable<Buffer>) {
+          let got = 0;
+          for await (const chunk of chunks) { got += chunk.length; report(got); yield chunk; }
+        }, fs.createWriteStream(part));
         fs.renameSync(part, path.join(this.#modelDir, src.file));
       }
       this.#pct = 100;

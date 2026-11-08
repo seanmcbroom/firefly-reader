@@ -4,13 +4,13 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is an optional dependency, loaded only when this engine is used. The two models are downloaded on
-// request (see models.ts) into models/meiki/; they are LGPL-3.0, so they are not bundled.
+// onnxruntime-node is an optional dependency, loaded only when this engine is used. The two models (LGPL-3.0) live in
+// models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them if missing.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
+import { DEFAULT_MAX_DIM, type OcrEngine } from './engine.ts';
 import { decodeImage, type Raster } from './image.ts';
-import type { OcrEngine } from './engine.ts';
 
 export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;
 
@@ -26,6 +26,18 @@ const DET_W = 960, DET_H = 544, DET_THRESHOLD = 0.4; // detector input and the c
 const REC_W = 960, REC_H = 32, REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
+const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
+
+interface Sessions { ort: OrtModule; det: OrtSession; rec: OrtSession }
+interface LineBox { x1: number; y1: number; x2: number; y2: number }
+
+/** Run a MeikiOCR model on a CHW float32 image of w x h (both models take the image plus its size). */
+function infer(ort: OrtModule, session: OrtSession, image: Float32Array, w: number, h: number): Promise<Record<string, OrtTensor>> {
+  return session.run({
+    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [1, 3, h, w]),
+    [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', BigInt64Array.from([BigInt(w), BigInt(h)]), [1, 2]),
+  });
+}
 
 let runtime: Promise<OrtModule | null> | null = null;
 /** Is onnxruntime-node installed? (It is an optional dependency.) Only a success is remembered, so installing it later is noticed. */
@@ -65,26 +77,19 @@ function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, 
 interface Found { c: string; x1: number; x2: number; conf: number }
 
 /** The first inference is slow (about 1.5 s of one-time setup). Do it at load time so the first real read is as fast as the rest. */
-async function warmUp({ ort, det, rec }: { ort: OrtModule; det: OrtSession; rec: OrtSession }): Promise<void> {
-  const size = (w: number, h: number): BigInt64Array => BigInt64Array.from([BigInt(w), BigInt(h)]);
-  await det.run({
-    [det.inputNames[0] ?? 'images']: new ort.Tensor('float32', new Float32Array(3 * DET_H * DET_W), [1, 3, DET_H, DET_W]),
-    [det.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', size(DET_W, DET_H), [1, 2]),
-  });
-  await rec.run({
-    [rec.inputNames[0] ?? 'images']: new ort.Tensor('float32', new Float32Array(3 * REC_H * REC_W), [1, 3, REC_H, REC_W]),
-    [rec.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', size(REC_W, REC_H), [1, 2]),
-  });
+async function warmUp({ ort, det, rec }: Sessions): Promise<void> {
+  await infer(ort, det, new Float32Array(3 * DET_H * DET_W), DET_W, DET_H);
+  await infer(ort, rec, new Float32Array(3 * REC_H * REC_W), REC_W, REC_H);
 }
 
 export class MeikiOcr implements OcrEngine {
   readonly name = 'meiki';
   ready = false;
   error: string | null = 'Not started';
-  maxDim = 10000;
+  maxDim = DEFAULT_MAX_DIM;
 
   readonly #dir: string;
-  #sessions: Promise<{ ort: OrtModule; det: OrtSession; rec: OrtSession }> | null = null;
+  #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time
 
   constructor(modelDir: string) {
@@ -97,10 +102,7 @@ export class MeikiOcr implements OcrEngine {
     this.#sessions = null;
     if (!meikiInstalled(this.#dir)) { this.error = 'MeikiOCR models are not downloaded yet (Settings > Text reader).'; return; }
     this.#sessions = this.#load();
-    this.#sessions.then(async (loaded) => { await warmUp(loaded); this.ready = true; console.log('[ocr] MeikiOCR ready'); }).catch((e: unknown) => {
-      this.error = (e as Error).message;
-      console.error(`[ocr] MeikiOCR: ${this.error}`);
-    });
+    void this.#warm(this.#sessions);
   }
 
   stop(): void {
@@ -108,7 +110,18 @@ export class MeikiOcr implements OcrEngine {
     this.#sessions = null;
   }
 
-  async #load(): Promise<{ ort: OrtModule; det: OrtSession; rec: OrtSession }> {
+  async #warm(sessions: Promise<Sessions>): Promise<void> {
+    try {
+      await warmUp(await sessions);
+      this.ready = true;
+      console.log('[ocr] MeikiOCR ready');
+    } catch (e) {
+      this.error = (e as Error).message;
+      console.error(`[ocr] MeikiOCR: ${this.error}`);
+    }
+  }
+
+  async #load(): Promise<Sessions> {
     const ort = await meikiRuntime();
     if (!ort) throw new Error('onnxruntime-node is not installed. Run "npm install" to add the optional MeikiOCR runtime.');
     // CPU only: DirectML runs but returns no detections for these models. A few threads, so a read doesn't starve a game.
@@ -139,7 +152,7 @@ export class MeikiOcr implements OcrEngine {
       const input = new Float32Array(3 * DET_H * DET_W);
       const ratio = img.width / img.height / (DET_W / DET_H);
       let sx = DET_W / img.width, sy = DET_H / img.height, padX = 0, padY = 0;
-      if (ratio > 1.15 || ratio < 0.87) {
+      if (ratio > MAX_STRETCH || ratio < 1 / MAX_STRETCH) {
         sx = sy = Math.min(sx, sy);
         const dw = Math.max(1, Math.round(img.width * sx)), dh = Math.max(1, Math.round(img.height * sy));
         padX = Math.floor((DET_W - dw) / 2); padY = Math.floor((DET_H - dh) / 2);
@@ -152,13 +165,10 @@ export class MeikiOcr implements OcrEngine {
       } else {
         resizeInto(input, DET_W, DET_H, img, 0, 0, img.width, img.height, DET_W, DET_H);
       }
-      const out = await det.run({
-        [det.inputNames[0] ?? 'images']: new ort.Tensor('float32', input, [1, 3, DET_H, DET_W]),
-        [det.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', BigInt64Array.from([BigInt(DET_W), BigInt(DET_H)]), [1, 2]),
-      });
+      const out = await infer(ort, det, input, DET_W, DET_H);
       const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
       const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
-      const lines: { x1: number; y1: number; x2: number; y2: number }[] = [];
+      const lines: LineBox[] = [];
       for (let i = 0; i < scores.length; i++) {
         if (Number(scores[i]) <= DET_THRESHOLD) continue;
         const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
@@ -175,8 +185,9 @@ export class MeikiOcr implements OcrEngine {
         if (chars.length) result.push({ text: chars.map((c) => c.c).join(''), chars });
       }
       const engineMs = Date.now() - e0;
+      const texts = result.map((l) => l.text);
       return {
-        lines: result.map((l) => l.text), text: result.map((l) => l.text).join('\n'), boxes: result,
+        lines: texts, text: texts.join('\n'), boxes: result,
         width: img.width, height: img.height, ms: Date.now() - t0, engineMs,
       };
     } catch (e) {
@@ -185,7 +196,7 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /** Read one detected text line. Long lines are cut into overlapping pieces; characters are merged back into line coordinates. */
-  async #readLine(ort: OrtModule, rec: OrtSession, img: Raster, l: { x1: number; y1: number; x2: number; y2: number }): Promise<OcrChar[]> {
+  async #readLine(ort: OrtModule, rec: OrtSession, img: Raster, l: LineBox): Promise<OcrChar[]> {
     const w = l.x2 - l.x1, h = l.y2 - l.y1;
     const pieces = Math.max(1, Math.ceil(w / (h * MAX_CHARS)));
     const step = w / pieces, overlap = h * 0.5;
@@ -201,10 +212,7 @@ export class MeikiOcr implements OcrEngine {
       nw = Math.max(1, nw);
       const t = new Float32Array(3 * REC_H * REC_W);
       resizeInto(t, REC_W, REC_H, img, x1, l.y1, cw, h, nw, nh);
-      const out = await rec.run({
-        [rec.inputNames[0] ?? 'images']: new ort.Tensor('float32', t, [1, 3, REC_H, REC_W]),
-        [rec.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', BigInt64Array.from([BigInt(REC_W), BigInt(REC_H)]), [1, 2]),
-      });
+      const out = await infer(ort, rec, t, REC_W, REC_H);
       const labels = out[rec.outputNames[0] ?? 'char_codes']?.data ?? [];
       const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
       const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];

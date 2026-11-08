@@ -39,14 +39,14 @@ export function json(res: http.ServerResponse, status: number, body: unknown): v
   res.end(JSON.stringify(body));
 }
 
-function serveStatic(res: http.ServerResponse, pathname: string, dirs: Record<string, string>): void {
-  // Longest matching prefix wins.
-  const prefix = Object.keys(dirs).sort((a, b) => b.length - a.length).find((p) => pathname.startsWith(p));
-  const dir = prefix && dirs[prefix];
-  if (dir && prefix) {
+/** `prefixes` is the keys of `dirs`, longest first, so the longest matching prefix wins. */
+function serveStatic(res: http.ServerResponse, pathname: string, dirs: Record<string, string>, prefixes: string[]): void {
+  const prefix = prefixes.find((p) => pathname.startsWith(p));
+  const dir = prefix === undefined ? undefined : dirs[prefix];
+  if (prefix !== undefined && dir) {
     const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(prefix.length));
     const file = path.normalize(path.join(dir, rel));
-    if (file.startsWith(dir + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    if (file.startsWith(dir + path.sep) && fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
       return;
@@ -64,18 +64,19 @@ export function createServer(ctx: AppContext, ...tables: Routes[]): http.Server 
       routes[key] = handler;
     }
   }
+  const prefixes = Object.keys(ctx.staticDirs).sort((a, b) => b.length - a.length);
 
   async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const handler = routes[`${req.method} ${url.pathname}`];
     if (handler) return handler(ctx, req, res, url);
-    if (req.method === 'GET') return serveStatic(res, url.pathname, ctx.staticDirs);
+    if (req.method === 'GET') return serveStatic(res, url.pathname, ctx.staticDirs, prefixes);
     return json(res, 404, { error: 'not found' });
   }
 
   return http.createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
-      console.error(e);
+      console.error('[http]', e);
       if (!res.headersSent) json(res, 500, { error: (e as Error).message });
     });
   });

@@ -1,7 +1,7 @@
 // Request/response shapes shared by the server and the web client.
 
 export interface StatusResponse {
-  ocr: { ready: boolean; error: string | null; maxDim: number; engine: string };
+  ocr: { ready: boolean; error: string | null; maxDim: number; engine: OcrEngineName };
   dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
   describe: { available: boolean; model: string };
   overlay: { running: boolean };
@@ -42,7 +42,7 @@ export type ServerEvent =
   | { type: 'scene'; text: string }
   | { type: 'overlay'; running: boolean }
   | { type: 'anki'; configured: boolean }
-  | { type: 'ocr-engine'; engine: string }
+  | { type: 'ocr-engine'; engine: OcrEngineName }
   | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
   | { type: 'lookup'; item: LookupItem }
   /** One history entry removed, or all of them when `key` is absent. */
@@ -65,7 +65,7 @@ export interface AnkiSettingsResponse { config: AnkiConfig; configured: boolean 
 export interface AnkiStatusResponse { connected: boolean; version?: number; decks: string[]; models: string[]; error?: string }
 /** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
 export interface AnkiCardRequest {
-  entry: { term: string; reading: string; glosses: string[]; dict: string; reasons?: string[]; sections?: DictSection[] };
+  entry: Omit<DictEntry, 'seen'>;
   sentence?: string;
   start?: number;
   len?: number;
@@ -73,13 +73,22 @@ export interface AnkiCardRequest {
   image?: string;
 }
 
+/** The text readers: Windows' built-in OCR or MeikiOCR. */
+export type OcrEngineName = 'windows' | 'meiki';
+
+/** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
+export interface MeikiStatus { runtime: boolean; installed: boolean; downloading: boolean; pct: number; error?: string }
+
 /** Which text reader is in use, and the state of the optional MeikiOCR engine. */
 export interface OcrSettingsResponse {
-  engine: 'windows' | 'meiki';
+  engine: OcrEngineName;
   ready: boolean;
   error: string | null;
-  meiki: { runtime: boolean; installed: boolean; downloading: boolean; pct: number; error?: string };
+  meiki: MeikiStatus;
 }
+
+/** Desktop mode settings: freeing the cursor in games that capture it, and the height of the strip that is read. */
+export interface OverlaySettingsResponse { freeCursor: FreeCursorMode; readHeight: number }
 
 export interface ErrorResponse {
   error: string;
@@ -129,7 +138,8 @@ export interface LookupResponse {
 }
 
 export interface DescribeRequest {
-  image: string; // base64, no data: prefix
+  /** base64, no data: prefix */
+  image: string;
   mediaType: 'image/jpeg' | 'image/png';
   context: string;
 }
@@ -142,6 +152,7 @@ export interface DescribeResult {
 }
 export type DescribeResponse = DescribeResult | ErrorResponse;
 
+/** True when a response is an error rather than the result. */
 export function isError(r: object): r is ErrorResponse {
   return 'error' in r && typeof r.error === 'string';
 }

@@ -7,14 +7,14 @@
 // suggestions: Dictionary.lookup keeps one only when an entry with that exact spelling has a matching class
 // (the `rules` field of Yomitan term banks: v1, v5, vs, vk, adj-i), which is what rejects nonsense forms.
 
-export const V1 = 1; // ichidan verb (食べる)
-export const V5 = 2; // godan verb (書く)
+const V1 = 1; // ichidan verb (食べる)
+const V5 = 2; // godan verb (書く)
 export const VS = 4; // suru verb
-export const VK = 8; // kuru verb
-export const ADJ = 16; // i-adjective (also how a negative ない / たい behaves when it is the next link of a chain)
-export const MASU = 32; // …ます
-export const TE = 64; // …て / …で
-export const TA = 128; // …た / …だ
+const VK = 8; // kuru verb
+const ADJ = 16; // i-adjective (also how a negative ない / たい behaves when it is the next link of a chain)
+const MASU = 32; // …ます
+const TE = 64; // …て / …で
+const TA = 128; // …た / …だ
 const ALL = 255;
 
 /** Dictionary-side class names (the term bank `rules` field) -> mask. vz (ずる verbs) conjugate like する. */
@@ -172,7 +172,7 @@ const KANJI = /[㐀-鿿豈-﫿々]/;
 const MAX_DEPTH = 6;
 const MAX_CANDIDATES = 300;
 
-export interface Candidate {
+interface Candidate {
   /** Possible dictionary spelling. */
   text: string;
   /** Word-class mask an entry must share with it (see ruleMask). */

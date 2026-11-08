@@ -3,6 +3,8 @@
 import type { AnkiCardRequest, AnkiConfig, AnkiStatusResponse } from '../../shared/api.ts';
 
 const API_VERSION = 6;
+/** How long to wait for AnkiConnect before giving up (Anki may be busy syncing). */
+const ANKI_TIMEOUT_MS = 8000;
 
 export const DEFAULT_ANKI: AnkiConfig = {
   url: 'http://127.0.0.1:8765',
@@ -58,7 +60,7 @@ function tokens(card: AnkiCardRequest, media: string | null): Record<string, str
 }
 
 /** Fill a field template: "{expression}" etc. Unknown tokens are left as typed so a typo is visible on the card. */
-export function renderTemplate(template: string, t: Record<string, string>): string {
+function renderTemplate(template: string, t: Record<string, string>): string {
   return template.replace(/\{([a-z-]+)\}/g, (whole, name: string) => t[name] ?? whole);
 }
 
@@ -83,7 +85,7 @@ export class Anki {
       res = await fetch(this.#config().url, {
         method: 'POST',
         body: JSON.stringify({ action, version: API_VERSION, params }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(ANKI_TIMEOUT_MS),
       });
     } catch {
       throw new Error("Can't reach Anki. Open Anki with the AnkiConnect add-on installed.");

@@ -1,7 +1,8 @@
 // Manages one persistent PowerShell process running native/ocr.ps1 (Windows.Media.Ocr).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import readline from 'node:readline';
 import type { OcrChar, OcrLine, OcrResponse } from '../../shared/api.ts';
-import type { OcrEngine } from './engine.ts';
+import { DEFAULT_MAX_DIM, type OcrEngine } from './engine.ts';
 
 interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
 interface RawWord { t: string; x: number; y: number; w: number; h: number }
@@ -13,12 +14,12 @@ const CJK = '\\u3000-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
 // Windows OCR puts spaces between every Japanese character.
 const CJK_SPACES = new RegExp(`(?<=[${CJK}])\\s+|\\s+(?=[${CJK}])`, 'g');
 
-export function cleanLine(line: string): string {
+function cleanLine(line: string): string {
   return line.replace(CJK_SPACES, '').trim();
 }
 
 /** Split each OCR word into per-character boxes (Japanese words are usually single chars; Latin words get split evenly). */
-export function lineChars(line: RawLine): OcrLine {
+function lineChars(line: RawLine): OcrLine {
   const chars: OcrChar[] = [];
   for (const word of line.words) {
     const letters = Array.from(word.t).filter((c) => c.trim());
@@ -33,11 +34,11 @@ export function lineChars(line: RawLine): OcrLine {
   return { text: chars.map((b) => b.c).join(''), chars };
 }
 
-export class OcrWorker implements OcrEngine {
+export class WindowsOcr implements OcrEngine {
   readonly name = 'windows';
   ready = false;
   error: string | null = null;
-  maxDim = 10000;
+  maxDim = DEFAULT_MAX_DIM;
 
   readonly #script: string;
   readonly #lang: string;
@@ -57,24 +58,17 @@ export class OcrWorker implements OcrEngine {
     ], { windowsHide: true });
     this.#proc = proc;
     let gotStatus = false;
-    let buf = '';
 
-    proc.stdout.setEncoding('utf8');
-    proc.stdout.on('data', (chunk: string) => {
-      buf += chunk;
-      let nl: number;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (!line) continue;
-        let msg: unknown;
-        try { msg = JSON.parse(line); } catch { console.error('[ocr] bad output:', line); continue; }
-        if (!gotStatus) {
-          gotStatus = true;
-          this.#onStatus(msg as StatusMessage);
-        } else {
-          this.#queue.shift()?.(msg as ResultMessage);
-        }
+    readline.createInterface({ input: proc.stdout }).on('line', (raw) => {
+      const line = raw.trim();
+      if (!line) return;
+      let msg: unknown;
+      try { msg = JSON.parse(line); } catch { console.error('[ocr] bad output:', line); return; }
+      if (!gotStatus) {
+        gotStatus = true;
+        this.#onStatus(msg as StatusMessage);
+      } else {
+        this.#queue.shift()?.(msg as ResultMessage);
       }
     });
     proc.stderr.setEncoding('utf8');
@@ -100,10 +94,10 @@ export class OcrWorker implements OcrEngine {
       this.#queue.push((msg) => {
         if (msg.error) { resolve({ error: msg.error }); return; }
         // Boxes drive the overlay; `lines` keeps the cleaned text (and its Latin spacing) for display/Describe.
-        const raw = (msg.lines ?? []).filter((l) => cleanLine(l.text));
-        const lines = raw.map((l) => cleanLine(l.text));
+        const read = (msg.lines ?? []).map((l) => ({ l, text: cleanLine(l.text) })).filter((r) => r.text);
+        const lines = read.map((r) => r.text);
         resolve({
-          lines, text: lines.join('\n'), boxes: raw.map(lineChars),
+          lines, text: lines.join('\n'), boxes: read.map((r) => lineChars(r.l)),
           width: msg.width ?? 0, height: msg.height ?? 0, ms: Date.now() - t0,
           ...(msg.engineMs === undefined ? {} : { engineMs: msg.engineMs }),
         });
@@ -116,6 +110,7 @@ export class OcrWorker implements OcrEngine {
     this.ready = msg.ready;
     this.error = msg.ready ? null : (msg.error ?? 'unknown OCR error');
     if (msg.maxDim) this.maxDim = msg.maxDim;
-    console.log(msg.ready ? `[ocr] ready (${msg.lang})` : `[ocr] ${this.error}`);
+    if (msg.ready) console.log(`[ocr] ready (${msg.lang})`);
+    else console.error(`[ocr] ${this.error}`);
   }
 }

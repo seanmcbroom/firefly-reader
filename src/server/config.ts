@@ -1,6 +1,7 @@
+// config.json in the data folder: defaults, loading (the user's values merged over the defaults) and saving changes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_HOTKEYS, type AnkiConfig, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../shared/api.ts';
+import { DEFAULT_HOTKEYS, type AnkiConfig, type FreeCursorMode, type Hotkeys, type OcrEngineName, type ThemeMode } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
 export interface DescribeConfig {
@@ -18,7 +19,7 @@ export interface Config {
   describe: DescribeConfig;
   anki: AnkiConfig;
   /** Which OCR engine reads text. */
-  ocrEngine: 'windows' | 'meiki';
+  ocrEngine: OcrEngineName;
   /** The page's theme; the native overlay popup follows it. */
   theme: ThemeMode;
   /** Whether holding the read key frees the cursor in games that capture the mouse. */
@@ -45,10 +46,11 @@ const DEFAULTS: Config = {
   },
 };
 
-export function loadConfig(root: string): Config {
-  const file = path.join(root, 'config.json');
-  if (!fs.existsSync(file)) return DEFAULTS;
-  const user = JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>;
+const configFile = (dataDir: string): string => path.join(dataDir, 'config.json');
+
+export function loadConfig(dataDir: string): Config {
+  const file = configFile(dataDir);
+  const user = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>) : {};
   // Hotkeys saved while they were still the old defaults would hide the new defaults; treat them as unset.
   const old = user.hotkeys as Partial<Hotkeys> | undefined;
   if (old?.ocr === 'F8' && old.describe === 'F9' && old.toggleOverlay === 'F7' && old.selectRegion === 'Ctrl+F8') delete user.hotkeys;
@@ -61,9 +63,10 @@ export function loadConfig(root: string): Config {
   };
 }
 
-/** Merge `patch` into config.json, leaving every other key untouched. */
-export function saveConfig(root: string, patch: Partial<Config>): void {
-  const file = path.join(root, 'config.json');
+/** Apply `patch` to the running config and merge it into config.json, leaving every other saved key untouched. */
+export function updateConfig(config: Config, dataDir: string, patch: Partial<Config>): void {
+  Object.assign(config, patch);
+  const file = configFile(dataDir);
   const current = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
   fs.writeFileSync(file, JSON.stringify({ ...current, ...patch }, null, 2) + '\n');
 }

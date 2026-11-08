@@ -3,7 +3,7 @@ import zlib from 'node:zlib';
 
 interface ZipEntry { method: number; csize: number; localOff: number }
 
-export interface ZipArchive {
+interface ZipArchive {
   names: string[];
   read(name: string): Buffer | null;
 }

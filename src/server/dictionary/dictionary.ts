@@ -10,9 +10,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { DictBuild, DictEntry, DictInfo, LookupResponse } from '../../shared/api.ts';
-import { VS, deinflect, ruleMask } from './deinflect.ts';
+import type { DictBuild, DictEntry, DictInfo, DictsResponse, LookupResponse } from '../../shared/api.ts';
 import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
+import { VS, deinflect, ruleMask } from './deinflect.ts';
+
+/** Longest text tried as one word. */
+const MAX_LOOKUP_LEN = 12;
+/** Entries spelled exactly like the text kept before deinflected ones are added. */
+const MAX_EXACT = 6;
+/** Entries returned per lookup. */
+const MAX_ENTRIES = 10;
+/** Heap for the cache-building worker: Jitendex's term banks are about 500 MB of JSON. */
+const BUILD_HEAP_MB = 4096;
 
 interface Source {
   /** The zip's file name, e.g. "jitendex.zip". */
@@ -43,6 +52,8 @@ export class Dictionary {
 
   items(): DictInfo[] { return this.#sources.map((s) => ({ id: s.id, title: s.title, entries: s.count })); }
   building(): DictBuild[] { return [...this.#building].map(([id, pct]) => ({ id, pct })); }
+  /** The installed dictionaries and the ones being built, as the page lists them. */
+  list(): DictsResponse { return { items: this.items(), building: this.building() }; }
   isBuilding(id: string): boolean { return this.#building.has(id); }
 
   /** Load every zip already in the dictionary folder, one after another. */
@@ -63,7 +74,7 @@ export class Dictionary {
   /** Install (or reload) dict/<id>. Builds the cache in a worker first if it is missing or out of date. */
   async add(id: string): Promise<number> {
     const file = path.join(this.#dir, id);
-    const cacheDir = path.join(this.#dir, '.cache', path.basename(id, path.extname(id)));
+    const cacheDir = this.#cacheDir(id);
     const st = fs.statSync(file);
     const stamp = `${CACHE_VERSION}:${st.mtimeMs}:${st.size}`;
     const metaFile = path.join(cacheDir, 'meta.json');
@@ -71,7 +82,7 @@ export class Dictionary {
     this.#building.set(id, 0); // also covers reading a big existing cache, so the UI never reports "nothing installed" meanwhile
     this.onChange?.();
     try {
-      let meta = readJson<{ stamp: string } & BuildResult>(metaFile);
+      let meta = readJsonFile<{ stamp: string } & BuildResult>(metaFile);
       if (meta?.stamp !== stamp) {
         console.log(`[dict] building cache for ${id} (first run only, may take a while)…`);
         meta = { stamp, ...(await buildInWorker(file, cacheDir, (pct) => {
@@ -81,7 +92,7 @@ export class Dictionary {
         })) };
         fs.writeFileSync(metaFile, JSON.stringify(meta));
       }
-      const index = readJson<Record<string, number[]>>(path.join(cacheDir, 'index.json')) ?? {};
+      const index = readJsonFile<Record<string, number[]>>(path.join(cacheDir, 'index.json')) ?? {};
       this.#sources.push({
         id, title: meta.title, count: meta.count,
         fd: fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'r'),
@@ -99,13 +110,16 @@ export class Dictionary {
   }
 
   /** Uninstall: forget the dictionary and delete its zip and cache. */
-  remove(id: string): boolean {
+  remove(id: string): void {
     const had = this.#drop(id);
-    const file = path.join(this.#dir, id);
-    fs.rmSync(file, { force: true });
-    fs.rmSync(path.join(this.#dir, '.cache', path.basename(id, path.extname(id))), { recursive: true, force: true });
+    fs.rmSync(path.join(this.#dir, id), { force: true });
+    fs.rmSync(this.#cacheDir(id), { recursive: true, force: true });
     if (had) this.onChange?.();
-    return had;
+  }
+
+  /** dict/.cache/<zip name without .zip>/ */
+  #cacheDir(id: string): string {
+    return path.join(this.#dir, '.cache', path.basename(id, path.extname(id)));
   }
 
   #drop(id: string): boolean {
@@ -118,15 +132,15 @@ export class Dictionary {
   }
 
   /**
-   * Longest prefix of `text` (up to maxLen chars) that is in the dictionary, either as written or as an inflection of an
+   * Longest prefix of `text` (up to MAX_LOOKUP_LEN chars) that is in the dictionary, either as written or as an inflection of an
    * entry (食べました -> 食べる). Entries spelled exactly like the text come first, then the deinflected ones, shortest
    * chain first (した gives 下 and 舌, then する).
    */
-  lookup(text: string, maxLen = 12): LookupResponse {
+  lookup(text: string): LookupResponse {
     text = text.trimStart();
-    for (let len = Math.min(maxLen, text.length); len > 0; len--) {
+    for (let len = Math.min(MAX_LOOKUP_LEN, text.length); len > 0; len--) {
       const key = text.slice(0, len);
-      const entries = this.#rank(this.#collect(key, 0), []).slice(0, 6);
+      const entries = this.#rank(this.#collect(key, 0), []).slice(0, MAX_EXACT);
       const seen = new Set(entries.map(entryId));
       const add = (list: DictEntry[]): void => {
         for (const en of list) if (!seen.has(entryId(en))) { seen.add(entryId(en)); entries.push(en); }
@@ -134,11 +148,11 @@ export class Dictionary {
       const cands = deinflect(key);
       if (key.endsWith('する')) cands.unshift({ text: key, mask: VS, reasons: [] });
       for (const cand of cands) {
-        if (entries.length >= 10) break;
+        if (entries.length >= MAX_ENTRIES) break;
         add(this.#rank(this.#collect(cand.text, cand.mask), cand.reasons));
         add(this.#suruNoun(cand.text, cand.mask, cand.reasons));
       }
-      if (entries.length) return { matched: key, length: len, entries: entries.slice(0, 10) };
+      if (entries.length) return { matched: key, length: len, entries: entries.slice(0, MAX_ENTRIES) };
     }
     return { matched: '', length: 0, entries: [] };
   }
@@ -174,10 +188,10 @@ export class Dictionary {
     const seen = new Set<string>();
     const out: DictEntry[] = [];
     for (const { e, dict } of found) {
-      const id = `${e.t}|${e.r}|${e.g.join('|')}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      out.push({ term: e.t, reading: e.r, glosses: e.g, dict, ...(reasons.length ? { reasons } : {}) });
+      const entry: DictEntry = { term: e.t, reading: e.r, glosses: e.g, dict, ...(reasons.length ? { reasons } : {}) };
+      if (seen.has(entryId(entry))) continue;
+      seen.add(entryId(entry));
+      out.push(entry);
     }
     return out;
   }
@@ -185,7 +199,7 @@ export class Dictionary {
 
 const entryId = (e: DictEntry): string => `${e.term}|${e.reading}|${e.glosses.join('|')}`;
 
-function readJson<T>(file: string): T | null {
+function readJsonFile<T>(file: string): T | null {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T; } catch { return null; }
 }
 
@@ -194,7 +208,7 @@ function buildInWorker(zipFile: string, cacheDir: string, onProgress: (pct: numb
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./build.ts', import.meta.url), {
       workerData: { zipFile, cacheDir },
-      resourceLimits: { maxOldGenerationSizeMb: 4096 },
+      resourceLimits: { maxOldGenerationSizeMb: BUILD_HEAP_MB },
     });
     worker.on('message', (m: { pct?: number; done?: BuildResult; error?: string }) => {
       if (m.pct !== undefined) onProgress(m.pct);

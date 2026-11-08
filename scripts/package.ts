@@ -5,11 +5,13 @@
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { compileCs, compileOverlay } from '../src/server/overlay/compile.ts';
+import { WINDIR, compileCs, compileOverlay } from '../src/server/overlay/compile.ts';
 
 // onnxruntime-node ships DirectML for GPU use; Meiki runs on the CPU (DirectML finds no text with these models), and it
 // loads fine without these two DLLs, so they stay out of the package (36 MB).
 const DROP_FROM_ORT = ['DirectML.dll', 'dxcompiler.dll'];
+// Nothing at run time reads type declarations, source maps or docs.
+const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const STAGE = path.join(ROOT, 'release', 'Blueberry');
@@ -23,24 +25,24 @@ function copy(rel: string, filter?: (src: string) => boolean): void {
   fs.cpSync(path.join(ROOT, rel), path.join(APP, rel), { recursive: true, ...(filter ? { filter } : {}) });
 }
 
+/** Every file under `dir`, at any depth. */
+function filesUnder(dir: string): string[] {
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+}
+
 function dirSize(dir: string): number {
-  let total = 0;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    total += e.isDirectory() ? dirSize(p) : fs.statSync(p).size;
-  }
-  return total;
+  return filesUnder(dir).reduce((total, f) => total + fs.statSync(f).size, 0);
 }
 
 function mb(bytes: number): string { return `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
 
 function findIscc(): string | null {
-  const candidates = [
+  const found = [
     path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Inno Setup 6', 'ISCC.exe'),
     path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Inno Setup 6', 'ISCC.exe'),
     path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6', 'ISCC.exe'),
-  ];
-  for (const c of candidates) if (fs.existsSync(c)) return c;
+  ].find((c) => fs.existsSync(c));
+  if (found) return found;
   try {
     return execSync('where ISCC.exe', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/)[0]?.trim() || null;
   } catch {
@@ -80,16 +82,8 @@ if (fs.existsSync(ortBin)) {
   }
 }
 
-// Nothing at run time reads type declarations, source maps, docs, or the SDK's TypeScript sources (about 15 MB).
-const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
-function prune(dir: string): void {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) prune(p);
-    else if (DEV_ONLY.test(e.name)) fs.rmSync(p);
-  }
-}
-prune(path.join(APP, 'node_modules'));
+// Drop what only development uses, and the SDK's TypeScript sources (about 15 MB together).
+for (const f of filesUnder(path.join(APP, 'node_modules'))) if (DEV_ONLY.test(f)) fs.rmSync(f);
 fs.rmSync(path.join(APP, 'node_modules', '@anthropic-ai', 'sdk', 'src'), { recursive: true, force: true });
 
 step('Compiling the overlay helper and the launcher');
@@ -133,7 +127,7 @@ step('Zipping');
 const zip = path.join(OUT, `Blueberry-${version}-portable.zip`);
 fs.rmSync(zip, { force: true });
 // Windows' own bsdtar (not Git's GNU tar) writes zip archives.
-const tar = path.join(process.env.WINDIR ?? 'C:\\Windows', 'System32', 'tar.exe');
+const tar = path.join(WINDIR, 'System32', 'tar.exe');
 execFileSync(tar, ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Blueberry'], { stdio: 'inherit' });
 
 step('Building the installer');

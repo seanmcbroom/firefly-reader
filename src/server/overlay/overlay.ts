@@ -1,9 +1,10 @@
 // Runs the native/overlay/ helper (compiled with Windows' own csc.exe): transparent click-through hover overlay over the desktop,
-// plus global hotkeys and screen capture. Talks JSON lines over stdin/stdout, like OcrWorker.
+// plus global hotkeys and screen capture. Talks JSON lines over stdin/stdout, like WindowsOcr.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AnkiCardRequest, FreeCursorMode, Hotkeys, ThemeMode } from '../../shared/api.ts';
+import readline from 'node:readline';
+import { isError, type AnkiCardRequest, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../../shared/api.ts';
 import { ankiConfigured, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import { describeScene } from '../describe/describe.ts';
@@ -16,7 +17,10 @@ import { compileOverlay, csSources } from './compile.ts';
 
 type Msg = Record<string, unknown> & { type: string };
 
-export interface OverlayDeps {
+/** How often, at most, a read reminds you that no dictionary is installed. */
+const DICT_WARN_MS = 60_000;
+
+interface OverlayDeps {
   root: string;
   config: Config;
   ocr: OcrEngine;
@@ -27,13 +31,13 @@ export interface OverlayDeps {
 }
 
 export class Overlay {
-  readonly #d: OverlayDeps;
+  readonly #deps: OverlayDeps;
   #proc: ChildProcessWithoutNullStreams | null = null;
   #lastText = '';
   #lastDictWarn = 0;
 
   constructor(deps: OverlayDeps) {
-    this.#d = deps;
+    this.#deps = deps;
   }
 
   get running(): boolean { return this.#proc !== null; }
@@ -44,31 +48,24 @@ export class Overlay {
     const exe = this.#build();
     const proc = spawn(exe, [], { windowsHide: true });
     this.#proc = proc;
-    let buf = '';
-    proc.stdout.setEncoding('utf8');
-    proc.stdout.on('data', (chunk: string) => {
-      buf += chunk;
-      let nl: number;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (!line) continue;
-        try { void this.#onMessage(JSON.parse(line) as Msg); } catch (e) { console.error('[overlay] bad message:', (e as Error).message); }
-      }
+    readline.createInterface({ input: proc.stdout }).on('line', (raw) => {
+      const line = raw.trim();
+      if (!line) return;
+      try { void this.#onMessage(JSON.parse(line) as Msg); } catch (e) { console.error('[overlay] bad message:', (e as Error).message); }
     });
     proc.stderr.on('data', (d: Buffer) => console.error('[overlay stderr]', d.toString().trim()));
     proc.on('exit', (code) => {
       if (this.#proc === proc) this.#proc = null;
       console.log(`[overlay] stopped (${code})`);
-      this.#d.events.emit({ type: 'overlay', running: false });
+      this.#deps.events.emit({ type: 'overlay', running: false });
     });
-    this.setHotkeys(this.#d.config.hotkeys);
+    this.setHotkeys(this.#deps.config.hotkeys);
     this.refreshAnki();
-    this.setTheme(this.#d.config.theme);
-    this.setFreeCursor(this.#d.config.freeCursor);
-    this.setReadHeight(this.#d.config.readHeight);
+    this.setTheme(this.#deps.config.theme);
+    this.setFreeCursor(this.#deps.config.freeCursor);
+    this.setReadHeight(this.#deps.config.readHeight);
     console.log('[overlay] started');
-    this.#d.events.emit({ type: 'overlay', running: true });
+    this.#deps.events.emit({ type: 'overlay', running: true });
   }
 
   stop(): void {
@@ -97,12 +94,12 @@ export class Overlay {
 
   /** Tell the helper whether its popup should show add-to-Anki buttons. */
   refreshAnki(): void {
-    this.#send({ type: 'ankiConfig', enabled: ankiConfigured(this.#d.config.anki) });
+    this.#send({ type: 'ankiConfig', enabled: ankiConfigured(this.#deps.config.anki) });
   }
 
   #build(): string {
-    const dir = path.join(this.#d.root, 'native', 'overlay');
-    const exe = path.join(this.#d.root, 'bin', 'overlay.exe');
+    const dir = path.join(this.#deps.root, 'native', 'overlay');
+    const exe = path.join(this.#deps.root, 'bin', 'overlay.exe');
     if (!fs.existsSync(dir)) return exe; // packaged: the helper ships prebuilt, without its sources
     const sources = csSources(dir);
     const newest = Math.max(...[...sources, path.join(dir, 'Overlay.manifest')].map((f) => fs.statSync(f).mtimeMs));
@@ -117,14 +114,14 @@ export class Overlay {
   }
 
   async #onMessage(m: Msg): Promise<void> {
-    const { ocr, dict, events, config, lookups, anki } = this.#d;
+    const { ocr, dict, events, config, lookups, anki } = this.#deps;
     switch (m.type) {
       case 'ocr': {
         const out = await ocr.recognize(String(m.img));
-        if ('error' in out) { this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` }); return; }
+        if (isError(out)) { this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` }); return; }
         console.log(`[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`);
         if (out.text) this.#lastText = out.text; // context for Describe
-        if (!dict.loaded && Date.now() - this.#lastDictWarn > 60_000) {
+        if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
           this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Add one in the Blueberry window.' });
         }

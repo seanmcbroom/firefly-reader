@@ -91,15 +91,13 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
   } catch { /* keep filename as title */ }
 
   const out = fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'w');
-  const index: Record<string, number[]> = {};
+  // No prototype, so terms like "constructor" are plain keys.
+  const index = Object.create(null) as Record<string, number[]>;
   let offset = 0;
   let count = 0;
-  const add = (key: string, off: number, len: number): void => {
-    const list = Object.hasOwn(index, key) ? index[key] : (index[key] = []);
-    list?.push(off, len);
-  };
+  const add = (key: string, off: number, len: number): void => { (index[key] ??= []).push(off, len); };
   const banks = zip.names.filter((n) => /^term_bank_\d+\.json$/.test(n));
-  banks.forEach((name, bi) => {
+  for (const [bi, name] of banks.entries()) {
     const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
     const lines: Buffer[] = [];
     for (const [term, reading, , rules, score, glossary] of rows) {
@@ -113,14 +111,14 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
     }
     fs.writeSync(out, Buffer.concat(lines));
     onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
-  });
+  }
   fs.closeSync(out);
   if (!count) throw new Error('no dictionary entries found; is this a Yomitan dictionary zip?');
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
   return { title, count };
 }
 
-export interface BuildJob { zipFile: string; cacheDir: string }
+interface BuildJob { zipFile: string; cacheDir: string }
 
 // Worker entry point: Dictionary.add starts this file with a BuildJob.
 const job = workerData as Partial<BuildJob> | null;

@@ -8,7 +8,9 @@ import type { DictEntry, LookupItem } from '../../shared/api.ts';
 const REPEAT_WINDOW_MS = 3000;
 const SAVE_DELAY_MS = 300;
 
-export const lookupKey = (term: string, reading: string): string => `${term}|${reading}`;
+function lookupKey(term: string, reading: string): string {
+  return `${term}|${reading}`;
+}
 
 export class LookupStore {
   readonly #file: string;
@@ -28,13 +30,13 @@ export class LookupStore {
     return [...this.#items.values()];
   }
 
-  count(term: string, reading: string): number {
+  #count(term: string, reading: string): number {
     return this.#items.get(lookupKey(term, reading))?.count ?? 0;
   }
 
   /** Tell each entry how often it has been looked up before, so a popup can show "Looked up 3×". */
   annotate(entries: DictEntry[]): DictEntry[] {
-    return entries.map((e) => { const seen = this.count(e.term, e.reading); return seen ? { ...e, seen } : e; });
+    return entries.map((e) => { const seen = this.#count(e.term, e.reading); return seen ? { ...e, seen } : e; });
   }
 
   /** Count one lookup. Returns the updated item, or null when it was a repeat inside the jitter window. */
@@ -53,10 +55,8 @@ export class LookupStore {
     return item;
   }
 
-  remove(key: string): boolean {
-    const had = this.#items.delete(key);
-    if (had) this.#save();
-    return had;
+  remove(key: string): void {
+    if (this.#items.delete(key)) this.#save();
   }
 
   clear(): void {
