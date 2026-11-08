@@ -15,7 +15,7 @@ export function zipFileName(raw: string): string | null {
   const name = path.basename(raw.replace(/\\/g, '/')).trim();
   const stem = name.slice(0, -'.zip'.length);
   if (!/\.zip$/i.test(name) || !stem.trim() || stem.startsWith('.')) return null; // ".zip" alone would name the cache folder itself
-  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) return null;
+  if (/[<>:"/\\|?*]/.test(name) || [...name].some((c) => c.charCodeAt(0) < 32)) return null; // Windows-illegal or control characters
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(stem)) return null; // reserved device names
   return name.length <= 200 ? name : null;
 }
