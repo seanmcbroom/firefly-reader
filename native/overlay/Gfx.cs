@@ -1,4 +1,4 @@
-// GDI+ helpers: DPI scale, rounded rectangles, font fallback.
+// GDI+ helpers: DPI scale, transparent canvases, rounded rectangles, font fallback.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,6 +11,15 @@ static class Gfx
         try { return Native.GetDpiForSystem() / 96f; } catch (EntryPointNotFoundException) { return 1f; }
     }
 
+    /// <summary>A Graphics on `bmp`, cleared to transparent and anti-aliased: the canvas of a layered window. The caller disposes it.</summary>
+    public static Graphics Canvas(Bitmap bmp)
+    {
+        var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Color.Transparent);
+        return g;
+    }
+
     public static GraphicsPath Rounded(RectangleF r, float rad)
     {
         var p = new GraphicsPath();
@@ -21,6 +30,19 @@ static class Gfx
         p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
         p.CloseFigure();
         return p;
+    }
+
+    public static void FillRounded(Graphics g, Color c, RectangleF r, float rad)
+    {
+        using (var b = new SolidBrush(c))
+        using (var p = Rounded(r, rad)) g.FillPath(b, p);
+    }
+
+    /// <summary>A one-pixel outline.</summary>
+    public static void DrawRounded(Graphics g, Color c, RectangleF r, float rad)
+    {
+        using (var pen = new Pen(c, 1))
+        using (var p = Rounded(r, rad)) g.DrawPath(pen, p);
     }
 
     /// <summary>First installed family from the list, so a missing font falls back to the next instead of GDI+'s default.</summary>

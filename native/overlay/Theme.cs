@@ -1,9 +1,11 @@
+// The popup's two palettes (light and dark, matching the CSS tokens) and which one is in use.
 using System;
 using System.Drawing;
 
 /// <summary>Colours of the popup and toasts: the same values as the CSS tokens in static/style.css (keep them in step).</summary>
 class Palette
 {
+    // Hl mirrors --hl for completeness; the hover layer draws its own brighter highlighter (TextLayer).
     public Color Page, Ink, Ink2, Muted, Line, Hair, Red, Hl, Ok, ToastBg, ToastFg, Shadow;
     /// <summary>
     /// Gloss tag chip colours: Jitendex's own, one per kind of tag, the same in light and dark (--tag-* in the CSS),

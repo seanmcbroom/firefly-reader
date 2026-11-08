@@ -2,8 +2,8 @@
 # Protocol: one base64-encoded image per line on stdin -> one JSON line on stdout.
 # First output line is a status line: {"ready":true} or {"ready":false,"error":"..."}
 $ErrorActionPreference = 'Stop'
-[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
@@ -29,9 +29,10 @@ function Emit($obj) {
 }
 
 $lang = if ($args.Count -gt 0) { $args[0] } else { 'ja' }
+$missing = "Windows OCR language '$lang' is not installed."
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage([Windows.Globalization.Language]::new($lang))
 if ($null -eq $engine) {
-    Emit @{ ready = $false; error = "Windows OCR language '$lang' is not installed." }
+    Emit @{ ready = $false; error = $missing }
 } else {
     Emit @{ ready = $true; lang = $lang; maxDim = [Windows.Media.Ocr.OcrEngine]::MaxImageDimension }
 }
@@ -41,25 +42,28 @@ while ($true) {
     if ($null -eq $line) { break }
     $line = $line.Trim()
     if ($line.Length -eq 0) { continue }
+    $ms = $null; $ras = $null; $bitmap = $null
     try {
-        if ($null -eq $engine) { throw "Windows OCR language '$lang' is not installed." }
+        if ($null -eq $engine) { throw $missing }
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $bytes = [Convert]::FromBase64String($line)
-        $ms = New-Object System.IO.MemoryStream (, $bytes)
+        $ms = [System.IO.MemoryStream]::new([Convert]::FromBase64String($line))
         $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($ms)
         $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)) ([Windows.Graphics.Imaging.BitmapDecoder])
         $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
         $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-        $w = $bitmap.PixelWidth; $h = $bitmap.PixelHeight
         $lines = @($result.Lines | ForEach-Object {
             @{ text = $_.Text; words = @($_.Words | ForEach-Object {
                 $r = $_.BoundingRect
                 @{ t = $_.Text; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height }
             }) }
         })
-        $bitmap.Dispose(); $ras.Dispose(); $ms.Dispose()
-        Emit @{ width = $w; height = $h; lines = $lines; engineMs = [int]$sw.ElapsedMilliseconds }
+        Emit @{ width = $bitmap.PixelWidth; height = $bitmap.PixelHeight; lines = $lines; engineMs = [int]$sw.ElapsedMilliseconds }
     } catch {
         Emit @{ error = $_.Exception.Message }
+    } finally {
+        # a long-running worker: release each image even when reading it failed
+        if ($bitmap) { $bitmap.Dispose() }
+        if ($ras) { $ras.Dispose() }
+        if ($ms) { $ms.Dispose() }
     }
 }

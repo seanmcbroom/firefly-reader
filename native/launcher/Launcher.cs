@@ -22,7 +22,7 @@ using Microsoft.Win32;
 
 static class Launcher
 {
-    // The installer's AppMutex uses the same name, so setup asks to close Blueberry first.
+    // One instance at a time. The installer runs "--quit" before it upgrades or uninstalls (see installer/blueberry.iss).
     public const string MutexName = "BlueberryApp";
     public const string QuitEventName = "BlueberryQuit";
     public const string OpenEventName = "BlueberryOpen";
@@ -32,7 +32,7 @@ static class Launcher
     {
         bool quit = HasFlag(args, "--quit");
         bool created;
-        Mutex mutex = new Mutex(true, MutexName, out created);
+        var mutex = new Mutex(true, MutexName, out created);
         if (!created)
         {
             if (!Signal(quit ? QuitEventName : OpenEventName)) return 1;
@@ -55,7 +55,7 @@ static class Launcher
         Application.SetCompatibleTextRenderingDefault(false);
         try
         {
-            using (TrayApp app = new TrayApp(data, !HasFlag(args, "--background")))
+            using (var app = new TrayApp(data, !HasFlag(args, "--background")))
             {
                 if (app.Start()) Application.Run(app);
             }
@@ -67,11 +67,16 @@ static class Launcher
         return 0;
     }
 
+    public static void ShowError(string text)
+    {
+        MessageBox.Show(text, "Blueberry", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+
     static bool Signal(string name)
     {
         try
         {
-            using (EventWaitHandle ev = EventWaitHandle.OpenExisting(name)) ev.Set();
+            using (var ev = EventWaitHandle.OpenExisting(name)) ev.Set();
             return true;
         }
         catch (WaitHandleCannotBeOpenedException) { return false; }
@@ -91,101 +96,101 @@ static class Launcher
     }
 }
 
-sealed class TrayApp : ApplicationContext
+class TrayApp : ApplicationContext
 {
     const string ReadyPrefix = "Blueberry running at ";
     const int TailLines = 20;
 
-    readonly string _data;
-    readonly string _appDir;
-    readonly string _logFile;
-    readonly Control _ui; // marshals process and event callbacks onto the UI thread
-    readonly EventWaitHandle _quitEvent;
-    readonly EventWaitHandle _openEvent;
-    readonly Queue<string> _tail = new Queue<string>();
-    readonly object _logLock = new object();
-    NotifyIcon _tray;
-    StreamWriter _log;
-    Process _node;
-    string _url;
-    bool _openWhenReady;
-    bool _quitting;
+    readonly string data;
+    readonly string appDir;
+    readonly string logDir;
+    readonly string logFile;
+    readonly Control ui; // marshals process and event callbacks onto the UI thread
+    readonly EventWaitHandle quitEvent;
+    readonly EventWaitHandle openEvent;
+    readonly Queue<string> tail = new Queue<string>();
+    readonly object logLock = new object();
+    NotifyIcon tray;
+    StreamWriter log;
+    Process node;
+    string url;
+    bool openWhenReady;
+    bool quitting;
 
     public TrayApp(string data, bool openWindow)
     {
-        _data = data;
-        _openWhenReady = openWindow;
-        _appDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
-        _logFile = Path.Combine(data, "logs", "blueberry.log");
-        _ui = new Control();
-        IntPtr unused = _ui.Handle; // create the handle now, on this thread
-        _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.QuitEventName);
-        _openEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.OpenEventName);
-        ThreadPool.RegisterWaitForSingleObject(_quitEvent, delegate { OnUi(Quit); }, null, Timeout.Infinite, false);
-        ThreadPool.RegisterWaitForSingleObject(_openEvent, delegate { OnUi(OpenWindow); }, null, Timeout.Infinite, false);
+        this.data = data;
+        openWhenReady = openWindow;
+        appDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
+        logDir = Path.Combine(data, "logs");
+        logFile = Path.Combine(logDir, "blueberry.log");
+        ui = new Control();
+        var unused = ui.Handle; // force handle creation now, on this thread
+        quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.QuitEventName);
+        openEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.OpenEventName);
+        ThreadPool.RegisterWaitForSingleObject(quitEvent, delegate { OnUi(Quit); }, null, Timeout.Infinite, false);
+        ThreadPool.RegisterWaitForSingleObject(openEvent, delegate { OnUi(OpenWindow); }, null, Timeout.Infinite, false);
         SystemEvents.SessionEnding += OnSessionEnding;
     }
 
     /// <summary>Starts the server and shows the tray icon. False (after telling the user) if it could not start.</summary>
     public bool Start()
     {
-        string node = Path.Combine(_appDir, "node.exe");
-        string main = Path.Combine(_appDir, "src", "server", "main.ts");
-        if (!File.Exists(node) || !File.Exists(main))
+        string nodeExe = Path.Combine(appDir, "node.exe");
+        string main = Path.Combine(appDir, "src", "server", "main.ts");
+        if (!File.Exists(nodeExe) || !File.Exists(main))
         {
-            MessageBox.Show("Blueberry's app files are missing:\n" + _appDir + "\n\nReinstall Blueberry or unzip it again.",
-                "Blueberry", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Launcher.ShowError("Blueberry's app files are missing:\n" + appDir + "\n\nReinstall Blueberry or unzip it again.");
             return false;
         }
         OpenLog();
 
-        ProcessStartInfo psi = new ProcessStartInfo(node);
-        psi.Arguments = "--disable-warning=ExperimentalWarning " + Quote(main) + " --no-browser --managed --data " + Quote(_data);
-        psi.WorkingDirectory = _appDir;
-        psi.UseShellExecute = false;
-        psi.CreateNoWindow = true;
-        psi.RedirectStandardInput = true;
-        psi.RedirectStandardOutput = true;
-        psi.RedirectStandardError = true;
-        psi.StandardOutputEncoding = Encoding.UTF8;
-        psi.StandardErrorEncoding = Encoding.UTF8;
-        _node = new Process();
-        _node.StartInfo = psi;
-        _node.EnableRaisingEvents = true;
-        _node.OutputDataReceived += OnOutput;
-        _node.ErrorDataReceived += OnOutput;
-        _node.Exited += OnNodeExited;
+        var psi = new ProcessStartInfo(nodeExe)
+        {
+            Arguments = "--disable-warning=ExperimentalWarning " + Quote(main) + " --no-browser --managed --data " + Quote(data),
+            WorkingDirectory = appDir,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        node = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        node.OutputDataReceived += OnOutput;
+        node.ErrorDataReceived += OnOutput;
+        node.Exited += OnNodeExited;
         try
         {
-            _node.Start();
+            node.Start();
         }
         catch (Exception e)
         {
-            MessageBox.Show("Could not start Blueberry's server:\n" + e.Message, "Blueberry", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Launcher.ShowError("Could not start Blueberry's server:\n" + e.Message);
             return false;
         }
-        _node.BeginOutputReadLine();
-        _node.BeginErrorReadLine();
+        node.BeginOutputReadLine();
+        node.BeginErrorReadLine();
         ShowTray();
         return true;
     }
 
     void ShowTray()
     {
-        ContextMenuStrip menu = new ContextMenuStrip();
-        ToolStripItem open = menu.Items.Add("Open Blueberry", null, delegate { OpenWindow(); });
-        open.Font = new Font(open.Font, FontStyle.Bold);
-        menu.Items.Add("Open data folder", null, delegate { Shell(_data); });
-        menu.Items.Add("Open log", null, delegate { Shell(_logFile); });
+        var menu = new ContextMenuStrip();
+        var open = menu.Items.Add("Open Blueberry", null, delegate { OpenWindow(); });
+        var bold = new Font(open.Font, FontStyle.Bold);
+        open.Font = bold;
+        menu.Disposed += delegate { bold.Dispose(); };
+        menu.Items.Add("Open data folder", null, delegate { Shell(data); });
+        menu.Items.Add("Open log", null, delegate { Shell(logFile); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Blueberry", null, delegate { Quit(); });
 
-        _tray = new NotifyIcon();
-        _tray.Icon = LoadIcon();
-        _tray.Text = "Blueberry";
-        _tray.ContextMenuStrip = menu;
-        _tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenWindow(); };
-        _tray.Visible = true;
+        tray = new NotifyIcon { Icon = LoadIcon(), Text = "Blueberry", ContextMenuStrip = menu };
+        tray.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenWindow(); };
+        tray.Visible = true;
     }
 
     static Icon LoadIcon()
@@ -199,66 +204,65 @@ sealed class TrayApp : ApplicationContext
     {
         string line = e.Data;
         if (line == null) return;
-        lock (_logLock)
+        lock (logLock)
         {
-            if (_log != null) _log.WriteLine(line);
-            _tail.Enqueue(line);
-            while (_tail.Count > TailLines) _tail.Dequeue();
+            if (log != null) log.WriteLine(line);
+            tail.Enqueue(line);
+            while (tail.Count > TailLines) tail.Dequeue();
         }
         int at = line.IndexOf(ReadyPrefix, StringComparison.Ordinal);
         if (at >= 0)
         {
-            string url = line.Substring(at + ReadyPrefix.Length).Trim();
-            OnUi(delegate { OnReady(url); });
+            string ready = line.Substring(at + ReadyPrefix.Length).Trim();
+            OnUi(delegate { OnReady(ready); });
         }
     }
 
-    void OnReady(string url)
+    void OnReady(string address)
     {
-        _url = url;
-        if (_tray != null) _tray.Text = "Blueberry (" + url.Replace("http://", "") + ")";
-        if (_openWhenReady) OpenWindow();
+        url = address;
+        if (tray != null) tray.Text = "Blueberry (" + url.Replace("http://", "") + ")";
+        if (openWhenReady) OpenWindow();
         ShowFirstRunTip();
     }
 
     /// <summary>The first time, say that closing the window leaves Blueberry running here.</summary>
     void ShowFirstRunTip()
     {
-        string marker = Path.Combine(_data, "logs", "tray-tip-shown");
-        if (File.Exists(marker) || _tray == null) return;
+        string marker = Path.Combine(logDir, "tray-tip-shown");
+        if (File.Exists(marker) || tray == null) return;
         try { File.WriteAllText(marker, ""); } catch (IOException) { }
-        _tray.ShowBalloonTip(8000, "Blueberry is running",
+        tray.ShowBalloonTip(8000, "Blueberry is running",
             "It stays here in the tray when you close its window, so the hotkeys keep working. Right-click to quit.", ToolTipIcon.None);
     }
 
     void OpenWindow()
     {
-        if (_quitting) return;
-        if (_url == null) { _openWhenReady = true; return; } // still starting: open once it's listening
+        if (quitting) return;
+        if (url == null) { openWhenReady = true; return; } // still starting: open once it's listening
         try
         {
-            Process.Start(new ProcessStartInfo("msedge", "--app=" + _url) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("msedge", "--app=" + url) { UseShellExecute = true });
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            Shell(_url); // no Edge: the default browser
+            Shell(url); // no Edge: the default browser
         }
     }
 
     void OnNodeExited(object sender, EventArgs e)
     {
-        try { _node.WaitForExit(); } catch (InvalidOperationException) { } // lets the last output lines arrive
+        try { node.WaitForExit(); } catch (InvalidOperationException) { } // lets the last output lines arrive
         OnUi(delegate
         {
-            if (_quitting) return;
-            _quitting = true;
+            if (quitting) return;
+            quitting = true;
             HideTray();
-            string tail;
-            lock (_logLock) tail = string.Join("\n", _tail.ToArray());
+            string lines;
+            lock (logLock) lines = string.Join("\n", tail.ToArray());
             int code = 0;
-            try { code = _node.ExitCode; } catch (InvalidOperationException) { }
-            MessageBox.Show("Blueberry stopped (exit code " + code + ").\n\n" + tail + "\n\nThe full log is in " + _logFile,
-                "Blueberry", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            try { code = node.ExitCode; } catch (InvalidOperationException) { }
+            Launcher.ShowError("Blueberry stopped (exit code " + code + ").\n\n" + lines + "\n\nThe full log is in " + logFile);
             ExitThread();
         });
     }
@@ -270,15 +274,15 @@ sealed class TrayApp : ApplicationContext
 
     void Quit()
     {
-        if (_quitting) return;
-        _quitting = true;
+        if (quitting) return;
+        quitting = true;
         HideTray();
         try
         {
-            if (!_node.HasExited)
+            if (!node.HasExited)
             {
-                _node.StandardInput.Close(); // the server flushes lookups, stops the overlay and OCR, and exits
-                if (!_node.WaitForExit(3000)) _node.Kill();
+                node.StandardInput.Close(); // the server flushes lookups, stops the overlay and OCR, and exits
+                if (!node.WaitForExit(3000)) node.Kill();
             }
         }
         catch (Exception) { }
@@ -287,37 +291,36 @@ sealed class TrayApp : ApplicationContext
 
     void HideTray()
     {
-        if (_tray == null) return;
-        _tray.Visible = false;
-        _tray.Dispose();
-        _tray = null;
+        if (tray == null) return;
+        tray.Visible = false;
+        if (tray.ContextMenuStrip != null) tray.ContextMenuStrip.Dispose();
+        tray.Dispose();
+        tray = null;
     }
 
     void OpenLog()
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_logFile));
-            string old = Path.Combine(Path.GetDirectoryName(_logFile), "blueberry.1.log");
-            if (File.Exists(_logFile))
+            Directory.CreateDirectory(logDir);
+            string previous = Path.Combine(logDir, "blueberry.1.log");
+            if (File.Exists(logFile))
             {
-                if (File.Exists(old)) File.Delete(old);
-                File.Move(_logFile, old);
+                if (File.Exists(previous)) File.Delete(previous);
+                File.Move(logFile, previous);
             }
-            _log = new StreamWriter(_logFile, false, new UTF8Encoding(false));
-            _log.AutoFlush = true;
-            _log.WriteLine("[launcher] " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " data: " + _data);
+            log = new StreamWriter(logFile, false, new UTF8Encoding(false)) { AutoFlush = true };
+            log.WriteLine("[launcher] " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " data: " + data);
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            _log = null; // keep running without a log
-            Debug.WriteLine(e);
+            log = null; // keep running without a log
         }
     }
 
-    void OnUi(MethodInvoker action)
+    void OnUi(Action action)
     {
-        try { _ui.BeginInvoke(action); } catch (InvalidOperationException) { } // handle gone: shutting down
+        try { ui.BeginInvoke(action); } catch (InvalidOperationException) { } // handle gone: shutting down
     }
 
     static void Shell(string target)
@@ -337,10 +340,10 @@ sealed class TrayApp : ApplicationContext
         {
             SystemEvents.SessionEnding -= OnSessionEnding;
             HideTray();
-            lock (_logLock) { if (_log != null) { _log.Dispose(); _log = null; } }
-            _quitEvent.Dispose();
-            _openEvent.Dispose();
-            _ui.Dispose();
+            lock (logLock) { if (log != null) { log.Dispose(); log = null; } }
+            quitEvent.Dispose();
+            openEvent.Dispose();
+            ui.Dispose();
         }
         base.Dispose(disposing);
     }

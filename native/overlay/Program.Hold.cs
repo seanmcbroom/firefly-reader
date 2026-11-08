@@ -1,5 +1,6 @@
 // Program, part 2: hold to read, the free cursor, and the actions (read the screen, describe).
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -38,8 +39,7 @@ static partial class Program
         if (Native.GetCursorInfo(ref ci) && (ci.flags & 1) == 0) return true; // CURSOR_SHOWING is off
         Native.RECT clip;
         var scr = ScreenUnderCursor();
-        if (Native.GetClipCursor(out clip) && (clip.right - clip.left < scr.Width || clip.bottom - clip.top < scr.Height)) return true;
-        return false;
+        return Native.GetClipCursor(out clip) && (clip.right - clip.left < scr.Width || clip.bottom - clip.top < scr.Height);
     }
 
     static void EngageFreeCursor()
@@ -78,6 +78,14 @@ static partial class Program
     // ---- actions ----
     static Rectangle ScreenUnderCursor() { return Screen.FromPoint(Cursor.Position).Bounds; }
 
+    /// <summary>What is on screen in `scr` now, as a 24-bit bitmap (the caller disposes it).</summary>
+    static Bitmap CaptureScreen(Rectangle scr)
+    {
+        var shot = new Bitmap(scr.Width, scr.Height, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(scr.Location, Point.Empty, scr.Size);
+        return shot;
+    }
+
     static void Toast(string msg)
     {
         Send("log", "msg", "toast: " + msg);
@@ -99,7 +107,7 @@ static partial class Program
     static void DoOcr()
     {
         HideForCapture();
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var sw = Stopwatch.StartNew();
         Rectangle scr = ScreenUnderCursor();
         // A strip around the cursor reads far faster than the whole screen: recognition time grows with the pixels.
         area = scr;
@@ -108,9 +116,8 @@ static partial class Program
             int top = Math.Max(scr.Top, Math.Min(Cursor.Position.Y - readHeight / 2, scr.Bottom - readHeight));
             area = new Rectangle(scr.Left, top, scr.Width, readHeight);
         }
-        using (var shot = new Bitmap(scr.Width, scr.Height, PixelFormat.Format24bppRgb))
+        using (var shot = CaptureScreen(scr))
         {
-            using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(scr.Location, Point.Empty, scr.Size);
             long captured = sw.ElapsedMilliseconds;
             if (lastShot != null) lastShot.Dispose();
             lastShot = new Bitmap(shot); // the card screenshot: the whole screen as it was when the key was pressed
@@ -132,10 +139,12 @@ static partial class Program
         using (var small = new Bitmap(src, (int)(src.Width * k), (int)(src.Height * k)))
         using (var ms = new MemoryStream())
         {
-            var enc = Array.Find(ImageCodecInfo.GetImageEncoders(), c => c.MimeType == "image/jpeg");
-            var ps = new EncoderParameters(1);
-            ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
-            small.Save(ms, enc, ps);
+            var enc = Array.Find(ImageCodecInfo.GetImageEncoders(), delegate (ImageCodecInfo c) { return c.MimeType == "image/jpeg"; });
+            using (var ps = new EncoderParameters(1))
+            {
+                ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+                small.Save(ms, enc, ps);
+            }
             return Convert.ToBase64String(ms.ToArray());
         }
     }
@@ -165,13 +174,9 @@ static partial class Program
 
     static void DoDescribe()
     {
-        var scr = Screen.FromPoint(Cursor.Position).Bounds;
+        var scr = ScreenUnderCursor();
         HideForCapture();
-        using (var shot = new Bitmap(scr.Width, scr.Height, PixelFormat.Format24bppRgb))
-        {
-            using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(scr.Location, Point.Empty, scr.Size);
-            Send("describe", "jpeg", JpegBase64(shot, 1568, 85));
-        }
+        using (var shot = CaptureScreen(scr)) Send("describe", "jpeg", JpegBase64(shot, 1568, 85));
         Toast("Asking Claude…");
     }
 }

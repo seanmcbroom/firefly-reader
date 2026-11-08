@@ -18,7 +18,8 @@ class LayeredForm : Form
         StartPosition = FormStartPosition.Manual;
         var unused = Handle; // force handle creation now
         // BLUEBERRY_DEBUG_CAPTURE=1 keeps the overlay visible to screenshots (for testing it).
-        Excluded = Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_CAPTURE") == null && Native.SetWindowDisplayAffinity(Handle, 0x11);
+        Excluded = Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_CAPTURE") == null
+            && Native.SetWindowDisplayAffinity(Handle, 0x11); // WDA_EXCLUDEFROMCAPTURE
         using (var blank = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) Present(blank, -32000, -32000, false);
     }
 
@@ -46,8 +47,8 @@ class LayeredForm : Form
         var size = new Native.SIZE { cx = bmp.Width, cy = bmp.Height };
         var src = new Native.POINT();
         var dst = new Native.POINT { x = x, y = y };
-        var blend = new Native.BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
-        Native.UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2);
+        var blend = new Native.BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 }; // AC_SRC_OVER, AC_SRC_ALPHA
+        Native.UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2); // ULW_ALPHA
         Native.SelectObject(memDc, old);
         Native.DeleteObject(hBmp);
         Native.DeleteDC(memDc);
@@ -57,7 +58,13 @@ class LayeredForm : Form
         Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // NOSIZE|NOMOVE|NOACTIVATE
     }
 
-    public void HideWindow() { Native.ShowWindow(Handle, 0); }
+    public void HideWindow() { Native.ShowWindow(Handle, 0); } // SW_HIDE
 }
 
-class Box { public string C; public int X, Y, W, H, Line; }
+/// <summary>One recognized character, in pixels of the area that was read; `Line` numbers the OCR line it came from.</summary>
+class Box
+{
+    public string C;
+    public int X, Y, W, H, Line;
+    public Rectangle Rect { get { return new Rectangle(X, Y, W, H); } }
+}

@@ -43,10 +43,6 @@ static partial class Program
         Send("lookup", "id", lookupId, "q", QueryFrom(i));
     }
 
-    /// <summary>
-    /// Text from box i onward. It runs on into the next line only when that line sits directly below and starts at about the same
-    /// x (wrapped dialogue), so on a busy screen one UI label does not run into an unrelated one.
-    /// </summary>
     /// <summary>Is `below` (the first box of a line) directly under `above` (the last box of the line before) and starting at about the same x?</summary>
     static bool Stacked(Box above, int aboveStartX, Box below)
     {
@@ -80,11 +76,14 @@ static partial class Program
         return text.Substring(s0, e0 - s0);
     }
 
+    /// <summary>
+    /// Text from box i onward. It runs on into the next line only when that line sits directly below and starts at about the same
+    /// x (wrapped dialogue), so on a busy screen one UI label does not run into an unrelated one.
+    /// </summary>
     static string QueryFrom(int i)
     {
         var flat = layer.Flat;
-        int startX = flat[i].X;
-        for (int k = i; k > 0 && flat[k - 1].Line == flat[i].Line; k--) startX = flat[k - 1].X;
+        int startX = flat[LineFirst(i)].X;
         var sb = new StringBuilder(flat[i].C);
         for (int j = i + 1; j < flat.Count && sb.Length < 16; j++)
         {
@@ -120,7 +119,7 @@ static partial class Program
         if (ankiOn)
         {
             var items = new List<object>();
-            foreach (var e in entries) items.Add(new Dictionary<string, object> { { "term", Field(e, "term") }, { "reading", Field(e, "reading") } });
+            foreach (var e in entries) items.Add(new Dictionary<string, object> { { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") } });
             Send("ankiCheck", "id", lookupId, "items", items);
         }
     }
@@ -130,26 +129,29 @@ static partial class Program
     {
         if (I(m["id"]) != popupLookupId) return; // a different popup by now
         var can = (object[])m["canAdd"];
-        for (int i = 0; i < can.Length; i++) if (!(bool)can[i]) popup.SetAddState(i, 1, null); // already in Anki
+        for (int i = 0; i < can.Length; i++) if (!(bool)can[i]) popup.SetAddState(i, PopupWindow.InAnki, null);
     }
 
     static void AddToAnki(int i)
     {
         if (i < 0 || i >= popupEntries.Count) return;
         var e = popupEntries[i];
-        var entry = new Dictionary<string, object>();
-        entry["term"] = Field(e, "term"); entry["reading"] = Field(e, "reading"); entry["dict"] = Field(e, "dict");
-        object gl, rs;
-        entry["glosses"] = e.TryGetValue("glosses", out gl) ? gl : new object[0];
-        if (e.TryGetValue("reasons", out rs)) entry["reasons"] = rs;
-        object secs;
-        if (e.TryGetValue("sections", out secs)) entry["sections"] = secs; // merged dictionaries: the card keeps them apart
-        var card = new Dictionary<string, object>();
-        card["entry"] = entry; card["sentence"] = sentenceText; card["start"] = sentenceStart; card["len"] = sentenceLen;
+        var entry = new Dictionary<string, object>
+        {
+            { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") }, { "dict", Dict.Str(e, "dict") },
+            { "glosses", Dict.Arr(e, "glosses") ?? new object[0] },
+        };
+        object v;
+        if (e.TryGetValue("reasons", out v)) entry["reasons"] = v;
+        if (e.TryGetValue("sections", out v)) entry["sections"] = v; // merged dictionaries: the card keeps them apart
+        var card = new Dictionary<string, object>
+        {
+            { "entry", entry }, { "sentence", sentenceText }, { "start", sentenceStart }, { "len", sentenceLen },
+        };
         if (lastShot != null) card["image"] = JpegBase64(lastShot, 1280, 82);
-        popup.SetAddState(i, 2, null);
+        popup.SetAddState(i, PopupWindow.Adding, null);
         int id = ++ankiId;
-        ankiPending[id] = new int[] { i, popupLookupId };
+        AnkiPending[id] = new int[] { i, popupLookupId };
         Send("anki", "id", id, "card", card);
     }
 
@@ -157,11 +159,11 @@ static partial class Program
     {
         int id = I(m["id"]);
         int[] p;
-        if (!ankiPending.TryGetValue(id, out p)) return;
-        ankiPending.Remove(id);
+        if (!AnkiPending.TryGetValue(id, out p)) return;
+        AnkiPending.Remove(id);
         if (p[1] != popupLookupId) return; // the popup moved on to another word
-        if ((bool)m["ok"]) popup.SetAddState(p[0], 1, null);
-        else popup.SetAddState(p[0], 3, "Anki: " + Field(m, "error"));
+        if ((bool)m["ok"]) popup.SetAddState(p[0], PopupWindow.InAnki, null);
+        else popup.SetAddState(p[0], PopupWindow.AddFailed, "Anki: " + Dict.Str(m, "error"));
     }
 
     // ---- lookup history ----
@@ -170,10 +172,8 @@ static partial class Program
     /// <summary>The server counted a lookup: update the open popup's "Looked up" count for that word.</summary>
     static void OnSeenCount(Dictionary<string, object> m)
     {
-        popup.SetSeen(Field(m, "term"), Field(m, "reading"), I(m["count"]));
+        popup.SetSeen(Dict.Str(m, "term"), Dict.Str(m, "reading"), I(m["count"]));
     }
-
-    static string Field(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString() : ""; }
 
     /// <summary>
     /// The popup for this word stayed up for the dwell time: count it. Releasing the key does not cancel it (the popup is pinned
@@ -182,10 +182,9 @@ static partial class Program
     static void ReportSeen()
     {
         if (seenEntry == null || !popup.Showing) return;
-        string gloss = "";
-        object g;
-        if (seenEntry.TryGetValue("glosses", out g) && g is object[] && ((object[])g).Length > 0) gloss = ((object[])g)[0].ToString();
-        Send("seen", "term", Field(seenEntry, "term"), "reading", Field(seenEntry, "reading"), "gloss", gloss);
+        object[] glosses = Dict.Arr(seenEntry, "glosses");
+        string gloss = glosses != null && glosses.Length > 0 && glosses[0] != null ? glosses[0].ToString() : "";
+        Send("seen", "term", Dict.Str(seenEntry, "term"), "reading", Dict.Str(seenEntry, "reading"), "gloss", gloss);
         seenEntry = null;
     }
 }

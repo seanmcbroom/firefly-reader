@@ -1,12 +1,12 @@
+// The lookup popup and the toasts, drawn with GDI+ into one per-pixel-alpha window.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
-using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Timer = System.Windows.Forms.Timer;
 
 /// <summary>
 /// The lookup popup and the toasts. Drawn with GDI+ into a per-pixel-alpha window, styled like the page (static/style.css):
@@ -17,8 +17,8 @@ class PopupWindow : LayeredForm
 {
     static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial");
 
-    Palette P = Palette.Light;
-    readonly System.Windows.Forms.Timer toastTimer = new System.Windows.Forms.Timer();
+    Palette pal = Palette.Light;
+    readonly Timer toastTimer = new Timer { Interval = 1800 }; // how long a toast stays
 
     // A lookup popup stays until you click outside it. The mouse hook that watches for that click is installed only while a
     // popup is up.
@@ -37,10 +37,12 @@ class PopupWindow : LayeredForm
     readonly StringFormat sfLine = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
     readonly StringFormat sfWrap = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoClip };
 
-    /// <summary>Show an add-to-Anki button on each entry. AddState: 0 can add, 1 already in Anki, 2 adding, 3 failed.</summary>
+    /// <summary>The states of an entry's add-to-Anki button.</summary>
+    public const int CanAdd = 0, InAnki = 1, Adding = 2, AddFailed = 3;
+    /// <summary>Show an add-to-Anki button on each entry.</summary>
     public bool AddEnabled;
-    public int[] AddState = new int[0];
-    public string[] AddError = new string[0];
+    int[] addState = new int[0];
+    string[] addError = new string[0];
     int popupMaxH;
     bool placedAbove; // the popup sits above the word (not enough room below); anchorEdge is then its bottom, else its top
     int anchorEdge;
@@ -56,7 +58,7 @@ class PopupWindow : LayeredForm
         {
             if (e.Button != MouseButtons.Left) return;
             int i = ButtonAt(e.X - shadow, e.Y - shadow + scrollY);
-            if (i >= 0 && i < AddState.Length && AddState[i] == 0 && OnAdd != null) OnAdd(i);
+            if (i >= 0 && i < addState.Length && addState[i] == CanAdd && OnAdd != null) OnAdd(i);
         };
         MouseWheel += delegate (object s, MouseEventArgs e) { ScrollBy(-e.Delta / 120.0f * 48 * u); };
     }
@@ -67,8 +69,7 @@ class PopupWindow : LayeredForm
         int msg = (int)wParam;
         if (nCode >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) // WM_LBUTTONDOWN / RBUTTONDOWN / MBUTTONDOWN
         {
-            var info = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
-            if (!pinned.Contains(info.pt.x, info.pt.y)) BeginInvoke(new Action(delegate { HideWindow(); }));
+            if (!pinned.Contains(Native.HookPoint(lParam))) BeginInvoke(new Action(delegate { HideWindow(); }));
         }
         return Native.CallNextHookEx(clickHook, nCode, wParam, lParam);
     }
@@ -76,7 +77,7 @@ class PopupWindow : LayeredForm
     void Pin(Rectangle bounds)
     {
         pinned = bounds;
-        if (clickHook == IntPtr.Zero) clickHook = Native.SetWindowsHookEx(14, clickProc, Native.GetModuleHandle(null), 0); // WH_MOUSE_LL
+        if (clickHook == IntPtr.Zero) clickHook = Native.HookMouse(clickProc);
     }
 
     void Unpin()
@@ -85,7 +86,7 @@ class PopupWindow : LayeredForm
     }
 
     /// <summary>True while a lookup popup is up and this screen point is on it (the hover layer ignores boxes under it).</summary>
-    public bool Covers(Point p) { return clickHook != IntPtr.Zero && pinned.Contains(p); }
+    public bool Covers(Point p) { return Showing && pinned.Contains(p); }
 
     /// <summary>True while a lookup popup is up.</summary>
     public bool Showing { get { return clickHook != IntPtr.Zero; } }
@@ -95,7 +96,7 @@ class PopupWindow : LayeredForm
     /// <summary>Hides the popup and stops watching for clicks.</summary>
     public new void HideWindow()
     {
-        bool was = clickHook != IntPtr.Zero;
+        bool was = Showing;
         Unpin();
         base.HideWindow();
         if (was && OnDismissed != null) OnDismissed();
@@ -105,29 +106,26 @@ class PopupWindow : LayeredForm
     public void ShowToast(string msg, Point at)
     {
         Unpin(); // a toast replaces any popup and goes away by itself
-        P = Theme.Current();
+        pal = Theme.Current();
         float k = Gfx.Ui();
         using (var font = new Font(UiFont, 13 * k, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp))
         {
-            var size = g.MeasureString(msg, font, 100000, sfLine);
+            SizeF size;
+            using (var tmp = new Bitmap(1, 1))
+            using (var g = Graphics.FromImage(tmp)) size = LineSize(g, msg, font);
             int off = (int)(3 * k), w = (int)(size.Width + 32 * k) + off, h = (int)(size.Height + 16 * k) + off;
             using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
-            using (var gg = Graphics.FromImage(bmp))
+            using (var g = Gfx.Canvas(bmp))
             {
-                gg.SmoothingMode = SmoothingMode.AntiAlias;
-                gg.Clear(Color.Transparent);
                 var box = new RectangleF(0, 0, w - off, h - off);
-                using (var sh = new SolidBrush(P.Shadow)) using (var p = Gfx.Rounded(new RectangleF(off, off, box.Width, box.Height), 2 * k)) gg.FillPath(sh, p);
-                using (var bg = new SolidBrush(P.ToastBg)) using (var p = Gfx.Rounded(box, 2 * k)) gg.FillPath(bg, p);
-                using (var edge = new Pen(P.Line, 1)) using (var p = Gfx.Rounded(new RectangleF(0.5f, 0.5f, box.Width - 1, box.Height - 1), 2 * k)) gg.DrawPath(edge, p);
-                gg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                using (var fg = new SolidBrush(P.ToastFg)) gg.DrawString(msg, font, fg, 16 * k, 8 * k, sfLine);
+                Gfx.FillRounded(g, pal.Shadow, new RectangleF(off, off, box.Width, box.Height), 2 * k);
+                Gfx.FillRounded(g, pal.ToastBg, box, 2 * k);
+                Gfx.DrawRounded(g, pal.Line, new RectangleF(0.5f, 0.5f, box.Width - 1, box.Height - 1), 2 * k);
+                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                using (var fg = new SolidBrush(pal.ToastFg)) g.DrawString(msg, font, fg, 16 * k, 8 * k, sfLine);
                 Present(bmp, at.X, at.Y);
             }
         }
-        toastTimer.Interval = 1800;
         toastTimer.Stop();
         toastTimer.Start();
     }
@@ -136,16 +134,15 @@ class PopupWindow : LayeredForm
     public void ShowEntries(List<Dictionary<string, object>> list, Rectangle anchor, Rectangle screen)
     {
         toastTimer.Stop();
-        P = Theme.Current();
+        pal = Theme.Current();
         entries = list;
         u = Gfx.Ui();
         shadow = (int)(8 * u);
         cardW = (int)(Math.Max(400, Math.Min(560, screen.Width / u * 0.28)) * u);
         MakeFonts();
-        AddState = new int[entries.Count]; // a fresh lookup: every button starts as "can add"
-        AddError = new string[entries.Count];
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp)) contentH = PaintContent(g, false);
+        addState = new int[entries.Count]; // a fresh lookup: every button starts as CanAdd
+        addError = new string[entries.Count];
+        contentH = MeasureContent();
         int maxH = (int)(screen.Height * 0.6);
         string capH = Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
         if (capH != null) maxH = (int)(int.Parse(capH) * u);
@@ -157,23 +154,19 @@ class PopupWindow : LayeredForm
         placedAbove = below < useful && above > below;
         anchorEdge = placedAbove ? anchor.Top - gap : anchor.Bottom + gap;
         popupMaxH = Math.Max((int)(60 * u), Math.Min(maxH, placedAbove ? above : below));
-        viewH = Math.Min(contentH, popupMaxH);
         scrollY = 0; hoverButton = -1; Cursor = Cursors.Default;
-        int x = Math.Max(screen.Left + 8, Math.Min(anchor.Left, screen.Right - cardW - 8));
-        cardOrigin = new Point(x, placedAbove ? anchorEdge - viewH : anchorEdge);
-        int y = cardOrigin.Y;
-        Compose();
-        Pin(new Rectangle(x, y, cardW, viewH));
+        cardOrigin = new Point(Math.Max(screen.Left + 8, Math.Min(anchor.Left, screen.Right - cardW - 8)), anchorEdge);
+        Place();
         if (Environment.GetEnvironmentVariable("BLUEBERRY_DEBUG_CAPTURE") != null)
-            Console.Error.WriteLine("popup: " + entries.Count + " entries, card " + cardW + "x" + viewH + " (content " + contentH + ") at " + x + "," + y + ", ui " + u);
+            Console.Error.WriteLine("popup: " + entries.Count + " entries, card " + cardW + "x" + viewH + " (content " + contentH + ") at " + cardOrigin.X + "," + cardOrigin.Y + ", ui " + u);
     }
 
     /// <summary>Change one entry's add button (adding, added, failed) and redraw. A failure message takes a line under the entry.</summary>
     public void SetAddState(int i, int state, string error)
     {
-        if (i < 0 || i >= AddState.Length) return;
-        AddState[i] = state;
-        AddError[i] = error;
+        if (i < 0 || i >= addState.Length) return;
+        addState[i] = state;
+        addError[i] = error;
         Relayout();
     }
 
@@ -182,22 +175,39 @@ class PopupWindow : LayeredForm
     {
         bool changed = false;
         foreach (var en in entries)
-            if (Str(en, "term") == term && Str(en, "reading") == reading) { en["seen"] = count; changed = true; }
+            if (Dict.Str(en, "term") == term && Dict.Str(en, "reading") == reading) { en["seen"] = count; changed = true; }
         if (changed) Relayout();
     }
 
     /// <summary>Re-measure the content after a change and redraw the visible popup (no-op when it is not up).</summary>
     void Relayout()
     {
-        if (clickHook == IntPtr.Zero) return;
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp)) contentH = PaintContent(g, false);
+        if (!Showing) return;
+        contentH = MeasureContent();
+        Place();
+    }
+
+    /// <summary>
+    /// Size the card to its content (up to popupMaxH; it scrolls past that), keep it against the word (above it, it grows
+    /// upwards, away from the word), watch for the click that dismisses it, and draw it.
+    /// </summary>
+    void Place()
+    {
         viewH = Math.Min(contentH, popupMaxH);
         scrollY = Math.Min(scrollY, Math.Max(0, contentH - viewH));
-        if (placedAbove) cardOrigin = new Point(cardOrigin.X, anchorEdge - viewH); // grow upwards, away from the word
-        pinned = new Rectangle(cardOrigin.X, cardOrigin.Y, cardW, viewH);
+        cardOrigin = new Point(cardOrigin.X, placedAbove ? anchorEdge - viewH : anchorEdge);
+        Pin(new Rectangle(cardOrigin, new Size(cardW, viewH)));
         Compose();
     }
+
+    int MeasureContent()
+    {
+        using (var tmp = new Bitmap(1, 1))
+        using (var g = Graphics.FromImage(tmp)) return PaintContent(g, false);
+    }
+
+    /// <summary>The size of one unwrapped line of text.</summary>
+    SizeF LineSize(Graphics g, string s, Font f) { return g.MeasureString(s, f, 100000, sfLine); }
 
     void MakeFonts()
     {
@@ -215,7 +225,7 @@ class PopupWindow : LayeredForm
     {
         int max = Math.Max(0, contentH - viewH);
         int next = Math.Max(0, Math.Min(max, (int)(scrollY + dy)));
-        if (next == scrollY || clickHook == IntPtr.Zero) return;
+        if (next == scrollY || !Showing) return;
         scrollY = next;
         Compose();
     }
@@ -230,7 +240,7 @@ class PopupWindow : LayeredForm
     void HoverAt(int cx, int cy)
     {
         int i = ButtonAt(cx, cy);
-        Cursor = i >= 0 && i < AddState.Length && AddState[i] == 0 ? Cursors.Hand : Cursors.Default;
+        Cursor = i >= 0 && i < addState.Length && addState[i] == CanAdd ? Cursors.Hand : Cursors.Default;
         if (i == hoverButton) return;
         hoverButton = i;
         Compose();
@@ -241,15 +251,13 @@ class PopupWindow : LayeredForm
     {
         int W = cardW + 2 * shadow, H = viewH + 2 * shadow;
         using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppPArgb))
-        using (var g = Graphics.FromImage(bmp))
+        using (var g = Gfx.Canvas(bmp))
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
             float off = 3 * u, rad = 2 * u;
             var card = new RectangleF(shadow, shadow, cardW, viewH);
-            using (var sh = new SolidBrush(P.Shadow)) using (var p = Gfx.Rounded(new RectangleF(card.X + off, card.Y + off, card.Width, card.Height), rad)) g.FillPath(sh, p);
+            Gfx.FillRounded(g, pal.Shadow, new RectangleF(card.X + off, card.Y + off, card.Width, card.Height), rad);
             using (var body = Gfx.Rounded(card, rad))
-            using (var page = new SolidBrush(P.Page))
+            using (var page = new SolidBrush(pal.Page))
             {
                 g.FillPath(page, body);
                 g.SetClip(body);
@@ -257,13 +265,13 @@ class PopupWindow : LayeredForm
                 PaintContent(g, true);
                 g.ResetTransform();
                 g.ResetClip();
-                using (var edge = new Pen(P.Line, 1)) g.DrawPath(edge, body);
+                using (var edge = new Pen(pal.Line, 1)) g.DrawPath(edge, body);
             }
             if (contentH > viewH)
             {
                 float th = Math.Max(24 * u, viewH * (float)viewH / contentH);
                 float ty = shadow + scrollY * (viewH - th - 8 * u) / (contentH - viewH) + 4 * u;
-                using (var b = new SolidBrush(Color.FromArgb(150, P.Muted))) g.FillRectangle(b, shadow + cardW - 7 * u, ty, 3 * u, th);
+                using (var b = new SolidBrush(Color.FromArgb(150, pal.Muted))) g.FillRectangle(b, shadow + cardW - 7 * u, ty, 3 * u, th);
             }
             Present(bmp, cardOrigin.X - shadow, cardOrigin.Y - shadow);
         }
@@ -275,8 +283,8 @@ class PopupWindow : LayeredForm
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 4 * u;
         if (buttons.Length != entries.Count) buttons = new Rectangle[entries.Count];
-        using (var ink = new SolidBrush(P.Ink)) using (var ink2 = new SolidBrush(P.Ink2)) using (var muted = new SolidBrush(P.Muted))
-        using (var red = new SolidBrush(P.Red)) using (var rule = new Pen(P.Hair, 1))
+        using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
+        using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1))
         {
             for (int e = 0; e < entries.Count; e++)
             {
@@ -289,13 +297,13 @@ class PopupWindow : LayeredForm
                 }
                 // The headword: its reading tucked close above it (like furigana) when the two differ, and on the term's own line,
                 // to its right, how it was inflected and how often it was looked up. A single dictionary's name sits top right.
-                string term = Str(en, "term"), reading = Str(en, "reading");
+                string term = Dict.Str(en, "term"), reading = Dict.Str(en, "reading");
                 bool hasReading = reading.Length > 0 && reading != term;
-                var ts = g.MeasureString(term, fTerm, 100000, sfLine);
+                var ts = LineSize(g, term, fTerm);
                 float termW = ts.Width, termH = ts.Height, readingW = 0, readingH = 0;
                 if (hasReading)
                 {
-                    var rs = g.MeasureString(reading, fReading, 100000, sfLine);
+                    var rs = LineSize(g, reading, fReading);
                     readingW = rs.Width; readingH = rs.Height;
                 }
                 float headW = Math.Max(termW, readingW);
@@ -312,14 +320,13 @@ class PopupWindow : LayeredForm
                     if (draw) DrawAddButton(g, buttons[e], e);
                     right = buttons[e].Left - 8 * u;
                 }
-                object secsObj;
-                object[] sections = en.TryGetValue("sections", out secsObj) ? secsObj as object[] : null;
+                object[] sections = Dict.Arr(en, "sections");
                 bool merged = sections != null && sections.Length > 1; // one headword from several dictionaries
-                string dict = Str(en, "dict");
+                string dict = Dict.Str(en, "dict");
                 float dictLeft = right;
                 if (!merged && dict.Length > 0)
                 {
-                    var ds = g.MeasureString(dict, fSmall, 100000, sfLine);
+                    var ds = LineSize(g, dict, fSmall);
                     if (pad + headW + 16 * u + ds.Width < right)
                     {
                         dictLeft = right - ds.Width;
@@ -328,7 +335,7 @@ class PopupWindow : LayeredForm
                 }
 
                 string how = Reasons(en);
-                int seen = Num(en, "seen");
+                int seen = Dict.Num(en, "seen");
                 float metaW = MetaWidth(g, how, seen);
                 float metaX = pad + headW + 12 * u;
                 // Without a reading the term row is also the dictionary label's row, so keep clear of the label.
@@ -341,10 +348,10 @@ class PopupWindow : LayeredForm
                     if (draw) DrawMeta(g, how, seen, pad, y + 2 * u, muted, ink);
                     y += 20 * u;
                 }
-                if (e < AddState.Length && AddState[e] == 3 && !string.IsNullOrEmpty(AddError[e]))
+                if (e < addState.Length && addState[e] == AddFailed && !string.IsNullOrEmpty(addError[e]))
                 {
-                    var es = g.MeasureString(AddError[e], fSmall, (int)(inner - 34 * u), sfWrap);
-                    if (draw) g.DrawString(AddError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4), sfWrap);
+                    var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
+                    if (draw) g.DrawString(addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
                     y += es.Height + 4 * u;
                 }
                 y += 2 * u;
@@ -356,15 +363,15 @@ class PopupWindow : LayeredForm
                     {
                         var sec = so as Dictionary<string, object>;
                         if (sec == null) continue;
-                        y = PaintSectionLabel(g, Str(sec, "dict"), y, pad, inner, draw);
-                        object sg;
-                        if (sec.TryGetValue("glosses", out sg) && sg is object[]) y = PaintSenses(g, (object[])sg, y, pad, inner, draw, muted, ink2);
+                        y = PaintSectionLabel(g, Dict.Str(sec, "dict"), y, pad, inner, draw);
+                        object[] sg = Dict.Arr(sec, "glosses");
+                        if (sg != null) y = PaintSenses(g, sg, y, pad, inner, draw, muted, ink2);
                     }
                 }
                 else
                 {
-                    object gl;
-                    if (en.TryGetValue("glosses", out gl) && gl is object[]) y = PaintSenses(g, (object[])gl, y, pad, inner, draw, muted, ink2);
+                    object[] gl = Dict.Arr(en, "glosses");
+                    if (gl != null) y = PaintSenses(g, gl, y, pad, inner, draw, muted, ink2);
                 }
                 y += 4 * u;
             }
@@ -376,11 +383,11 @@ class PopupWindow : LayeredForm
     float MetaWidth(Graphics g, string how, int seen)
     {
         float w = 0;
-        if (how.Length > 0) w += g.MeasureString(how, fSmallItalic, 100000, sfLine).Width;
+        if (how.Length > 0) w += LineSize(g, how, fSmallItalic).Width;
         if (seen > 0)
         {
             if (w > 0) w += 14 * u;
-            w += g.MeasureString("Looked up", fSmall, 100000, sfLine).Width + 5 * u + g.MeasureString(seen + "×", fSmallBold, 100000, sfLine).Width;
+            w += LineSize(g, "Looked up", fSmall).Width + 5 * u + LineSize(g, seen + "×", fSmallBold).Width;
         }
         return w;
     }
@@ -390,12 +397,12 @@ class PopupWindow : LayeredForm
         if (how.Length > 0)
         {
             g.DrawString(how, fSmallItalic, muted, x, y, sfLine);
-            x += g.MeasureString(how, fSmallItalic, 100000, sfLine).Width + 14 * u;
+            x += LineSize(g, how, fSmallItalic).Width + 14 * u;
         }
         if (seen > 0)
         {
             g.DrawString("Looked up", fSmall, muted, x, y, sfLine);
-            x += g.MeasureString("Looked up", fSmall, 100000, sfLine).Width + 5 * u;
+            x += LineSize(g, "Looked up", fSmall).Width + 5 * u;
             g.DrawString(seen + "×", fSmallBold, ink, x, y - 1 * u, sfLine);
         }
     }
@@ -407,9 +414,9 @@ class PopupWindow : LayeredForm
         float h = 20 * u;
         if (draw)
         {
-            using (var band = new SolidBrush(Color.FromArgb(P == Palette.Dark ? 24 : 16, P.Ink))) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
-            using (var bar = new SolidBrush(P.Line)) g.FillRectangle(bar, pad - 6 * u, y, 2 * u, h);
-            using (var text = new SolidBrush(P.Ink2)) g.DrawString(name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
+            using (var band = new SolidBrush(Color.FromArgb(pal == Palette.Dark ? 24 : 16, pal.Ink))) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
+            using (var bar = new SolidBrush(pal.Line)) g.FillRectangle(bar, pad - 6 * u, y, 2 * u, h);
+            using (var text = new SolidBrush(pal.Ink2)) g.DrawString(name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
         }
         return y + h + 4 * u;
     }
@@ -437,18 +444,13 @@ class PopupWindow : LayeredForm
                 {
                     string tag;
                     Color c = Palette.TagKind(raw, out tag);
-                    var tsz = g.MeasureString(tag, fTag, 100000, sfLine);
+                    var tsz = LineSize(g, tag, fTag);
                     float chipW = tsz.Width + 10 * u;
                     if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
                     if (draw)
                     {
-                        using (var p = Gfx.Rounded(new RectangleF(cx, y + 2 * u, chipW, 16 * u), 2 * u))
-                        using (var fill = new SolidBrush(c))
-                        using (var label = new SolidBrush(Palette.OnTag))
-                        {
-                            g.FillPath(fill, p);
-                            g.DrawString(tag, fTag, label, cx + 5 * u, y + 3 * u, sfLine);
-                        }
+                        Gfx.FillRounded(g, c, new RectangleF(cx, y + 2 * u, chipW, 16 * u), 2 * u);
+                        using (var label = new SolidBrush(Palette.OnTag)) g.DrawString(tag, fTag, label, cx + 5 * u, y + 3 * u, sfLine);
                     }
                     cx += chipW + 6 * u;
                 }
@@ -468,40 +470,29 @@ class PopupWindow : LayeredForm
     /// <summary>A square key: "+" to add, a spinner while adding, a tick once it is in Anki, a cross if it failed.</summary>
     void DrawAddButton(Graphics g, Rectangle r, int i)
     {
-        int state = i < AddState.Length ? AddState[i] : 0;
-        bool hover = i == hoverButton && state == 0;
-        Color edge = state == 1 ? P.Ok : state == 3 ? P.Red : P.Line;
-        Color glyph = state == 1 ? P.Ok : state == 3 ? P.Red : hover ? P.Page : P.Ink;
-        using (var p = Gfx.Rounded(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 2 * u))
-        {
-            using (var b = new SolidBrush(hover ? P.Ink : P.Page)) g.FillPath(b, p);
-            using (var pen = new Pen(edge, 1)) g.DrawPath(pen, p);
-        }
+        int state = i < addState.Length ? addState[i] : CanAdd;
+        bool hover = i == hoverButton && state == CanAdd;
+        Color edge = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : pal.Line;
+        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hover ? pal.Page : pal.Ink;
+        var key = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
+        Gfx.FillRounded(g, hover ? pal.Ink : pal.Page, key, 2 * u);
+        Gfx.DrawRounded(g, edge, key, 2 * u);
         using (var pen = new Pen(glyph, Math.Max(1.5f, 1.8f * u)) { StartCap = LineCap.Square, EndCap = LineCap.Square, LineJoin = LineJoin.Miter })
         {
             float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, k = 5.5f * u;
-            if (state == 1) { g.DrawLines(pen, new PointF[] { new PointF(cx - k * 0.8f, cy), new PointF(cx - k * 0.2f, cy + k * 0.6f), new PointF(cx + k * 0.9f, cy - k * 0.6f) }); }
-            else if (state == 2) { g.DrawArc(pen, cx - k * 0.8f, cy - k * 0.8f, k * 1.6f, k * 1.6f, 0, 270); }
-            else if (state == 3) { g.DrawLine(pen, cx - k * 0.6f, cy - k * 0.6f, cx + k * 0.6f, cy + k * 0.6f); g.DrawLine(pen, cx + k * 0.6f, cy - k * 0.6f, cx - k * 0.6f, cy + k * 0.6f); }
+            if (state == InAnki) { g.DrawLines(pen, new PointF[] { new PointF(cx - k * 0.8f, cy), new PointF(cx - k * 0.2f, cy + k * 0.6f), new PointF(cx + k * 0.9f, cy - k * 0.6f) }); }
+            else if (state == Adding) { g.DrawArc(pen, cx - k * 0.8f, cy - k * 0.8f, k * 1.6f, k * 1.6f, 0, 270); }
+            else if (state == AddFailed) { g.DrawLine(pen, cx - k * 0.6f, cy - k * 0.6f, cx + k * 0.6f, cy + k * 0.6f); g.DrawLine(pen, cx + k * 0.6f, cy - k * 0.6f, cx - k * 0.6f, cy + k * 0.6f); }
             else { g.DrawLine(pen, cx - k, cy, cx + k, cy); g.DrawLine(pen, cx, cy - k, cx, cy + k); }
         }
     }
 
     static string Reasons(Dictionary<string, object> e)
     {
-        object v;
-        if (!e.TryGetValue("reasons", out v) || !(v is object[])) return "";
+        object[] reasons = Dict.Arr(e, "reasons");
+        if (reasons == null) return "";
         var parts = new List<string>();
-        foreach (object o in (object[])v) parts.Add(o == null ? "" : o.ToString());
+        foreach (object o in reasons) parts.Add(o == null ? "" : o.ToString());
         return string.Join(" ← ", parts.ToArray());
     }
-
-    static int Num(Dictionary<string, object> d, string k)
-    {
-        object v;
-        if (!d.TryGetValue(k, out v) || v == null) return 0;
-        try { return Convert.ToInt32(v); } catch (Exception) { return 0; }
-    }
-
-    static string Str(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? v.ToString() : ""; }
 }

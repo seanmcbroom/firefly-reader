@@ -70,9 +70,11 @@ Filename: "{app}\Blueberry.exe"; Parameters: "--quit"; Flags: runhidden waitunti
 // Before upgrading, ask a running Blueberry to quit and wait for it (it flushes the lookup history and stops the overlay).
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
+  Exe: String;
   Code: Integer;
 begin
-  if FileExists(ExpandConstant('{app}\Blueberry.exe')) then
-    Exec(ExpandConstant('{app}\Blueberry.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exe := ExpandConstant('{app}\Blueberry.exe');
+  if FileExists(Exe) then
+    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;
