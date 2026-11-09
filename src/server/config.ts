@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  DEFAULT_DICT_SETTINGS, DEFAULT_HOTKEYS, type AnkiConfig, type DictSettings, type FreeCursorMode, type Hotkeys, type OcrDevice,
-  type OcrEngineName, type ThemeMode,
+  DEFAULT_DICT_SETTINGS, DEFAULT_HOTKEYS, type AnkiConfig, type DictPref, type DictSettings, type FreeCursorMode, type Hotkeys,
+  type OcrDevice, type OcrEngineName, type ThemeMode,
 } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
@@ -33,6 +33,8 @@ export interface Config {
   readHeight: number;
   /** The dictionary popups: what they show of a Jitendex entry (examples, forms), their size and how many words they list. */
   dictionary: DictSettings;
+  /** The installed dictionaries' order (zip names, first shown first) and which are on. A zip not listed is on and comes last. */
+  dicts: DictPref[];
 }
 
 const DEFAULTS: Config = {
@@ -47,6 +49,7 @@ const DEFAULTS: Config = {
   freeCursor: 'auto',
   readHeight: 0,
   dictionary: DEFAULT_DICT_SETTINGS,
+  dicts: [],
   describe: {
     model: 'claude-opus-5-5',
     effort: 'low',

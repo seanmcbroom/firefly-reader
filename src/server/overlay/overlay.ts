@@ -166,7 +166,9 @@ export class Overlay {
         if (out.text) this.#lastText = out.text; // context for Describe
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
-          this.#send({ type: 'toast', msg: 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.' });
+          this.#send({ type: 'toast', msg: dict.installedCount
+            ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Yomiberry window.'
+            : 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.' });
         }
         this.#send({ type: 'boxes', scale: m.scale, seq: m.seq, lines: out.boxes.map((l) => ({ chars: l.chars })) });
         return;
@@ -175,7 +177,7 @@ export class Overlay {
         // `exact` (with an optional `reading`) is a click on a cross-reference in the popup; `ref` is echoed back for it.
         const reading = typeof m.reading === 'string' && m.reading ? m.reading : undefined;
         const res = m.exact ? dict.lookupExact(String(m.q), reading) : dict.lookup(String(m.q));
-        // Same headword and reading in several dictionaries: one entry with a section per dictionary.
+        // Same headword and reading in several dictionaries: one entry with a section per dictionary, in the panel's order.
         const entries = mergeByHeadword(trimForDisplay(lookups.annotate(res.entries), config.dictionary)).slice(0, config.dictionary.entries);
         this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries, ...(m.ref ? { ref: true } : {}) });
         return;

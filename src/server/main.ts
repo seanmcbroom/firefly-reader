@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
-import { loadConfig } from './config.ts';
+import { loadConfig, updateConfig } from './config.ts';
 import { ApiKeyStore } from './describe/api-key.ts';
 import { describeRoutes } from './describe/routes.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
@@ -40,8 +40,10 @@ const events = new Events();
 
 const dict = new Dictionary(path.join(DATA, 'dict'));
 dict.onChange = (error) => events.emit({ type: 'dict', ...dict.list(), ...(error ? { error } : {}) });
-void dict.loadDir().then(() => {
-  if (!dict.loaded) console.log('[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app');
+dict.onPrefs = (dicts) => updateConfig(config, DATA, { dicts });
+void dict.loadDir(config.dicts).then(() => {
+  if (!dict.installedCount) console.log('[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app');
+  else if (!dict.loaded) console.log('[dict] every dictionary is turned off: turn one on in the Dictionaries panel');
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 const anki = new Anki(() => config.anki);

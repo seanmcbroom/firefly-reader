@@ -413,6 +413,19 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .dictname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .dictname > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dictrow .muted { padding: 0; font-size: 12px; white-space: nowrap; }
+/* An installed dictionary: its on/off switch, its name (cut short if need be) with ↑ ↓ on the right, its size with Update /
+   Remove below them, its credits under all that. One that is off reads muted. */
+.dictrow.item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.dictrow.item .dictname { display: contents; }
+.dictrow.item .dicton { grid-area: 1 / 1; margin: 0; accent-color: var(--ink); }
+.dictrow.item .dictname > span:first-child { grid-area: 1 / 2; }
+.dictrow.item .dictname > .muted { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; }
+.dictrow.item .dictmove { grid-area: 1 / 3; justify-self: end; display: inline-flex; }
+.dictrow.item .dictacts { grid-area: 2 / 3; justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
+.dictrow.item .credits { grid-area: 3 / 2 / 4 / 4; }
+.dictrow.off .dictname > span:first-child { color: var(--muted); }
+.dictmove .btn { min-width: 26px; padding-inline: 4px; }
+#dict-order-note { margin: 8px 0 0; padding: 0 4px; font-size: 12px; }
 .credits { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
 .credits summary { width: max-content; cursor: pointer; }
 .credits summary:hover { color: var(--ink); }

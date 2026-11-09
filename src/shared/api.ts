@@ -10,9 +10,14 @@ export interface StatusResponse {
 
 /**
  * An installed dictionary. `id` is its zip file name inside dict/. `revision` and `attribution` come from the zip's index.json;
- * `updatable` is true when it names a URL to check for a newer revision (Jitendex does).
+ * `updatable` is true when it names a URL to check for a newer revision (Jitendex does). `enabled` is false when it is turned
+ * off: then it is not loaded and lookups skip it.
  */
-export interface DictInfo { id: string; title: string; entries: number; revision?: string; attribution?: string; updatable: boolean }
+export interface DictInfo {
+  id: string; title: string; entries: number; revision?: string; attribution?: string; updatable: boolean; enabled: boolean;
+}
+/** One dictionary's place in the Dictionaries panel's order (config.json `dicts`), and whether it is on. */
+export interface DictPref { id: string; enabled: boolean }
 /** A dictionary being downloaded, or having its cache built from a freshly added zip. */
 export interface DictBuild { id: string; pct: number; stage: 'download' | 'build' }
 export interface DictsResponse { items: DictInfo[]; building: DictBuild[] }

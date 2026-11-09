@@ -1,9 +1,9 @@
-// Dictionaries: list, add (upload a Yomitan zip, or download Jitendex), update, remove, the popups' settings (what they show,
-// their size), and lookups.
+// Dictionaries: list, add (upload a Yomitan zip, or download Jitendex), update, order and turn on/off, remove, the popups'
+// settings (what they show, their size), and lookups.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { JITENDEX_ID, type DictSettings, type DictUpdateResponse, type PopupWidth } from '../../shared/api.ts';
+import { JITENDEX_ID, type DictPref, type DictSettings, type DictUpdateResponse, type PopupWidth } from '../../shared/api.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
@@ -32,6 +32,9 @@ function zipFileName(raw: string): string | null {
 /** The popup's number settings and their allowed ranges (the page offers a few steps inside them). */
 const NUMBER_SETTINGS = [['textSize', 50, 200], ['maxHeight', 20, 95], ['entries', 1, 10]] as const;
 const POPUP_WIDTHS: PopupWidth[] = ['narrow', 'normal', 'wide'];
+
+const isPref = (p: unknown): p is DictPref =>
+  typeof p === 'object' && p !== null && typeof (p as DictPref).id === 'string' && typeof (p as DictPref).enabled === 'boolean';
 
 export const dictionaryRoutes: Routes = {
   'GET /api/dicts': ({ dict }, _req, res) => json(res, 200, dict.list()),
@@ -81,6 +84,21 @@ export const dictionaryRoutes: Routes = {
       console.log(`[dict] updating ${id} from ${source.revision} to ${latest.revision}`);
       dict.download(id, download).catch((e: unknown) => console.error(`[dict] update of ${id} failed: ${(e as Error).message}`));
     }
+  },
+
+  // The panel's order and on/off switches: { dicts: [{ id, enabled }, …] }, first shown first. A dictionary turned off is
+  // unloaded; one turned on loads again (progress as `dict` events).
+  'POST /api/dicts/order': async ({ dict }, req, res) => {
+    const b = await readJson<{ dicts?: unknown }>(req);
+    if (!Array.isArray(b.dicts) || !b.dicts.every((p: unknown) => isPref(p))) {
+      return json(res, 400, { error: 'dicts must be a list of { id, enabled }' });
+    }
+    const wanted = b.dicts;
+    const current = new Map(dict.items().map((d) => [d.id, d.enabled]));
+    const busy = wanted.find((p) => current.has(p.id) && current.get(p.id) !== p.enabled && dict.isBuilding(p.id));
+    if (busy) return json(res, 409, { error: `${busy.id} is still loading. Try again when it is done.` });
+    dict.arrange(wanted);
+    json(res, 200, dict.list());
   },
 
   'DELETE /api/dicts': ({ dict }, _req, res, url) => {
