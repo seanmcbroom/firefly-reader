@@ -11,6 +11,7 @@
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
 //   -> server: {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
+//              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
 //              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
@@ -61,6 +62,7 @@ static partial class Program
     static int readHeight = 0;
     static IntPtr gameWindow = IntPtr.Zero;
     static int ocrSeq; // each read gets a number; a result from an earlier press is ignored
+    static int boxesSeq; // the read whose boxes arrived last: released before then, a read is told to stop
 
     [STAThread]
     static void Main()

@@ -27,15 +27,19 @@ const REC_W = 960, REC_H = 32, REC_THRESHOLD = 0.1; // recognizer input and the 
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
+// Line pieces per recognizer run: measured 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
+const REC_BATCH = 8;
 
 interface Sessions { ort: OrtModule; det: OrtSession; rec: OrtSession }
 interface LineBox { x1: number; y1: number; x2: number; y2: number }
 
-/** Run a MeikiOCR model on a CHW float32 image of w x h (both models take the image plus its size). */
-function infer(ort: OrtModule, session: OrtSession, image: Float32Array, w: number, h: number): Promise<Record<string, OrtTensor>> {
+/** Run a MeikiOCR model on `n` CHW float32 images of w x h (both models take the images plus their size; batches work). */
+function infer(ort: OrtModule, session: OrtSession, image: Float32Array, w: number, h: number, n = 1): Promise<Record<string, OrtTensor>> {
+  const sizes = new BigInt64Array(n * 2);
+  for (let i = 0; i < n; i++) { sizes[i * 2] = BigInt(w); sizes[i * 2 + 1] = BigInt(h); }
   return session.run({
-    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [1, 3, h, w]),
-    [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', BigInt64Array.from([BigInt(w), BigInt(h)]), [1, 2]),
+    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [n, 3, h, w]),
+    [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', sizes, [n, 2]),
   });
 }
 
@@ -193,11 +197,38 @@ export class MeikiOcr implements OcrEngine {
       }
       lines.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
 
-      const result: OcrLine[] = [];
-      for (const l of lines) {
-        const chars = await this.#readLine(ort, rec, img, l);
-        if (chars.length) result.push({ text: chars.map((c) => c.c).join(''), chars });
+      // Every line's pieces go through the recognizer REC_BATCH at a time (much cheaper per line than one by one). A released
+      // key stops the read between batches.
+      const pieces = lines.flatMap((l, li) => planPieces(l, li));
+      const found: Found[][] = lines.map(() => []);
+      const size = 3 * REC_H * REC_W;
+      for (let b = 0; b < pieces.length; b += REC_BATCH) {
+        if (signal?.aborted) return { error: CANCELLED };
+        const batch = pieces.slice(b, b + REC_BATCH);
+        const input = new Float32Array(batch.length * size);
+        batch.forEach((p, i) => {
+          const l = lines[p.line] as LineBox;
+          resizeInto(input, REC_W, REC_H, img, p.x1, l.y1, p.cw, l.y2 - l.y1, p.nw, p.nh, 0, 0, i * size);
+        });
+        const out = await infer(ort, rec, input, REC_W, REC_H, batch.length);
+        const labels = out[rec.outputNames[0] ?? 'char_codes'];
+        const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
+        const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
+        const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48)
+        batch.forEach((p, i) => {
+          for (let k = 0; k < per; k++) {
+            const j = i * per + k, conf = Number(scores[j]);
+            if (!(conf >= REC_THRESHOLD)) continue;
+            const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw, z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
+            found[p.line]?.push({ c: String.fromCodePoint(Number(labels?.data[j])), x1: p.x1 + a, x2: p.x1 + z, conf });
+          }
+        });
       }
+      const result: OcrLine[] = [];
+      lines.forEach((l, li) => {
+        const chars = lineChars(l, found[li] ?? []);
+        if (chars.length) result.push({ text: chars.map((c) => c.c).join(''), chars });
+      });
       const engineMs = Date.now() - e0;
       const texts = result.map((l) => l.text);
       return {
@@ -209,43 +240,40 @@ export class MeikiOcr implements OcrEngine {
     }
   }
 
-  /** Read one detected text line. Long lines are cut into overlapping pieces; characters are merged back into line coordinates. */
-  async #readLine(ort: OrtModule, rec: OrtSession, img: Raster, l: LineBox): Promise<OcrChar[]> {
-    const w = l.x2 - l.x1, h = l.y2 - l.y1;
-    const pieces = Math.max(1, Math.ceil(w / (h * MAX_CHARS)));
-    const step = w / pieces, overlap = h * 0.5;
-    const found: Found[] = [];
-    for (let k = 0; k < pieces; k++) {
-      const x1 = Math.max(l.x1, Math.floor(l.x1 + k * step - (k ? overlap : 0)));
-      const x2 = Math.min(l.x2, Math.ceil(l.x1 + (k + 1) * step + (k < pieces - 1 ? overlap : 0)));
-      const cw = x2 - x1;
-      if (cw < 2) continue;
-      let nh = REC_H, nw = Math.round(cw * (REC_H / h));
-      if (nw > REC_W) { nh = Math.round(nh * (REC_W / nw)); nw = REC_W; }
-      nh = Math.max(1, Math.min(REC_H, nh));
-      nw = Math.max(1, nw);
-      const t = new Float32Array(3 * REC_H * REC_W);
-      resizeInto(t, REC_W, REC_H, img, x1, l.y1, cw, h, nw, nh);
-      const out = await infer(ort, rec, t, REC_W, REC_H);
-      const labels = out[rec.outputNames[0] ?? 'char_codes']?.data ?? [];
-      const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
-      const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
-      for (let i = 0; i < scores.length; i++) {
-        const conf = Number(scores[i]);
-        if (conf < REC_THRESHOLD) continue;
-        const a = (Math.min(Number(boxes[i * 4]), nw) / nw) * cw, b = (Math.min(Number(boxes[i * 4 + 2]), nw) / nw) * cw;
-        found.push({ c: String.fromCodePoint(Number(labels[i])), x1: x1 + a, x2: x1 + b, conf });
-      }
-    }
-    // The same character can be read twice where two pieces overlap, or twice inside one piece: keep the most confident.
-    found.sort((a, b) => b.conf - a.conf);
-    const kept: Found[] = [];
-    for (const c of found) {
-      const width = c.x2 - c.x1 + 1e-6;
-      if (!kept.some((k) => Math.max(0, Math.min(c.x2, k.x2) - Math.max(c.x1, k.x1)) / width > X_OVERLAP)) kept.push(c);
-    }
-    kept.sort((a, b) => a.x1 - b.x1);
-    // Same shape as the Windows engine's boxes: one box per character, all with the line's top and height.
-    return kept.filter((c) => c.c.trim()).map((c) => ({ c: c.c, x: Math.round(c.x1), y: l.y1, w: Math.max(1, Math.round(c.x2 - c.x1)), h }));
+}
+
+/** One recognizer input: part of a detected line (`line` indexes the lines), and the size it is scaled to inside 960x32. */
+interface Piece { line: number; x1: number; cw: number; nw: number; nh: number }
+
+/** Cut a detected line into the pieces the recognizer reads: long lines in overlapping pieces of at most MAX_CHARS. */
+function planPieces(l: LineBox, line: number): Piece[] {
+  const w = l.x2 - l.x1, h = l.y2 - l.y1;
+  const count = Math.max(1, Math.ceil(w / (h * MAX_CHARS)));
+  const step = w / count, overlap = h * 0.5;
+  const out: Piece[] = [];
+  for (let k = 0; k < count; k++) {
+    const x1 = Math.max(l.x1, Math.floor(l.x1 + k * step - (k ? overlap : 0)));
+    const x2 = Math.min(l.x2, Math.ceil(l.x1 + (k + 1) * step + (k < count - 1 ? overlap : 0)));
+    const cw = x2 - x1;
+    if (cw < 2) continue;
+    let nh = REC_H, nw = Math.round(cw * (REC_H / h));
+    if (nw > REC_W) { nh = Math.round(nh * (REC_W / nw)); nw = REC_W; }
+    out.push({ line, x1, cw, nw: Math.max(1, nw), nh: Math.max(1, Math.min(REC_H, nh)) });
   }
+  return out;
+}
+
+/** A line's characters from what its pieces found, in line coordinates. */
+function lineChars(l: LineBox, found: Found[]): OcrChar[] {
+  // The same character can be read twice where two pieces overlap, or twice inside one piece: keep the most confident.
+  found.sort((a, b) => b.conf - a.conf);
+  const kept: Found[] = [];
+  for (const c of found) {
+    const width = c.x2 - c.x1 + 1e-6;
+    if (!kept.some((k) => Math.max(0, Math.min(c.x2, k.x2) - Math.max(c.x1, k.x1)) / width > X_OVERLAP)) kept.push(c);
+  }
+  kept.sort((a, b) => a.x1 - b.x1);
+  // Same shape as the Windows engine's boxes: one box per character, all with the line's top and height.
+  const h = l.y2 - l.y1;
+  return kept.filter((c) => c.c.trim()).map((c) => ({ c: c.c, x: Math.round(c.x1), y: l.y1, w: Math.max(1, Math.round(c.x2 - c.x1)), h }));
 }

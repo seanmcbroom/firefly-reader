@@ -11,6 +11,7 @@ static partial class Program
     static void ShowBoxes(Dictionary<string, object> m)
     {
         if (m.ContainsKey("seq") && I(m["seq"]) != ocrSeq) return; // answer to an earlier press
+        boxesSeq = ocrSeq;
         double k = Convert.ToDouble(m["scale"]);
         var boxes = new List<Box>();
         int lineNo = 0;

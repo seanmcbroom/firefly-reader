@@ -14,7 +14,7 @@ import { trimForDisplay } from '../dictionary/jitendex.ts';
 import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
-import type { OcrEngine } from '../ocr/engine.ts';
+import { CANCELLED, type OcrEngine } from '../ocr/engine.ts';
 import { grayRaster, type Raster } from '../ocr/image.ts';
 import { compileOverlay, csSources } from './compile.ts';
 
@@ -52,6 +52,8 @@ export class Overlay {
   #proc: ChildProcessWithoutNullStreams | null = null;
   #lastText = '';
   #lastDictWarn = 0;
+  /** The read in flight: released before its boxes came back (ocrCancel), or replaced by a new read, it stops between batches. */
+  #reading: { seq: unknown; stop: AbortController } | null = null;
 
   constructor(deps: OverlayDeps) {
     this.#deps = deps;
@@ -144,8 +146,16 @@ export class Overlay {
           this.#send({ type: 'toast', msg: `OCR failed: ${(e as Error).message}` });
           return;
         }
-        const out = await ocr.recognize(image);
-        if (isError(out)) { this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` }); return; }
+        this.#reading?.stop.abort(); // a new press: the previous read is no longer wanted
+        const reading = { seq: m.seq, stop: new AbortController() };
+        this.#reading = reading;
+        const out = await ocr.recognize(image, reading.stop.signal);
+        if (this.#reading === reading) this.#reading = null;
+        if (isError(out)) {
+          if (out.error === CANCELLED) console.log(`[overlay] read ${String(m.seq)} stopped (released or replaced)`);
+          else this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` });
+          return;
+        }
         console.log(`[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`);
         if (out.text) this.#lastText = out.text; // context for Describe
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
@@ -205,6 +215,10 @@ export class Overlay {
         }
         return;
       }
+      case 'ocrCancel':
+        // The key was released before the boxes came back: they would never be shown.
+        if (this.#reading && this.#reading.seq === m.seq) this.#reading.stop.abort();
+        return;
       case 'log':
         console.log('[overlay]', m.msg);
         return;
