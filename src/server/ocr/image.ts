@@ -1,8 +1,46 @@
 // Minimal PNG and BMP decoders (no dependencies; zlib is built in). Enough for what the app produces itself:
-// the page sends canvas PNGs (8-bit RGB/RGBA) and the Desktop helper sends 8-bit grayscale or 24-bit BMPs.
+// the page sends canvas PNGs (8-bit RGB/RGBA); the Desktop helper hands over raw 8-bit grayscale pixels (grayRaster), and
+// older helpers send 8-bit grayscale or 24-bit BMPs.
 import zlib from 'node:zlib';
 
-export interface Raster { width: number; height: number; /** RGBA, row by row from the top */ data: Uint8Array }
+/** Pixels row by row from the top: RGBA (`channels` 4) or one gray byte per pixel (`channels` 1). */
+export interface Raster { width: number; height: number; data: Uint8Array; channels: 1 | 4 }
+
+export const isRaster = (image: unknown): image is Raster =>
+  typeof image === 'object' && image !== null && !Buffer.isBuffer(image) && 'channels' in image;
+
+/** Tightly packed gray bytes (no row padding) as a raster. */
+export function grayRaster(width: number, height: number, data: Uint8Array): Raster {
+  if (data.length !== width * height) throw new Error(`expected ${width * height} gray bytes, got ${data.length}`);
+  return { width, height, data, channels: 1 };
+}
+
+/** An 8-bit palette BMP of a raster (gray kept as is, RGBA turned gray), for the Windows OCR worker. */
+export function encodeGrayBmp(img: Raster): Buffer {
+  const { width: w, height: h, data } = img;
+  const stride = (w + 3) & ~3, off = 14 + 40 + 1024;
+  const buf = Buffer.alloc(off + stride * h);
+  buf.write('BM', 0);
+  buf.writeUInt32LE(buf.length, 2);
+  buf.writeUInt32LE(off, 10);
+  buf.writeUInt32LE(40, 14);
+  buf.writeInt32LE(w, 18);
+  buf.writeInt32LE(-h, 22); // top-down rows
+  buf.writeUInt16LE(1, 26);
+  buf.writeUInt16LE(8, 28);
+  buf.writeUInt32LE(stride * h, 34);
+  buf.writeUInt32LE(256, 46);
+  for (let i = 0; i < 256; i++) buf.writeUInt32LE((i << 16) | (i << 8) | i, 54 + i * 4);
+  for (let y = 0; y < h; y++) {
+    const row = off + y * stride;
+    if (img.channels === 1) buf.set(data.subarray(y * w, y * w + w), row);
+    else for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      buf[row + x] = ((data[o] ?? 0) * 3 + (data[o + 1] ?? 0) * 6 + (data[o + 2] ?? 0)) / 10; // R, G, B as the helper weighs them
+    }
+  }
+  return buf;
+}
 
 export function decodeImage(buf: Buffer): Raster {
   if (buf.length > 8 && buf.readUInt32BE(0) === 0x89504e47) return decodePng(buf);
@@ -41,7 +79,7 @@ function decodeBmp(buf: Buffer): Raster {
       data[o + 3] = 255;
     }
   }
-  return { width, height, data };
+  return { width, height, data, channels: 4 };
 }
 
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
@@ -93,5 +131,5 @@ function decodePng(buf: Buffer): Raster {
     }
     prev = line;
   }
-  return { width, height, data: out };
+  return { width, height, data: out, channels: 4 };
 }

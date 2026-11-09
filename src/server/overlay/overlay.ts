@@ -15,9 +15,23 @@ import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import type { OcrEngine } from '../ocr/engine.ts';
+import { grayRaster, type Raster } from '../ocr/image.ts';
 import { compileOverlay, csSources } from './compile.ts';
 
 type Msg = Record<string, unknown> & { type: string };
+
+/** The helper's frames: %TEMP%\yomiberry-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
+const FRAME_FILE = /^yomiberry-\d+-\d+\.gray$/;
+
+/** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
+async function readFrame(file: string, w: number, h: number): Promise<Raster> {
+  if (!path.isAbsolute(file) || !FRAME_FILE.test(path.basename(file))) throw new Error('unexpected frame file');
+  try {
+    return grayRaster(w, h, await fs.promises.readFile(file));
+  } finally {
+    await fs.promises.rm(file, { force: true });
+  }
+}
 
 /** How often, at most, a read reminds you that no dictionary is installed. */
 const DICT_WARN_MS = 60_000;
@@ -123,7 +137,14 @@ export class Overlay {
     const { ocr, dict, events, config, lookups, anki, apiKey } = this.#deps;
     switch (m.type) {
       case 'ocr': {
-        const out = await ocr.recognize(String(m.img));
+        let image: string | Raster;
+        try {
+          image = typeof m.raw === 'string' ? await readFrame(m.raw, Number(m.w), Number(m.h)) : String(m.img); // `img`: an older helper's BMP
+        } catch (e) {
+          this.#send({ type: 'toast', msg: `OCR failed: ${(e as Error).message}` });
+          return;
+        }
+        const out = await ocr.recognize(image);
         if (isError(out)) { this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` }); return; }
         console.log(`[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`);
         if (out.text) this.#lastText = out.text; // context for Describe

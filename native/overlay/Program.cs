@@ -10,7 +10,8 @@
 // Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs and PopupWindow.Senses.cs).
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
-//   -> server: {type:"ocr",img,scale,seq} {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
+//   -> server: {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
+//              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
@@ -91,6 +92,7 @@ static partial class Program
         };
         seenTimer = new Timer { Interval = 700 };
         seenTimer.Tick += delegate { seenTimer.Stop(); ReportSeen(); };
+        CleanReadFiles();
         Send("ready");
 
         var reader = new Thread(ReadLoop) { IsBackground = true };

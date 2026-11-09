@@ -9,8 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
-import type { OcrEngine } from './engine.ts';
-import { decodeImage, type Raster } from './image.ts';
+import { CANCELLED, type OcrEngine } from './engine.ts';
+import { decodeImage, isRaster, type Raster } from './image.ts';
 
 export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;
 
@@ -53,9 +53,12 @@ export function meikiInstalled(dir: string): boolean {
   return Object.values(MEIKI_FILES).every((f) => fs.existsSync(path.join(dir, f)));
 }
 
-/** Bilinear resample of a source rectangle into a CHW float32 tensor (B, G, R planes, 0..1), the way OpenCV's INTER_LINEAR does. */
-function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, rx: number, ry: number, rw: number, rh: number, dw: number, dh: number, ox = 0, oy = 0): void {
-  const { width: sw, height: sh, data } = img;
+/**
+ * Bilinear resample of a source rectangle into a CHW float32 tensor (B, G, R planes, 0..1), the way OpenCV's INTER_LINEAR does.
+ * A gray raster puts the same value in all three planes. `base` is where the image starts in `out` (one image of a batch).
+ */
+function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, rx: number, ry: number, rw: number, rh: number, dw: number, dh: number, ox = 0, oy = 0, base = 0): void {
+  const { width: sw, height: sh, data, channels: n } = img;
   const plane = outW * outH;
   for (let y = 0; y < dh; y++) {
     const fy = Math.min(sh - 1, Math.max(0, ry + ((y + 0.5) * rh) / dh - 0.5));
@@ -63,12 +66,19 @@ function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, 
     for (let x = 0; x < dw; x++) {
       const fx = Math.min(sw - 1, Math.max(0, rx + ((x + 0.5) * rw) / dw - 0.5));
       const x0 = Math.floor(fx), x1 = Math.min(sw - 1, x0 + 1), wx = fx - x0;
-      const i00 = (y0 * sw + x0) * 4, i01 = (y0 * sw + x1) * 4, i10 = (y1 * sw + x0) * 4, i11 = (y1 * sw + x1) * 4;
+      const i00 = (y0 * sw + x0) * n, i01 = (y0 * sw + x1) * n, i10 = (y1 * sw + x0) * n, i11 = (y1 * sw + x1) * n;
+      const o = base + (y + oy) * outW + x + ox;
+      if (n === 1) {
+        const top = (data[i00] ?? 0) * (1 - wx) + (data[i01] ?? 0) * wx;
+        const bottom = (data[i10] ?? 0) * (1 - wx) + (data[i11] ?? 0) * wx;
+        out[o] = out[o + plane] = out[o + 2 * plane] = (top * (1 - wy) + bottom * wy) / 255;
+        continue;
+      }
       for (let c = 0; c < 3; c++) {
         const ch = 2 - c;
         const top = (data[i00 + ch] ?? 0) * (1 - wx) + (data[i01 + ch] ?? 0) * wx;
         const bottom = (data[i10 + ch] ?? 0) * (1 - wx) + (data[i11 + ch] ?? 0) * wx;
-        out[c * plane + (y + oy) * outW + x + ox] = (top * (1 - wy) + bottom * wy) / 255;
+        out[o + c * plane] = (top * (1 - wy) + bottom * wy) / 255;
       }
     }
   }
@@ -133,18 +143,19 @@ export class MeikiOcr implements OcrEngine {
     return { ort, det, rec };
   }
 
-  recognize(image: Buffer | string): Promise<OcrResponse> {
-    const run = this.#queue.then(() => this.#recognize(image));
+  recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
+    const run = this.#queue.then(() => this.#recognize(image, signal));
     this.#queue = run.catch(() => undefined);
     return run;
   }
 
-  async #recognize(image: Buffer | string): Promise<OcrResponse> {
+  async #recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
     const t0 = Date.now();
     if (!this.#sessions) return { error: this.error ?? 'MeikiOCR is not ready' };
+    if (signal?.aborted) return { error: CANCELLED };
     try {
       const { ort, det, rec } = await this.#sessions;
-      const img = decodeImage(typeof image === 'string' ? Buffer.from(image, 'base64') : image);
+      const img = isRaster(image) ? image : decodeImage(typeof image === 'string' ? Buffer.from(image, 'base64') : image);
       const e0 = Date.now();
 
       // The detector wants 960x544. A screen is stretched to fit (as it was trained); a very wide strip would be squashed
@@ -156,9 +167,12 @@ export class MeikiOcr implements OcrEngine {
         sx = sy = Math.min(sx, sy);
         const dw = Math.max(1, Math.round(img.width * sx)), dh = Math.max(1, Math.round(img.height * sy));
         padX = Math.floor((DET_W - dw) / 2); padY = Math.floor((DET_H - dh) / 2);
-        const total = img.width * img.height, stride = Math.max(1, Math.floor(total / 4000));
+        const total = img.width * img.height, stride = Math.max(1, Math.floor(total / 4000)), n = img.channels;
         let r = 0, g = 0, b = 0, count = 0;
-        for (let p = 0; p < total; p += stride, count++) { r += img.data[p * 4 + 2] ?? 0; g += img.data[p * 4 + 1] ?? 0; b += img.data[p * 4] ?? 0; }
+        for (let p = 0; p < total; p += stride, count++) {
+          const i = p * n;
+          r += img.data[n === 1 ? i : i + 2] ?? 0; g += img.data[n === 1 ? i : i + 1] ?? 0; b += img.data[i] ?? 0;
+        }
         const plane = DET_W * DET_H;
         input.fill(r / count / 255, 0, plane); input.fill(g / count / 255, plane, 2 * plane); input.fill(b / count / 255, 2 * plane, 3 * plane);
         resizeInto(input, DET_W, DET_H, img, 0, 0, img.width, img.height, dw, dh, padX, padY);

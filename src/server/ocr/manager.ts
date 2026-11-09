@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { MeikiStatus, OcrEngineName, OcrResponse } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
 import type { OcrEngine } from './engine.ts';
+import type { Raster } from './image.ts';
 import { MEIKI_FILES, meikiInstalled, meikiRuntime, type MeikiOcr } from './meiki.ts';
 
 const HF = 'https://huggingface.co/rtr46';
@@ -39,7 +40,7 @@ export class OcrManager implements OcrEngine {
 
   start(): void { this.#current.start(); }
   stop(): void { this.#windows.stop(); this.#meiki.stop(); }
-  recognize(image: Buffer | string): Promise<OcrResponse> { return this.#current.recognize(image); }
+  recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> { return this.#current.recognize(image, signal); }
 
   /** Switch engine: stop the old one (frees its memory) and start the new one. */
   use(engine: OcrEngineName): void {

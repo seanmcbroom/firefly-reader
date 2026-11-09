@@ -100,37 +100,46 @@ static partial class Program
         if (!layer.Excluded) layer.HideWindow();
     }
 
+    static readonly int Pid = Process.GetCurrentProcess().Id;
+
     /// <summary>
-    /// Read the whole screen under the cursor. Sent as an 8-bit grayscale BMP: recognition does not need colour, it is far quicker to
-    /// write than a PNG is to compress, and it is a third of the size of a 24-bit BMP, which matters on a 2560x1440 screen.
+    /// Read the screen under the cursor (or the strip around it). The pixels go to the server as raw 8-bit grayscale (recognition
+    /// does not need colour) in a temp file it reads and deletes: no image format to write, nothing base64-encoded into a JSON line
+    /// several megabytes long, and nothing for the server to decode.
     /// </summary>
     static void DoOcr()
     {
         HideForCapture();
         var sw = Stopwatch.StartNew();
         Rectangle scr = ScreenUnderCursor();
-        // A strip around the cursor reads far faster than the whole screen: recognition time grows with the pixels.
+        // A strip around the cursor reads faster than the whole screen: fewer text lines to recognize.
         area = scr;
         if (readHeight > 0 && readHeight < scr.Height)
         {
             int top = Math.Max(scr.Top, Math.Min(Cursor.Position.Y - readHeight / 2, scr.Bottom - readHeight));
             area = new Rectangle(scr.Left, top, scr.Width, readHeight);
         }
-        using (var shot = CaptureScreen(scr))
+        var shot = CaptureScreen(scr);
+        long captured = sw.ElapsedMilliseconds;
+        if (lastShot != null) lastShot.Dispose();
+        lastShot = shot; // the card screenshot: the whole screen as it was when the key was pressed
+        byte[] gray = GrayBytes(shot, new Rectangle(area.X - scr.X, area.Y - scr.Y, area.Width, area.Height));
+        int seq = ++ocrSeq;
+        string file = Path.Combine(Path.GetTempPath(), "yomiberry-" + Pid + "-" + seq + ".gray");
+        File.WriteAllBytes(file, gray);
+        Send("log", "msg", "read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
+        Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "scale", 1, "seq", seq);
+    }
+
+    /// <summary>Remove frames a server never picked up (it deletes each one it reads), from this or an earlier run.</summary>
+    static void CleanReadFiles()
+    {
+        try
         {
-            long captured = sw.ElapsedMilliseconds;
-            if (lastShot != null) lastShot.Dispose();
-            lastShot = new Bitmap(shot); // the card screenshot: the whole screen as it was when the key was pressed
-            using (var part = area == scr ? null : shot.Clone(new Rectangle(0, area.Top - scr.Top, area.Width, area.Height), PixelFormat.Format24bppRgb))
-            using (var gray = ToGray(part ?? shot))
-            using (var ms = new MemoryStream(area.Width * area.Height + 2048))
-            {
-                gray.Save(ms, ImageFormat.Bmp);
-                string b64 = Convert.ToBase64String(ms.GetBuffer(), 0, (int)ms.Length);
-                Send("log", "msg", "read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, encode " + (sw.ElapsedMilliseconds - captured) + " ms");
-                Send("ocr", "img", b64, "scale", 1, "seq", ++ocrSeq);
-            }
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "yomiberry-*.gray"))
+                if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddMinutes(-1)) File.Delete(f);
         }
+        catch (Exception) { /* best effort */ }
     }
 
     static string JpegBase64(Bitmap src, double maxLong, long quality)
@@ -149,26 +158,23 @@ static partial class Program
         }
     }
 
-    static Bitmap ToGray(Bitmap src)
+    /// <summary>The pixels of `r` in `src` as tightly packed 8-bit gray, row by row from the top.</summary>
+    static byte[] GrayBytes(Bitmap src, Rectangle r)
     {
-        int w = src.Width, h = src.Height;
-        var gray = new Bitmap(w, h, PixelFormat.Format8bppIndexed);
-        var pal = gray.Palette;
-        for (int i = 0; i < 256; i++) pal.Entries[i] = Color.FromArgb(i, i, i);
-        gray.Palette = pal;
-        var sd = src.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-        var gd = gray.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format8bppIndexed);
+        int w = r.Width, h = r.Height;
+        var gray = new byte[w * h];
+        var d = src.LockBits(r, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
         try
         {
-            var srow = new byte[sd.Stride]; var grow = new byte[gd.Stride];
+            var row = new byte[w * 3];
             for (int y = 0; y < h; y++)
             {
-                Marshal.Copy(new IntPtr(sd.Scan0.ToInt64() + (long)y * sd.Stride), srow, 0, sd.Stride);
-                for (int x = 0; x < w; x++) grow[x] = (byte)((srow[x * 3] + srow[x * 3 + 1] * 6 + srow[x * 3 + 2] * 3) / 10); // B, G, R
-                Marshal.Copy(grow, 0, new IntPtr(gd.Scan0.ToInt64() + (long)y * gd.Stride), gd.Stride);
+                Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), row, 0, w * 3);
+                int o = y * w;
+                for (int x = 0, i = 0; x < w; x++, i += 3) gray[o + x] = (byte)((row[i] + row[i + 1] * 6 + row[i + 2] * 3) / 10); // B, G, R
             }
         }
-        finally { src.UnlockBits(sd); gray.UnlockBits(gd); }
+        finally { src.UnlockBits(d); }
         return gray;
     }
 

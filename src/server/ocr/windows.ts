@@ -3,6 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import readline from 'node:readline';
 import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
 import type { OcrEngine } from './engine.ts';
+import { encodeGrayBmp, isRaster, type Raster } from './image.ts';
 
 interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
 interface RawWord { t: string; x: number; y: number; w: number; h: number }
@@ -87,8 +88,12 @@ export class WindowsOcr implements OcrEngine {
     this.#proc?.kill();
   }
 
-  /** `image` is the file bytes, or the same bytes already base64-encoded (skips a decode/encode round trip for big screenshots). */
-  recognize(image: Buffer | string): Promise<OcrResponse> {
+  /**
+   * `image` is the file bytes, the same bytes already base64-encoded (skips a decode/encode round trip for big screenshots), or
+   * decoded pixels (sent on as a gray BMP). A request already sent to the worker can't be stopped, so `signal` is not used.
+   */
+  recognize(image: Buffer | string | Raster, _signal?: AbortSignal): Promise<OcrResponse> {
+    const payload = typeof image === 'string' ? image : (isRaster(image) ? encodeGrayBmp(image) : image).toString('base64');
     const t0 = Date.now();
     return new Promise((resolve) => {
       if (!this.#proc) { resolve({ error: 'OCR worker not running' }); return; }
@@ -103,7 +108,7 @@ export class WindowsOcr implements OcrEngine {
           ...(msg.engineMs === undefined ? {} : { engineMs: msg.engineMs }),
         });
       });
-      this.#proc.stdin.write((typeof image === 'string' ? image : image.toString('base64')) + '\n');
+      this.#proc.stdin.write(payload + '\n');
     });
   }
 
