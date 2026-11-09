@@ -34,7 +34,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 **Layout** (grouped by feature; each feature owns its routes)
 - `src/server/`: `main.ts` is the composition root (builds services, passes them and every route table to `createServer`); `config.ts`, `events.ts`; features `ocr/`, `dictionary/`, `anki/`, `lookups/`, `describe/`, `overlay/`; `http/` (`server.ts`, `context.ts`, `app-routes.ts` for status, events, hotkeys, theme).
 - **Routes**: each feature's `routes.ts` exports a `Routes` table keyed `"METHOD /path"`. Add endpoints there; add a new feature's table to `createServer(...)` in `main.ts`. Duplicate keys throw at startup.
-- `src/web/`: `main.ts` only builds and wires. `app/` page controllers (status chips, reader, sources, tabs, theme, `window.ts` window buttons), `capture/` (video, region, auto-read, on-video text), `text/` (`jp-block.ts`, hover `popup.ts`, `entry.ts` entry HTML, `pos.ts`), `panes/` (lines, scene, lookups), `panels/` sheets (settings, dicts, keys; `sheets.ts` keeps one open and closes them on an outside click or Esc; each sheet calls `registerSheet` with its app-bar button), `lib/`.
+- `src/web/`: `main.ts` only builds and wires. `app/` page controllers (status chips, reader, sources, tabs, theme, `window.ts` window buttons), `capture/` (video, region, auto-read, on-video text), `text/` (`jp-block.ts`, hover `popup.ts`, `entry.ts` entry HTML, `pos.ts`), `panes/` (lines, scene, lookups), `panels/` sheets (settings, dicts, keys; `sheets.ts` keeps one open and closes them on an outside click or Esc; each sheet calls `registerSheet` with its app-bar button), `lib/` (`tip.ts`: the tooltip for `data-tip` "?" marks).
 - `native/`: `ocr.ps1` (WinRT OCR worker) and `overlay/` (C# helper, one class per file, all compiled together; `Program` is partial: `Program.cs` state/Main/protocol/hotkeys, `Program.Hold.cs` hold to read, free cursor, capture, `Program.Lookup.cs` boxes, lookups, cross-references, Anki, history; `PopupWindow` is partial too: `PopupWindow.cs` the window, layout and buttons, `PopupWindow.Senses.cs` Jitendex's structure).
 - Static serving: `/` → `static/`, `/dist/` → compiled client; `static/index.html` loads `/dist/web/main.js`.
 - Server→page notifications go through `GET /api/events` (SSE, `ServerEvent` in `api.ts`).
@@ -116,6 +116,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 - Follow the existing layout: new endpoints in their feature's `routes.ts`, request/response types in `src/shared/api.ts`, new web code in the matching `src/web/` folder.
 - Format with Prettier and keep `npm run typecheck` and `npm run lint` clean.
 - UI uses the design tokens, never hard-coded colours or radii. Anything visible in both popups (palettes, tag colours) changes in `style.css` and `Theme.cs` together.
+- Settings: one `.row` per control, a short label and short option text that say what it does; a longer explanation goes in a "?" mark (`<button type="button" class="tip" data-tip="…">`), not a paragraph. A section's status is the chip in its heading; its `.note` line shows only when something needs doing.
 - Native helper code is C# 5.
 - Update this file when behaviour, layout or a convention it describes changes.
 

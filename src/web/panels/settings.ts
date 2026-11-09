@@ -1,11 +1,27 @@
-// Settings sheet: the Desktop overlay (free cursor, read strip), what the dictionary popup shows, the text reader (engine,
-// MeikiOCR models), the Claude API key for scene descriptions, Anki, and starting with Windows.
+// Settings sheet: the text reader (engine, where MeikiOCR runs, its models), hold to read in Desktop mode (read area,
+// unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key for scene descriptions, and starting
+// with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
   isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type DictSettings, type ErrorResponse,
   type OcrSettingsResponse, type OverlaySettingsResponse, type ServerEvent, type StartupSettingsResponse,
 } from '../../shared/api.ts';
 import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
+
+/** Show a heading's status chip: its state's colour, a word or two, and the details as its tooltip. */
+function setChip(el: HTMLElement, state: 'ok' | 'wait' | 'bad' | '', text: string, title = ''): void {
+  el.className = state ? `chip ${state}` : 'chip';
+  el.textContent = text;
+  el.title = title;
+  el.hidden = false;
+}
+
+/** Show a section's note line, or hide it when there is nothing to say. */
+function setNote(el: HTMLElement, text: string, tone: 'bad' | 'warn' | '' = ''): void {
+  el.className = tone ? `note ${tone}` : 'note';
+  el.textContent = text;
+  el.hidden = !text;
+}
 
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
@@ -25,7 +41,10 @@ export class SettingsPanel {
   onApiKeyChanged: (() => void) | null = null;
 
   readonly #panel = $('#settings-panel');
+  readonly #ankiChip = $('#anki-chip');
   readonly #state = $('#anki-state');
+  readonly #ankiForm = $('#anki-form');
+  readonly #ankiSave = $<HTMLButtonElement>('#anki-save');
   readonly #deck = $<HTMLSelectElement>('#anki-deck');
   readonly #model = $<HTMLSelectElement>('#anki-model');
   readonly #fields = $('#anki-fields');
@@ -37,11 +56,13 @@ export class SettingsPanel {
   readonly #ocrDeviceRow = $('#ocr-device-row');
   readonly #freeCursor = $<HTMLSelectElement>('#free-cursor');
   readonly #readHeight = $<HTMLSelectElement>('#read-height');
+  readonly #ocrChip = $('#ocr-chip');
   readonly #ocrState = $('#ocr-state');
   readonly #ocrMeiki = $('#ocr-meiki');
   readonly #ocrNote = $('#ocr-meiki-note');
   readonly #ocrProgress = $('#ocr-progress');
   readonly #ocrDownload = $<HTMLButtonElement>('#ocr-download');
+  readonly #claudeChip = $('#claude-chip');
   readonly #claudeState = $('#claude-state');
   readonly #claudeKey = $<HTMLInputElement>('#claude-key');
   readonly #claudeSave = $<HTMLButtonElement>('#claude-save');
@@ -56,7 +77,7 @@ export class SettingsPanel {
     registerSheet(this.#panel, opener);
     opener.addEventListener('click', () => this.toggle());
     $('#anki-refresh').addEventListener('click', () => { void this.refresh(); });
-    $('#anki-save').addEventListener('click', () => { void this.#save(); });
+    this.#ankiSave.addEventListener('click', () => { void this.#save(); });
     this.#model.addEventListener('change', () => { void this.#loadFields(this.#model.value, true); });
     this.#ocrEngine.addEventListener('change', () => { void this.#setOcr({ engine: this.#ocrEngine.value }); });
     this.#ocrDevice.addEventListener('change', () => { void this.#setOcr({ device: this.#ocrDevice.value }); });
@@ -84,8 +105,10 @@ export class SettingsPanel {
     if (ev.type === 'dict-settings') this.#renderDict(ev);
     else if (ev.type === 'ocr-models') {
       if (ev.error) this.#ocrProgress.textContent = ev.error;
-      else if (ev.downloading) this.#ocrProgress.textContent = `Downloading… ${ev.pct}%`;
-      else void this.#refreshOcr();
+      else if (ev.downloading) {
+        this.#ocrProgress.textContent = `${ev.pct}%`;
+        setChip(this.#ocrChip, 'wait', 'Downloading…', 'Downloading the MeikiOCR models');
+      } else void this.#refreshOcr();
     } else if (ev.type === 'ocr-engine') void this.#refreshOcr();
   }
 
@@ -137,22 +160,27 @@ export class SettingsPanel {
   #renderOcr(s: OcrSettingsResponse): void {
     this.#ocrEngine.value = s.engine;
     this.#ocrDevice.value = s.device;
-    this.#ocrDeviceRow.hidden = s.engine !== 'meiki';
-    const label = ENGINE_LABEL[s.engine];
-    // MeikiOCR says where it runs; set to the GPU but on the CPU, it says why.
-    const where = s.engine !== 'meiki' ? '' : s.device === 'gpu' && !s.gpuFallback ? ' on the GPU' : ' on the CPU';
-    const why = s.engine === 'meiki' && s.gpuFallback ? ` The GPU could not be used: ${s.gpuFallback}` : '';
-    this.#ocrState.className = s.ready ? (why ? '' : 'ok') : s.error ? 'bad' : '';
-    this.#ocrState.textContent = (s.ready ? `${label} is ready${where}.` : (s.error ?? `Starting ${label}${where}…`)) + why;
-    // The download block is only relevant while MeikiOCR is the chosen engine and not yet set up.
+    const meiki = s.engine === 'meiki';
+    this.#ocrDeviceRow.hidden = !meiki;
+    // The download block shows only while MeikiOCR is the chosen engine and not yet set up; it stands in for the error.
     const m = s.meiki;
-    const needsSetup = s.engine === 'meiki' && (!m.runtime || !m.installed || m.downloading);
+    const needsSetup = meiki && (!m.runtime || !m.installed || m.downloading);
     this.#ocrMeiki.hidden = !needsSetup;
     this.#ocrNote.textContent = !m.runtime
       ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Yomiberry folder, then restart.'
-      : 'Two models, about 31 MB from Hugging Face (LGPL-3.0). Horizontal text only; vertical text is not supported yet.';
+      : 'MeikiOCR needs its models, about 31 MB.';
     this.#ocrDownload.disabled = !m.runtime || m.downloading;
-    this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
+    this.#ocrProgress.textContent = m.error ?? (m.downloading ? `${m.pct}%` : '');
+    const label = ENGINE_LABEL[s.engine];
+    const where = !meiki ? '' : s.device === 'gpu' && !s.gpuFallback ? ' on the GPU' : ' on the CPU';
+    if (s.ready) setChip(this.#ocrChip, 'ok', 'Ready', `${label} is ready${where}`);
+    else if (needsSetup) {
+      setChip(this.#ocrChip, 'wait', !m.runtime ? 'Needs setup' : m.downloading ? 'Downloading…' : 'Needs models', s.error ?? '');
+    } else if (s.error) setChip(this.#ocrChip, 'bad', 'Not working', s.error);
+    else setChip(this.#ocrChip, 'wait', 'Starting…', `Starting ${label}${where}`);
+    // The note: what went wrong, or why a reader set to the GPU runs on the CPU.
+    if (s.error && !s.ready && !needsSetup) setNote(this.#ocrState, s.error, 'bad');
+    else setNote(this.#ocrState, meiki && s.gpuFallback ? `The GPU couldn't be used, so it runs on the CPU: ${s.gpuFallback}` : '', 'warn');
   }
 
   /** Reload everything the sheet shows: overlay and popup settings, the text reader, the API key, startup, and Anki. */
@@ -162,7 +190,7 @@ export class SettingsPanel {
     void this.#refreshOverlay();
     void this.#refreshKey();
     void this.#refreshStartup();
-    this.#state.textContent = 'Checking Anki…';
+    setChip(this.#ankiChip, 'wait', 'Checking…');
     try {
       const [settings, status] = await Promise.all([
         getJson<AnkiSettingsResponse>('/api/anki/settings'),
@@ -178,7 +206,8 @@ export class SettingsPanel {
       if (this.#model.value && status.connected) await this.#loadFields(this.#model.value, false);
       else this.#fields.replaceChildren();
     } catch (e) {
-      this.#state.textContent = errorMessage(e);
+      setChip(this.#ankiChip, 'bad', 'Not working');
+      setNote(this.#state, errorMessage(e), 'bad');
     }
   }
 
@@ -190,25 +219,25 @@ export class SettingsPanel {
   async #saveKey(key: string | null): Promise<void> {
     if (key === '') { flash('Paste your Claude API key first', true); return; }
     this.#claudeSave.disabled = this.#claudeRemove.disabled = true;
-    if (key) { this.#claudeState.className = 'muted'; this.#claudeState.textContent = 'Checking the key with Claude…'; }
+    if (key) setNote(this.#claudeState, 'Checking the key with Claude…');
     try {
       this.#renderKey(ok(await postJson<ApiKeyResponse | ErrorResponse>('/api/describe/key', { apiKey: key })));
       this.#claudeKey.value = '';
       flash(key ? 'API key saved. Scene descriptions are on.' : 'API key removed.');
       this.onApiKeyChanged?.();
     } catch (e) {
-      this.#claudeState.className = 'bad';
-      this.#claudeState.textContent = errorMessage(e);
+      setNote(this.#claudeState, errorMessage(e), 'bad');
     } finally {
       this.#claudeSave.disabled = this.#claudeRemove.disabled = false;
     }
   }
 
   #renderKey(k: ApiKeyResponse): void {
-    this.#claudeState.className = k.source ? 'ok' : 'muted';
-    this.#claudeState.textContent = k.source === 'settings' ? `Using the key saved here (${k.hint}).`
-      : k.source === 'environment' ? `Using ANTHROPIC_API_KEY from Windows (${k.hint}). A key saved here takes its place.`
-        : 'No key yet: scene descriptions are off.';
+    if (k.source === 'settings') setChip(this.#claudeChip, 'ok', k.hint ? `Key ${k.hint}` : 'Key saved', 'Using the key saved here');
+    else if (k.source === 'environment') {
+      setChip(this.#claudeChip, 'ok', 'From ANTHROPIC_API_KEY', `Using ANTHROPIC_API_KEY from Windows${k.hint ? ` (${k.hint})` : ''}. A key saved here takes its place.`);
+    } else setChip(this.#claudeChip, '', 'No key', 'Scene descriptions are off until you add a key');
+    setNote(this.#claudeState, '');
     this.#claudeKey.placeholder = k.source === 'settings' ? 'Paste a new key to replace it' : 'sk-ant-…';
     this.#claudeRemove.hidden = k.source !== 'settings';
   }
@@ -229,17 +258,15 @@ export class SettingsPanel {
   #renderStartup(s: StartupSettingsResponse): void {
     this.#startup.checked = s.enabled;
     this.#startup.disabled = !s.available;
-    this.#startupNote.textContent = s.available
-      ? 'It starts in the tray, without opening its window.'
-      : 'Only the installed or portable Yomiberry can start with Windows; this one runs from its source folder.';
+    this.#startupNote.hidden = s.available; // only the installed or portable Yomiberry.exe can be started by Windows
   }
 
+  /** Connected: the card settings. Not: only why and Refresh (fields aren't loaded then, so Save would clear them). */
   #renderStatus(s: AnkiStatusResponse): void {
-    this.#state.className = s.connected ? 'ok' : 'bad';
-    this.#state.textContent = s.connected
-      ? `Connected to Anki (AnkiConnect v${s.version ?? '?'}).`
-      : (s.error ?? "Can't reach Anki.");
-    this.#deck.disabled = this.#model.disabled = !s.connected;
+    if (s.connected) setChip(this.#ankiChip, 'ok', 'Connected', `AnkiConnect v${s.version ?? '?'}`);
+    else setChip(this.#ankiChip, 'bad', 'Not reachable');
+    setNote(this.#state, s.connected ? '' : (s.error ?? "Can't reach Anki."), 'bad');
+    this.#ankiForm.hidden = this.#ankiSave.hidden = !s.connected;
   }
 
   #fill(select: HTMLSelectElement, options: string[], current: string, placeholder: string): void {
@@ -254,7 +281,7 @@ export class SettingsPanel {
     if (isError(out)) { this.#fields.textContent = out.error; return; }
     const saved = !modelChanged && this.#config?.model === model ? this.#config.fields : {};
     this.#fields.innerHTML = out.fields.map((f) => `
-      <label class="fieldrow"><span>${esc(f)}</span>
+      <label class="row"><span class="lbl field" title="${esc(f)}">${esc(f)}</span>
         <input type="text" data-field="${esc(f)}" list="anki-tokens" value="${esc(saved[f] ?? suggest(f))}" placeholder="leave empty to skip" spellcheck="false">
       </label>`).join('');
   }

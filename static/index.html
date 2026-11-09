@@ -143,83 +143,87 @@
     </div>
     <input type="file" id="dict-file" accept=".zip" multiple hidden>
   </div>
+  <!-- Settings: each row is a short label and its control; the longer explanations are in the "?" tips (data-tip,
+       src/web/lib/tip.ts). A heading's chip shows its status; a .note line appears only when something needs doing. -->
   <div id="settings-panel" class="sheet wide" hidden>
     <div class="sheet-title">Settings</div>
     <section class="setting">
-      <h3>Desktop overlay</h3>
+      <header><h3>Text reader</h3><span id="ocr-chip" class="chip" hidden></span></header>
       <div class="form">
-        <label>Free cursor in games
-          <select id="free-cursor">
-            <option value="auto">Automatic (when a game hides the cursor)</option>
-            <option value="always">Always while reading</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-        <label>Area read around the cursor
-          <select id="read-height">
-            <option value="0">Whole screen</option>
-            <option value="60">Strip, 60 px high (fastest)</option>
-            <option value="120">Strip, 120 px high</option>
-            <option value="240">Strip, 240 px high</option>
-          </select>
-        </label>
-        <p class="muted">A strip is the full screen width, centred on the cursor when you press the read key, so reading is much quicker. Put the cursor on the line of text first. Wrapped dialogue taller than the strip is cut off.</p>
-        <p class="muted">Holding the read key gives a normal cursor in games that capture the mouse. The game loses focus while you read, so the mouse stops turning the camera, and gets it back after you dismiss the popup. Use borderless or windowed fullscreen: some exclusive-fullscreen games minimise.</p>
-      </div>
-    </section>
-    <section class="setting">
-      <h3>Dictionary popup</h3>
-      <div class="form">
-        <label class="check"><input id="dict-examples" type="checkbox" checked> Example sentences</label>
-        <label class="check"><input id="dict-forms" type="checkbox" checked> Spellings and readings (forms)</label>
-        <p class="muted">For Jitendex entries. Turning them off keeps the popup short.</p>
-      </div>
-    </section>
-    <section class="setting">
-      <h3>Text reader</h3>
-      <div class="form">
-        <label>Engine
+        <div class="row">
+          <span class="lbl"><label for="ocr-engine">Engine</label><button type="button" class="tip" aria-label="About the engines" data-tip="MeikiOCR is made for game text and reads horizontal lines only. Windows OCR comes with Windows and needs its Japanese OCR component.">?</button></span>
           <select id="ocr-engine">
-            <option value="windows">Windows (built in)</option>
-            <option value="meiki">MeikiOCR (made for game text)</option>
+            <option value="windows">Windows OCR</option>
+            <option value="meiki">MeikiOCR (best for games)</option>
           </select>
-        </label>
-        <label id="ocr-device-row" hidden>Runs on
+        </div>
+        <div id="ocr-device-row" class="row" hidden>
+          <span class="lbl"><label for="ocr-device">Runs on</label><button type="button" class="tip" aria-label="About CPU and GPU" data-tip="The GPU reads faster, but shares the graphics card and its memory with your game. If it can't start, MeikiOCR uses the CPU.">?</button></span>
           <select id="ocr-device">
             <option value="cpu">CPU</option>
-            <option value="gpu">GPU (faster; shares the graphics card with your game)</option>
+            <option value="gpu">GPU (faster)</option>
           </select>
-        </label>
-        <p id="ocr-state" class="muted"></p>
-        <div id="ocr-meiki" hidden>
-          <p id="ocr-meiki-note" class="muted"></p>
-          <div class="formfoot"><span id="ocr-progress" class="muted"></span><button id="ocr-download" class="btn secondary small">Download models</button></div>
+        </div>
+        <p id="ocr-state" class="note" hidden></p>
+        <div id="ocr-meiki" class="callout" hidden>
+          <span class="grow"><span id="ocr-meiki-note"></span><button type="button" class="tip" aria-label="About the models" data-tip="Two models from Hugging Face, under the LGPL-3.0 licence.">?</button></span>
+          <span id="ocr-progress"></span>
+          <button id="ocr-download" class="btn primary small">Download</button>
         </div>
       </div>
     </section>
     <section class="setting">
-      <h3>Scene description</h3>
-      <p id="claude-state" class="muted"></p>
+      <header>
+        <h3>Hold to read</h3><button type="button" class="tip" aria-label="About hold to read" data-tip="In Desktop mode, hold this key and point at a word to look it up. These settings don't apply to a capture card.">?</button>
+        <kbd data-key="toggleOverlay"></kbd>
+      </header>
       <div class="form">
-        <label>Claude API key
-          <input id="claude-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
-        </label>
-      </div>
-      <div class="formfoot">
-        <span class="muted">Kept on this PC, in Yomiberry's data folder. Get a key at console.anthropic.com.</span>
-        <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
-        <button id="claude-save" class="btn primary small">Save</button>
+        <div class="row">
+          <span class="lbl"><label for="read-height">Area</label><button type="button" class="tip" aria-label="About the area" data-tip="A strip spans the width of the screen, centred on the cursor when you press the key, so it reads much faster than the whole screen. Point at the text first: text taller than the strip is cut off.">?</button></span>
+          <select id="read-height">
+            <option value="0">Whole screen</option>
+            <option value="60">60 px strip at the cursor (fastest)</option>
+            <option value="120">120 px strip at the cursor</option>
+            <option value="240">240 px strip at the cursor</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="lbl"><label for="free-cursor">Unlock cursor</label><button type="button" class="tip" aria-label="About unlocking the cursor" data-tip="For games that lock the mouse. While you read, the game loses focus, so the cursor moves freely and the camera stops turning; the game gets it back when the popup closes. Use borderless or windowed mode: some exclusive-fullscreen games minimise.">?</button></span>
+          <select id="free-cursor">
+            <option value="auto">When a game locks it</option>
+            <option value="always">Always</option>
+            <option value="off">Never</option>
+          </select>
+        </div>
       </div>
     </section>
     <section class="setting">
-      <h3>Anki</h3>
-      <p id="anki-state" class="muted"></p>
+      <header><h3>Dictionary popup</h3></header>
       <div class="form">
-        <label>Deck <select id="anki-deck"></select></label>
-        <label>Note type <select id="anki-model"></select></label>
+        <div class="row top">
+          <span class="lbl">Show<button type="button" class="tip" aria-label="About these parts" data-tip="Parts of Jitendex entries. Turn them off for a shorter popup.">?</button></span>
+          <div class="checks" role="group" aria-label="Show in the popup">
+            <label class="check"><input id="dict-examples" type="checkbox" checked> Example sentences</label>
+            <label class="check"><input id="dict-forms" type="checkbox" checked> Other spellings and readings</label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="setting">
+      <header><h3>Anki</h3><span id="anki-chip" class="chip" hidden></span></header>
+      <p id="anki-state" class="note" hidden></p>
+      <div id="anki-form" class="form">
+        <div class="row"><label class="lbl" for="anki-deck">Deck</label><select id="anki-deck"></select></div>
+        <div class="row"><label class="lbl" for="anki-model">Note type</label><select id="anki-model"></select></div>
+        <div class="subhead">Card fields<button type="button" class="tip" aria-label="About card fields" data-tip="What each field of the card gets: text and {tokens} such as {expression}, {reading}, {glossary}, {sentence} or {screenshot}. The list under a field offers them all. Leave a field empty to skip it.">?</button></div>
         <div id="anki-fields"></div>
-        <label>Tags <input id="anki-tags" type="text" placeholder="yomiberry" spellcheck="false"></label>
-        <label class="check"><input id="anki-dupes" type="checkbox"> Allow duplicate cards</label>
+        <div class="row">
+          <span class="lbl"><label for="anki-tags">Tags</label><button type="button" class="tip" aria-label="About tags" data-tip="Added to every card. Separate them with commas.">?</button></span>
+          <input id="anki-tags" type="text" placeholder="yomiberry" spellcheck="false">
+        </div>
+        <div class="row">
+          <span class="ctl checkline"><label class="check"><input id="anki-dupes" type="checkbox"> Allow duplicate cards</label><button type="button" class="tip" aria-label="About duplicates" data-tip="Add a card even when the deck already has one for this word.">?</button></span>
+        </div>
         <datalist id="anki-tokens">
           <option value="{expression}"></option><option value="{reading}"></option><option value="{glossary}"></option>
           <option value="{glossary-first}"></option><option value="{sentence}"></option><option value="{sentence-plain}"></option>
@@ -227,16 +231,30 @@
         </datalist>
       </div>
       <div class="formfoot">
-        <span class="muted">Each field takes text and {tokens}, such as {expression} or {sentence}.</span>
-        <button id="anki-refresh" class="btn secondary small">Refresh</button>
+        <button id="anki-refresh" class="btn secondary small" title="Check Anki again and reload its decks and note types">Refresh</button>
         <button id="anki-save" class="btn primary small">Save</button>
       </div>
     </section>
     <section class="setting">
-      <h3>Startup</h3>
+      <header><h3>Scene description</h3><span id="claude-chip" class="chip" hidden></span></header>
+      <p id="claude-state" class="note" hidden></p>
       <div class="form">
-        <label class="check"><input id="start-with-windows" type="checkbox"> Start Yomiberry when you sign in to Windows</label>
-        <p id="startup-note" class="muted">It starts in the tray, without opening its window.</p>
+        <div class="row">
+          <span class="lbl"><label for="claude-key">Claude API key</label><button type="button" class="tip" aria-label="About the API key" data-tip="Lets Claude describe the scene. The key stays on this PC, in Yomiberry's data folder.">?</button></span>
+          <input id="claude-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="formfoot">
+        <a href="https://console.anthropic.com/" target="_blank" rel="noopener">Get a key at console.anthropic.com</a>
+        <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
+        <button id="claude-save" class="btn primary small">Save</button>
+      </div>
+    </section>
+    <section class="setting">
+      <header><h3>Startup</h3></header>
+      <div class="form">
+        <span class="checkline"><label class="check"><input id="start-with-windows" type="checkbox"> Start with Windows</label><button type="button" class="tip" aria-label="About starting with Windows" data-tip="Yomiberry starts in the tray when you sign in, without opening its window.">?</button></span>
+        <p id="startup-note" class="note" hidden>Not available when Yomiberry runs from its source folder.</p>
       </div>
     </section>
   </div>

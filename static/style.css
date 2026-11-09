@@ -351,24 +351,56 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 }
 .sheet.wide { width: min(460px, calc(100vw - 32px)); }
 .sheet-title { margin-bottom: 10px; font: 700 20px/1.2 var(--display); }
-.setting + .setting { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.setting h3 { margin: 6px 0; font: 700 16px/1.2 var(--display); }
-#ocr-state, #anki-state, #claude-state { padding: 0; font-size: 12.5px; }
-#anki-state, #claude-state { padding-bottom: 10px; }
-#ocr-state.ok, #anki-state.ok, #claude-state.ok { color: var(--ok); }
-#ocr-state.bad, #anki-state.bad, #claude-state.bad { color: var(--red); }
-#ocr-meiki .muted { padding: 0; font-size: 12px; }
-#ocr-meiki .formfoot { margin-top: 8px; padding-top: 0; border-top: 0; }
-.form { display: grid; gap: 10px; }
-.form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-.form label.check { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; }
+/* Settings: a section per feature, its status chip at the right of the heading; each row a short label and its control.
+   The longer explanations are "?" tips (src/web/lib/tip.ts); a .note under the heading shows only when something needs doing. */
+.setting + .setting { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.setting > header { display: flex; align-items: center; min-height: 24px; margin-bottom: 8px; }
+.setting h3 { margin: 0; font: 700 16px/1.2 var(--display); }
+.setting > header > :is(.chip, kbd) { margin-left: auto; }
+.setting a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.setting a:hover { color: var(--ink); }
+.note { margin: -2px 0 8px; font-size: 12.5px; color: var(--muted); }
+.note.bad { color: var(--red); }
+.note.warn { color: var(--warn); }
+.form { display: grid; gap: 8px; }
+.form .note { margin: 0; }
+.row { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.row.top { align-items: start; }
+.row.top > .lbl { padding-top: 1px; }
+.row > select, .row > input { width: 100%; min-width: 0; }
+.row > .ctl { grid-column: 2; }
+.lbl { display: flex; align-items: center; min-width: 0; color: var(--ink-2); font-size: 13px; }
+.lbl.field { display: block; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subhead { display: flex; align-items: center; margin-top: 2px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.form select { height: 32px; }
 .form input[type="text"], .form input[type="password"] { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); color: var(--ink); font: inherit; }
-.form input[type="checkbox"] { accent-color: var(--primary); }
-#anki-fields { display: grid; gap: 8px; }
-.fieldrow { grid-template-columns: 110px 1fr; align-items: center; }
-.fieldrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 13px; }
-.formfoot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
-.formfoot .muted { flex: 1 1 auto; padding: 0; font-size: 12px; }
+.form input[type="checkbox"] { margin: 0; accent-color: var(--primary); }
+.checks { display: grid; gap: 6px; }
+.check { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+.checkline { display: flex; align-items: center; }
+#anki-fields { display: grid; gap: 6px; }
+.subhead:has(+ #anki-fields:empty) { display: none; } /* no note type picked yet: no fields to fill */
+.formfoot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.formfoot > a { margin-right: auto; }
+/* a step still to take, such as downloading MeikiOCR's models */
+.callout {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px;
+  border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); color: var(--ink-2); font-size: 12.5px;
+}
+.callout .grow { flex: 1 1 200px; }
+#ocr-progress { color: var(--muted); font-variant-numeric: tabular-nums; }
+#ocr-progress:empty { display: none; }
+/* "?" marks: point at one or tab to it for the longer explanation, shown in #tip */
+.tip {
+  display: inline-grid; place-items: center; flex: none; width: 15px; height: 15px; margin-left: 6px; vertical-align: 1px;
+  border: 1px solid var(--muted); border-radius: var(--r); color: var(--muted); font: 700 10px/1 var(--ui); cursor: help;
+}
+.tip:hover, .tip[aria-describedby] { border-color: var(--ink); color: var(--ink); }
+#tip {
+  position: fixed; z-index: 50; max-width: min(280px, calc(100vw - 16px)); padding: 6px 9px;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--toast-bg); box-shadow: var(--shadow);
+  color: var(--toast-fg); font-size: 12px; line-height: 1.45; pointer-events: none;
+}
 .keyrow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 8px; margin-bottom: 1px; border-radius: var(--r); text-align: left; color: var(--ink-2); }
 .keyrow:hover { background: var(--hover); color: var(--ink); }
 .keyrow.listening { color: var(--ink); background: var(--hover); }
