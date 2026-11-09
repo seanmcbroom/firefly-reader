@@ -38,7 +38,30 @@
     ],
     "allowDuplicates": true
   },
-  "theme": "auto",
-  "freeCursor": "auto",
-  "readHeight": 240
+  "theme": "light",
+  "freeCursor": "off",
+  "readHeight": 240,
+  "ocrDevice": "gpu",
+  "dictionary": {
+    "examples": false,
+    "forms": false,
+    "textSize": 115,
+    "width": "normal",
+    "maxHeight": 60,
+    "entries": 10
+  },
+  "dicts": [
+    {
+      "id": "jitendex-yomitan.zip",
+      "enabled": true
+    },
+    {
+      "id": "gg5.zip",
+      "enabled": true
+    },
+    {
+      "id": "[JA-JA] sankoku8.zip",
+      "enabled": true
+    }
+  ]
 }
