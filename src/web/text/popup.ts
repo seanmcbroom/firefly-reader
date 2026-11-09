@@ -1,6 +1,6 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
 // A click on a cross-reference (See also, Antonym) shows that word in the popup; a back row returns to the previous one.
-import { isError, type AnkiCardRequest, type DictEntry, type ErrorResponse, type LookupResponse } from '../../shared/api.ts';
+import { isError, type AnkiCardRequest, type DictEntry, type DictSettings, type ErrorResponse, type LookupResponse, type PopupWidth } from '../../shared/api.ts';
 import { errorMessage, esc, getJson, ok, postJson } from '../lib/util.ts';
 import { entryHtml } from './entry.ts';
 import { blockChars } from './jp-block.ts';
@@ -16,6 +16,8 @@ const ANKI_BUTTON = {
   added: ['✓', 'In Anki'],
   error: ['✕', 'Could not add'],
 } as const;
+/** The popup's width (Settings > Dictionary popup), before its text size scales it. */
+const POPUP_WIDTH: Record<PopupWidth, string> = { narrow: '370px', normal: '460px', wide: '600px' };
 /** A popup that stays up this long counts as one lookup in the history. */
 const DWELL_MS = 700;
 /** Where a card's sentence ends. */
@@ -58,6 +60,15 @@ export class DictionaryPopup {
       if (refBtn?.dataset.term) { void this.#follow(refBtn.dataset.term, refBtn.dataset.reading ?? ''); return; }
       if (el?.closest('.back')) this.#goBack();
     });
+    getJson<DictSettings>('/api/dicts/settings').then((s) => this.setStyle(s), () => { /* the stylesheet's defaults stay */ });
+  }
+
+  /** Size the popup from Settings: its text size scales the whole content (see #popup .pz in style.css). */
+  setStyle(s: DictSettings): void {
+    const st = this.#popup.style;
+    st.setProperty('--popup-size', String(s.textSize / 100));
+    st.setProperty('--popup-w', POPUP_WIDTH[s.width]);
+    st.setProperty('--popup-maxh', `${s.maxHeight}vh`);
   }
 
   /** Forget cached lookups (the installed dictionaries or what the popup shows changed). */
@@ -165,7 +176,7 @@ export class DictionaryPopup {
   #render(): void {
     const prev = this.#back[this.#back.length - 1]?.entries[0];
     const back = prev ? `<button class="back" title="Back to ${esc(prev.term)}">← ${esc(prev.term)}</button>` : '';
-    this.#popup.innerHTML = back + this.#view.entries.map((en, n) => entryHtml(en, n, this.ankiEnabled)).join('');
+    this.#popup.innerHTML = `<div class="pz">${back}${this.#view.entries.map((en, n) => entryHtml(en, n, this.ankiEnabled)).join('')}</div>`;
     this.#popup.scrollTop = 0;
     this.#popup.hidden = false;
   }

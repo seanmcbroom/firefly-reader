@@ -54,6 +54,8 @@ partial class PopupWindow : LayeredForm
     int[] addState = new int[0];
     string[] addError = new string[0];
     int popupMaxH;
+    // Settings > Dictionary popup: the whole popup scaled (text size), its width, and how much of the screen it may take.
+    float sizeK = 1f, widthK = 1f, maxHeightK = 0.6f;
     bool placedAbove; // the popup sits above the word (not enough room below); anchorEdge is then its bottom, else its top
     int anchorEdge;
     public Action<int> OnAdd;
@@ -108,6 +110,14 @@ partial class PopupWindow : LayeredForm
         if (was && OnDismissed != null) OnDismissed();
     }
 
+    /// <summary>The popup's size from Settings: text size and max height in percent, width "narrow", "normal" or "wide".</summary>
+    public void SetStyle(int sizePct, string width, int maxHeightPct)
+    {
+        sizeK = Math.Max(50, Math.Min(200, sizePct)) / 100f;
+        widthK = width == "narrow" ? 0.8f : width == "wide" ? 1.3f : 1f;
+        maxHeightK = Math.Max(20, Math.Min(95, maxHeightPct)) / 100f;
+    }
+
     // ---- toast ----
     public void ShowToast(string msg, Point at)
     {
@@ -144,14 +154,14 @@ partial class PopupWindow : LayeredForm
         toastTimer.Stop();
         pal = Theme.Current();
         entries = list;
-        u = Gfx.Ui();
+        u = Gfx.Ui() * sizeK; // every size below goes through u, so the text size scales the whole popup
         shadow = (int)(8 * u);
-        cardW = (int)(Math.Max(400, Math.Min(560, screen.Width / u * 0.28)) * u);
+        cardW = (int)Math.Min(screen.Width - 16, Math.Max(400, Math.Min(560, screen.Width / u * 0.28)) * u * widthK);
         MakeFonts();
         addState = new int[entries.Count]; // a fresh lookup: every button starts as CanAdd
         addError = new string[entries.Count];
         contentH = MeasureContent();
-        int maxH = (int)(screen.Height * 0.6);
+        int maxH = (int)(screen.Height * maxHeightK);
         string capH = Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
         if (capH != null) maxH = (int)(int.Parse(capH) * u);
         // Below the word whenever a useful amount fits there (it scrolls), so the line being read stays visible and the popup

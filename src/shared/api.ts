@@ -23,8 +23,24 @@ export const JITENDEX_ID = 'jitendex-yomitan.zip';
 /** What a check for a newer revision found: already the latest, or an update is now downloading. */
 export interface DictUpdateResponse { status: 'current' | 'updating'; revision: string; latest: string }
 
-/** What the popups show of a structured (Jitendex) entry besides its senses. Off parts are left out of lookups. */
-export interface DictSettings { examples: boolean; forms: boolean }
+/** How wide the popup is: 0.8×, 1× or 1.3× its usual width. */
+export type PopupWidth = 'narrow' | 'normal' | 'wide';
+
+/**
+ * The dictionary popups (page and desktop). `examples` and `forms`: what they show of a structured (Jitendex) entry besides
+ * its senses; off parts are left out of lookups. `textSize`: a percentage the whole popup is scaled by. `maxHeight`: the
+ * percentage of the screen (or window) it may take before it scrolls. `entries`: how many words a lookup lists at most.
+ */
+export interface DictSettings {
+  examples: boolean;
+  forms: boolean;
+  textSize: number;
+  width: PopupWidth;
+  maxHeight: number;
+  entries: number;
+}
+
+export const DEFAULT_DICT_SETTINGS: DictSettings = { examples: true, forms: true, textSize: 100, width: 'normal', maxHeight: 60, entries: 10 };
 
 /** Light, dark, or follow Windows. */
 export type ThemeMode = 'auto' | 'light' | 'dark';
@@ -60,7 +76,7 @@ export type ServerEvent =
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
   | ({ type: 'dict'; error?: string } & DictsResponse)
-  /** What the popups show changed (examples, forms): cached lookups are out of date. */
+  /** What the popups show or how big they are changed: cached lookups are out of date. */
   | ({ type: 'dict-settings' } & DictSettings);
 
 /** A word you have looked up, and how many times. `key` is term|reading; times are epoch ms. */

@@ -1,8 +1,9 @@
-// Dictionaries: list, add (upload a Yomitan zip, or download Jitendex), update, remove, what the popups show, and lookups.
+// Dictionaries: list, add (upload a Yomitan zip, or download Jitendex), update, remove, the popups' settings (what they show,
+// their size), and lookups.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { JITENDEX_ID, type DictSettings, type DictUpdateResponse } from '../../shared/api.ts';
+import { JITENDEX_ID, type DictSettings, type DictUpdateResponse, type PopupWidth } from '../../shared/api.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
@@ -27,6 +28,10 @@ function zipFileName(raw: string): string | null {
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(stem)) return null; // reserved device names
   return name.length <= 200 ? name : null;
 }
+
+/** The popup's number settings and their allowed ranges (the page offers a few steps inside them). */
+const NUMBER_SETTINGS = [['textSize', 50, 200], ['maxHeight', 20, 95], ['entries', 1, 10]] as const;
+const POPUP_WIDTHS: PopupWidth[] = ['narrow', 'normal', 'wide'];
 
 export const dictionaryRoutes: Routes = {
   'GET /api/dicts': ({ dict }, _req, res) => json(res, 200, dict.list()),
@@ -96,7 +101,7 @@ export const dictionaryRoutes: Routes = {
 
   'GET /api/dicts/settings': ({ config }, _req, res) => json(res, 200, config.dictionary),
 
-  'POST /api/dicts/settings': async ({ config, dataDir, events }, req, res) => {
+  'POST /api/dicts/settings': async ({ config, dataDir, events, overlay }, req, res) => {
     const b = await readJson<Partial<Record<keyof DictSettings, unknown>>>(req);
     const next: DictSettings = { ...config.dictionary };
     for (const key of ['examples', 'forms'] as const) {
@@ -104,8 +109,21 @@ export const dictionaryRoutes: Routes = {
       if (typeof b[key] !== 'boolean') return json(res, 400, { error: `${key} must be true or false` });
       next[key] = b[key];
     }
+    for (const [key, min, max] of NUMBER_SETTINGS) {
+      const v = b[key];
+      if (v === undefined) continue;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
+        return json(res, 400, { error: `${key} must be a whole number from ${min} to ${max}` });
+      }
+      next[key] = v;
+    }
+    if (b.width !== undefined) {
+      if (!POPUP_WIDTHS.includes(b.width as PopupWidth)) return json(res, 400, { error: `width must be ${POPUP_WIDTHS.join(', ')}` });
+      next.width = b.width as PopupWidth;
+    }
     updateConfig(config, dataDir, { dictionary: next });
     events.emit({ type: 'dict-settings', ...next });
+    overlay.setPopupStyle(next);
     json(res, 200, next);
   },
 
@@ -113,7 +131,7 @@ export const dictionaryRoutes: Routes = {
   'GET /api/lookup': ({ config, dict, lookups }, _req, res, url) => {
     const q = url.searchParams.get('q') ?? '';
     const found = url.searchParams.get('exact') ? dict.lookupExact(q, url.searchParams.get('r') || undefined) : dict.lookup(q);
-    found.entries = trimForDisplay(lookups.annotate(found.entries), config.dictionary);
+    found.entries = trimForDisplay(lookups.annotate(found.entries), config.dictionary).slice(0, config.dictionary.entries);
     json(res, 200, found);
   },
 };

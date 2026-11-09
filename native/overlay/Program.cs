@@ -19,6 +19,7 @@
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
 //              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its count)
 using System;
 using System.Collections.Generic;
@@ -137,6 +138,7 @@ static partial class Program
             case "theme": Theme.Mode = (string)m["mode"]; break;
             case "freeCursor": freeCursor = (string)m["mode"]; break;
             case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
+            case "popupStyle": popup.SetStyle(I(m["size"]), (string)m["width"], I(m["maxHeight"])); break;
             case "ankiConfig": ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn; break;
             case "ankiChecked": OnAnkiChecked(m); break;
             case "ankiResult": OnAnkiResult(m); break;

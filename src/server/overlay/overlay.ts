@@ -4,7 +4,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { isError, type AnkiCardRequest, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../../shared/api.ts';
+import { isError, type AnkiCardRequest, type DictSettings, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../../shared/api.ts';
 import { ankiConfigured, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
@@ -86,6 +86,7 @@ export class Overlay {
     this.setTheme(this.#deps.config.theme);
     this.setFreeCursor(this.#deps.config.freeCursor);
     this.setReadHeight(this.#deps.config.readHeight);
+    this.setPopupStyle(this.#deps.config.dictionary);
     console.log('[overlay] started');
     this.#deps.events.emit({ type: 'overlay', running: true });
   }
@@ -112,6 +113,11 @@ export class Overlay {
 
   setFreeCursor(mode: FreeCursorMode): void {
     this.#send({ type: 'freeCursor', mode });
+  }
+
+  /** The popup's size: text size and max height in percent, width narrow / normal / wide (from the next lookup on). */
+  setPopupStyle(s: DictSettings): void {
+    this.#send({ type: 'popupStyle', size: s.textSize, width: s.width, maxHeight: s.maxHeight });
   }
 
   /** Tell the helper whether its popup should show add-to-Anki buttons. */
@@ -170,7 +176,7 @@ export class Overlay {
         const reading = typeof m.reading === 'string' && m.reading ? m.reading : undefined;
         const res = m.exact ? dict.lookupExact(String(m.q), reading) : dict.lookup(String(m.q));
         // Same headword and reading in several dictionaries: one entry with a section per dictionary.
-        const entries = mergeByHeadword(trimForDisplay(lookups.annotate(res.entries), config.dictionary));
+        const entries = mergeByHeadword(trimForDisplay(lookups.annotate(res.entries), config.dictionary)).slice(0, config.dictionary.entries);
         this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries, ...(m.ref ? { ref: true } : {}) });
         return;
       }

@@ -2,7 +2,7 @@
 // unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key for scene descriptions, and starting
 // with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
-  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type DictSettings, type ErrorResponse,
+  isError, type AnkiConfig, type AnkiSettingsResponse, type AnkiStatusResponse, type ApiKeyResponse, type DictSettings, type ErrorResponse, type PopupWidth,
   type OcrSettingsResponse, type OverlaySettingsResponse, type ServerEvent, type StartupSettingsResponse,
 } from '../../shared/api.ts';
 import { $, ENGINE_LABEL, errorMessage, esc, flash, getJson, ok, postJson } from '../lib/util.ts';
@@ -71,6 +71,10 @@ export class SettingsPanel {
   readonly #startupNote = $('#startup-note');
   readonly #dictExamples = $<HTMLInputElement>('#dict-examples');
   readonly #dictForms = $<HTMLInputElement>('#dict-forms');
+  readonly #popupSize = $<HTMLSelectElement>('#popup-size');
+  readonly #popupWidth = $<HTMLSelectElement>('#popup-width');
+  readonly #popupHeight = $<HTMLSelectElement>('#popup-height');
+  readonly #popupEntries = $<HTMLSelectElement>('#popup-entries');
 
   constructor() {
     const opener = $('#btn-settings');
@@ -89,6 +93,10 @@ export class SettingsPanel {
     this.#startup.addEventListener('change', () => { void this.#setStartup(this.#startup.checked); });
     this.#dictExamples.addEventListener('change', () => { void this.#saveDict({ examples: this.#dictExamples.checked }); });
     this.#dictForms.addEventListener('change', () => { void this.#saveDict({ forms: this.#dictForms.checked }); });
+    this.#popupSize.addEventListener('change', () => { void this.#saveDict({ textSize: Number(this.#popupSize.value) }); });
+    this.#popupWidth.addEventListener('change', () => { void this.#saveDict({ width: this.#popupWidth.value as PopupWidth }); });
+    this.#popupHeight.addEventListener('change', () => { void this.#saveDict({ maxHeight: Number(this.#popupHeight.value) }); });
+    this.#popupEntries.addEventListener('change', () => { void this.#saveDict({ entries: Number(this.#popupEntries.value) }); });
     this.#ocrDownload.addEventListener('click', () => {
       this.#ocrDownload.disabled = true;
       this.#ocrProgress.textContent = 'Starting…';
@@ -115,6 +123,10 @@ export class SettingsPanel {
   #renderDict(s: DictSettings): void {
     this.#dictExamples.checked = s.examples;
     this.#dictForms.checked = s.forms;
+    selectValue(this.#popupSize, String(s.textSize));
+    selectValue(this.#popupWidth, s.width);
+    selectValue(this.#popupHeight, String(s.maxHeight));
+    selectValue(this.#popupEntries, String(s.entries));
   }
 
   async #saveDict(patch: Partial<DictSettings>): Promise<void> {
@@ -303,4 +315,10 @@ export class SettingsPanel {
       flash(`Could not save: ${errorMessage(e)}`, true);
     }
   }
+}
+
+/** Select `value`, adding it as an option first when it isn't one (a value set by hand in config.json). */
+function selectValue(select: HTMLSelectElement, value: string): void {
+  if (![...select.options].some((o) => o.value === value)) select.add(new Option(value, value));
+  select.value = value;
 }

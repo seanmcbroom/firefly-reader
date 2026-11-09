@@ -55,7 +55,7 @@ new EventSource('/api/events').addEventListener('message', (m: MessageEvent<stri
   if (lookups.apply(ev)) { if (ev.type === 'lookup') popup.refresh(); }
   else if (ev.type === 'scene') scene.show(ev.text);
   else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
-  else if (ev.type === 'dict-settings') { settings.apply(ev); popup.clearCache(); } // cached lookups have the old parts
+  else if (ev.type === 'dict-settings') { settings.apply(ev); popup.setStyle(ev); popup.clearCache(); } // cached lookups have the old parts
   else if (ev.type === 'ocr-engine' || ev.type === 'ocr-models') {
     settings.apply(ev);
     if (ev.type === 'ocr-engine' || !ev.downloading) void status.refresh(); // the Text reader chip follows the engine
