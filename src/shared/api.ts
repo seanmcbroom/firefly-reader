@@ -93,12 +93,19 @@ export const DEFAULT_MAX_DIM = 10000;
 /** The text readers: Windows' built-in OCR or MeikiOCR. */
 export type OcrEngineName = 'windows' | 'meiki';
 
+/** Where MeikiOCR runs: the CPU, or the GPU (ONNX Runtime's WebGPU provider, on Direct3D 12). */
+export type OcrDevice = 'cpu' | 'gpu';
+
 /** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
 export interface MeikiStatus { runtime: boolean; installed: boolean; downloading: boolean; pct: number; error?: string }
 
 /** Which text reader is in use, and the state of the optional MeikiOCR engine. */
 export interface OcrSettingsResponse {
   engine: OcrEngineName;
+  /** Where MeikiOCR is set to run. */
+  device: OcrDevice;
+  /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
+  gpuFallback?: string;
   ready: boolean;
   error: string | null;
   meiki: MeikiStatus;

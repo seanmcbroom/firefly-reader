@@ -1,7 +1,7 @@
 // config.json in the data folder: defaults, loading (the user's values merged over the defaults) and saving changes.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_HOTKEYS, type AnkiConfig, type DictSettings, type FreeCursorMode, type Hotkeys, type OcrEngineName, type ThemeMode } from '../shared/api.ts';
+import { DEFAULT_HOTKEYS, type AnkiConfig, type DictSettings, type FreeCursorMode, type Hotkeys, type OcrDevice, type OcrEngineName, type ThemeMode } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
 export interface DescribeConfig {
@@ -20,6 +20,8 @@ export interface Config {
   anki: AnkiConfig;
   /** Which OCR engine reads text. */
   ocrEngine: OcrEngineName;
+  /** Where MeikiOCR runs (the CPU unless GPU is chosen in Settings). */
+  ocrDevice: OcrDevice;
   /** The page's theme; the native overlay popup follows it. */
   theme: ThemeMode;
   /** Whether holding the read key frees the cursor in games that capture the mouse. */
@@ -37,6 +39,7 @@ const DEFAULTS: Config = {
   hotkeys: DEFAULT_HOTKEYS,
   anki: DEFAULT_ANKI,
   ocrEngine: 'windows',
+  ocrDevice: 'cpu',
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,

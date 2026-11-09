@@ -7,9 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WINDIR, compileCs, compileOverlay } from '../src/server/overlay/compile.ts';
 
-// onnxruntime-node ships DirectML for GPU use; Meiki runs on the CPU (DirectML finds no text with these models), and it
-// loads fine without these two DLLs, so they stay out of the package (36 MB).
-const DROP_FROM_ORT = ['DirectML.dll', 'dxcompiler.dll'];
+// onnxruntime-node ships two GPU providers. MeikiOCR's GPU option uses WebGPU (Dawn on Direct3D 12), which needs
+// dxcompiler.dll. DirectML finds no text with these models, so DirectML.dll stays out of the package (18 MB).
+const DROP_FROM_ORT = ['DirectML.dll'];
 // Nothing at run time reads type declarations, source maps or docs.
 const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
 

@@ -7,7 +7,7 @@ Guidance for Claude Code (claude.ai/code) and other contributors working in this
 Yomiberry (called Blueberry up to 0.3) is a deliberately minimal alternative to GameSentenceMiner for reading Japanese anywhere on screen, games first: OCR (capture card or the Windows desktop), a hover popup dictionary (Yomitan zips; Jitendex is the default, downloaded on first run), Anki mining and Claude scene descriptions. Windows only. **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
 - no background polling or idle CPU work: everything is event driven;
-- the one ML runtime, `onnxruntime-node` (for the MeikiOCR engine), is loaded lazily, so nothing changes unless that engine is selected;
+- the one ML runtime, `onnxruntime-node` (for the MeikiOCR engine), is loaded lazily, so nothing changes unless that engine is selected; it touches the GPU only when Settings > Text reader > Runs on is GPU;
 - the packaged app's window is WebView2, the Edge engine Windows already ships, hosted by the tray launcher; the only addition is Microsoft's ~0.9 MB SDK DLLs (`native/launcher/webview2/`).
 
 Features are added in small iterations.
@@ -42,8 +42,12 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 **OCR** (`src/server/ocr/`; `config.json` `ocrEngine`, switched live in Settings > Text reader through `OcrManager`; both engines implement `OcrEngine`)
 - The page crops the region from `<video>` (upscaled to ≥240 px tall) and `POST /api/ocr`s a PNG.
 - **windows** (default): base64 over stdin to `native/ocr.ps1` (WinRT `Windows.Media.Ocr`, PowerShell 5.1); one status line at startup, then one result line per request, matched FIFO. The server strips the spaces it puts between CJK characters (`cleanLine`) and turns per-word boxes into per-character boxes (`lineChars`).
-- **meiki**: line detector + character recognizer trained on game text, ONNX Runtime on the **CPU** (DirectML returns no detections), ~4 threads, warmed at load. The models (~31 MB, LGPL-3.0, not bundled in git) download into `models/meiki/` via `POST /api/ocr/models`. `ocr/image.ts` decodes PNG and BMP in Node and wraps the helper's raw gray frames (`grayRaster`; Meiki samples one channel, Windows OCR gets a gray BMP built in Node). Horizontal text only; lines over 40 chars are read in overlapping pieces. On synthetic game screens it beat Windows OCR (91% vs 84% characters, ~200–300 ms).
-- Cost of a Meiki read: one detection pass (~125 ms, a 960×544 downscale whatever the size, so a strip doesn't sharpen it) plus recognition of **every** detected line. Line pieces go through the recognizer 8 per run (batched: ~23 ms a line instead of ~36 alone); a read checks its `AbortSignal` between batches and answers `CANCELLED` (`engine.ts`). Windows OCR costs about 150 ms + 30 ms a line and can't be stopped part way.
+- **meiki**: line detector + character recognizer trained on game text, ONNX Runtime, warmed at load. Where it runs is `config.json` `ocrDevice` (Settings > Text reader > Runs on; switched live, `OcrManager.useDevice`):
+  - `cpu` (default): ~4 threads.
+  - `gpu`: the **WebGPU** provider (Dawn on Direct3D 12, needs `dxcompiler.dll`). On a GTX 1070 it read three test screens exactly like the CPU, a 60-line page in ~0.47 s instead of ~1.2 s, with 630–670 MB of GPU memory, freed when switched back. **Not DirectML**: with these models it finds no lines and misreads characters at every optimization level (and takes 4.4 GB).
+  - A GPU that can't start (no Direct3D 12 adapter, missing DLL) falls back to the CPU, and Settings shows why (`gpuFallback`). A GPU run that takes longer than 15 s (it can't be cancelled) is taken to be stuck: that read fails and MeikiOCR moves to the CPU.
+  - The models (~31 MB, LGPL-3.0, not bundled in git) download into `models/meiki/` via `POST /api/ocr/models`. `ocr/image.ts` decodes PNG and BMP in Node and wraps the helper's raw gray frames (`grayRaster`; Meiki samples one channel, Windows OCR gets a gray BMP built in Node). Horizontal text only; lines over 40 chars are read in overlapping pieces. On synthetic game screens it beat Windows OCR (91% vs 84% characters, ~200–300 ms).
+- Cost of a Meiki read: one detection pass (~125 ms, a 960×544 downscale whatever the size, so a strip doesn't sharpen it) plus recognition of **every** detected line. Line pieces go through the recognizer 8 per run on the CPU (batched: ~23 ms a line instead of ~36 alone), 32 on the GPU (each new batch size compiles shaders, so warm-up runs a full batch); a read checks its `AbortSignal` between batches and answers `CANCELLED` (`engine.ts`). Windows OCR costs about 150 ms + 30 ms a line and can't be stopped part way.
 
 **Dictionary** (`src/server/dictionary/`)
 - `zip.ts`: minimal reader (stored + deflate, no zip64).
@@ -90,7 +94,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 
 ## Packaging and config
 
-- `release/Yomiberry/`: `Yomiberry.exe` tray launcher (`native/launcher/`, C# 5) and the WebView2 SDK DLLs beside it + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`: onnxruntime win32/x64 without DirectML).
+- `release/Yomiberry/`: `Yomiberry.exe` tray launcher (`native/launcher/`, C# 5) and the WebView2 SDK DLLs beside it + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`: onnxruntime win32/x64 without `DirectML.dll`; `dxcompiler.dll` stays for WebGPU).
 - Launcher: `--data` (default `%APPDATA%\Yomiberry`; a `%APPDATA%\Blueberry` from before the rename is moved there on first start), `--background`, `--quit`; single instance via mutex `BlueberryApp`, events `BlueberryOpen`/`BlueberryQuit` (old names kept on purpose, so a Blueberry.exe and a Yomiberry.exe never run side by side); logs in `<data>\logs\yomiberry.log`. The installer (`installer/yomiberry.iss`, same AppId as Blueberry) is per user, runs `--quit` before upgrades/uninstalls, and on upgrade removes `Blueberry.exe` and its shortcuts and moves a `Blueberry` Run value to `Yomiberry`.
 - **App window** (`native/launcher/AppWindow.cs`): the launcher shows the page in its own WebView2 window with no Windows title bar; without the WebView2 runtime it falls back to `msedge --app`. `npm start` (dev) still opens a plain Edge window.
   - The window keeps its normal styles (snapping, animations, resize borders on the left, right and bottom) and drops only the caption, by stretching the client area to the top in `WM_NCCALCSIZE` (keeping the frame's overhang when maximized; none in fullscreen).
@@ -99,7 +103,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
   - Closing disposes the window and its browser processes; the tray opens a new one. Camera/microphone are allowed for the app's own origin and saved in the profile (`<data>\webview`). Browser shortcuts (F5, Ctrl+F…) are off, new-window links open in the default browser, page fullscreen covers the monitor. Size, position and maximized state are kept in `<data>\window.txt`.
   - SDK DLLs come from `scripts/get-webview2.ps1 [version]` (nuget.org, committed with its `LICENSE.txt`); `scripts/package.ts` references them when compiling and copies them next to `Yomiberry.exe`.
 - Server flags: `--data <dir>` (where `config.json`, `data/`, `dict/` live; default the repo root), `--managed` (exit when stdin closes).
-- `config.json` (merged over defaults in `src/server/config.ts`): port, openBrowser, ocrLanguage, ocrEngine, theme, hotkeys, readHeight, freeCursor, describe, anki, dictionary.
+- `config.json` (merged over defaults in `src/server/config.ts`): port, openBrowser, ocrLanguage, ocrEngine, ocrDevice, theme, hotkeys, readHeight, freeCursor, describe, anki, dictionary.
 - Dictionaries are not bundled: Jitendex (CC BY-SA 4.0) is downloaded from the Dictionaries panel on first run.
 
 ## Contributing

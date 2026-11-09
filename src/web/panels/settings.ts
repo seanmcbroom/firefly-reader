@@ -33,6 +33,8 @@ export class SettingsPanel {
   readonly #dupes = $<HTMLInputElement>('#anki-dupes');
   #config: AnkiConfig | null = null;
   readonly #ocrEngine = $<HTMLSelectElement>('#ocr-engine');
+  readonly #ocrDevice = $<HTMLSelectElement>('#ocr-device');
+  readonly #ocrDeviceRow = $('#ocr-device-row');
   readonly #freeCursor = $<HTMLSelectElement>('#free-cursor');
   readonly #readHeight = $<HTMLSelectElement>('#read-height');
   readonly #ocrState = $('#ocr-state');
@@ -56,7 +58,8 @@ export class SettingsPanel {
     $('#anki-refresh').addEventListener('click', () => { void this.refresh(); });
     $('#anki-save').addEventListener('click', () => { void this.#save(); });
     this.#model.addEventListener('change', () => { void this.#loadFields(this.#model.value, true); });
-    this.#ocrEngine.addEventListener('change', () => { void this.#setEngine(this.#ocrEngine.value); });
+    this.#ocrEngine.addEventListener('change', () => { void this.#setOcr({ engine: this.#ocrEngine.value }); });
+    this.#ocrDevice.addEventListener('change', () => { void this.#setOcr({ device: this.#ocrDevice.value }); });
     this.#readHeight.addEventListener('change', () => { void this.#saveOverlay({ readHeight: Number(this.#readHeight.value) }); });
     this.#freeCursor.addEventListener('change', () => { void this.#saveOverlay({ freeCursor: this.#freeCursor.value }); });
     this.#claudeSave.addEventListener('click', () => { void this.#saveKey(this.#claudeKey.value.trim()); });
@@ -119,9 +122,9 @@ export class SettingsPanel {
     } catch { /* keep the defaults shown */ }
   }
 
-  async #setEngine(engine: string): Promise<void> {
+  async #setOcr(patch: { engine?: string; device?: string }): Promise<void> {
     try {
-      this.#renderOcr(ok(await postJson<OcrSettingsResponse | ErrorResponse>('/api/ocr/settings', { engine })));
+      this.#renderOcr(ok(await postJson<OcrSettingsResponse | ErrorResponse>('/api/ocr/settings', patch)));
     } catch (e) {
       flash(`Could not switch: ${errorMessage(e)}`, true);
     }
@@ -133,16 +136,21 @@ export class SettingsPanel {
 
   #renderOcr(s: OcrSettingsResponse): void {
     this.#ocrEngine.value = s.engine;
+    this.#ocrDevice.value = s.device;
+    this.#ocrDeviceRow.hidden = s.engine !== 'meiki';
     const label = ENGINE_LABEL[s.engine];
-    this.#ocrState.className = s.ready ? 'ok' : s.error ? 'bad' : '';
-    this.#ocrState.textContent = s.ready ? `${label} is ready.` : (s.error ?? `Starting ${label}…`);
+    // MeikiOCR says where it runs; set to the GPU but on the CPU, it says why.
+    const where = s.engine !== 'meiki' ? '' : s.device === 'gpu' && !s.gpuFallback ? ' on the GPU' : ' on the CPU';
+    const why = s.engine === 'meiki' && s.gpuFallback ? ` The GPU could not be used: ${s.gpuFallback}` : '';
+    this.#ocrState.className = s.ready ? (why ? '' : 'ok') : s.error ? 'bad' : '';
+    this.#ocrState.textContent = (s.ready ? `${label} is ready${where}.` : (s.error ?? `Starting ${label}${where}…`)) + why;
     // The download block is only relevant while MeikiOCR is the chosen engine and not yet set up.
     const m = s.meiki;
     const needsSetup = s.engine === 'meiki' && (!m.runtime || !m.installed || m.downloading);
     this.#ocrMeiki.hidden = !needsSetup;
     this.#ocrNote.textContent = !m.runtime
       ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Yomiberry folder, then restart.'
-      : 'Two models, about 31 MB from Hugging Face (LGPL-3.0). It runs on the CPU. Horizontal text only; vertical text is not supported yet.';
+      : 'Two models, about 31 MB from Hugging Face (LGPL-3.0). Horizontal text only; vertical text is not supported yet.';
     this.#ocrDownload.disabled = !m.runtime || m.downloading;
     this.#ocrProgress.textContent = m.error ?? (m.downloading ? `Downloading… ${m.pct}%` : '');
   }

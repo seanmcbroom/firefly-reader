@@ -1,5 +1,5 @@
 // MeikiOCR (https://github.com/rtr46/meikiocr): a detector that finds text lines plus a recognizer that reads each line
-// as a row of *detected characters*, trained on Japanese video game text. Runs on ONNX Runtime (CPU).
+// as a row of *detected characters*, trained on Japanese video game text. Runs on ONNX Runtime, on the CPU or (Settings) the GPU.
 //
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
@@ -8,7 +8,7 @@
 // models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them if missing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
+import { DEFAULT_MAX_DIM, type OcrChar, type OcrDevice, type OcrLine, type OcrResponse } from '../../shared/api.ts';
 import { CANCELLED, type OcrEngine } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
@@ -16,7 +16,12 @@ export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' 
 
 // The slice of onnxruntime-node's API this file uses (typed locally so the package stays optional).
 interface OrtTensor { data: ArrayLike<number | bigint>; dims: readonly number[] }
-interface OrtSession { inputNames: readonly string[]; outputNames: readonly string[]; run(feeds: Record<string, unknown>): Promise<Record<string, OrtTensor>> }
+interface OrtSession {
+  inputNames: readonly string[];
+  outputNames: readonly string[];
+  run(feeds: Record<string, unknown>): Promise<Record<string, OrtTensor>>;
+  release(): Promise<void>;
+}
 interface OrtModule {
   InferenceSession: { create(file: string, options: Record<string, unknown>): Promise<OrtSession> };
   Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => unknown;
@@ -27,10 +32,45 @@ const REC_W = 960, REC_H = 32, REC_THRESHOLD = 0.1; // recognizer input and the 
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
-// Line pieces per recognizer run: measured 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
-const REC_BATCH = 8;
+// Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
+// GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
+const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
 
-interface Sessions { ort: OrtModule; det: OrtSession; rec: OrtSession }
+// CPU: a few threads, so a read doesn't starve a game.
+const CPU_OPTIONS = { executionProviders: ['cpu'], graphOptimizationLevel: 'all', intraOpNumThreads: 4, logSeverityLevel: 3 };
+// GPU: ONNX Runtime's WebGPU provider (Dawn on Direct3D 12; needs dxcompiler.dll beside onnxruntime.dll). On a GTX 1070 it read
+// three test screens exactly like the CPU: detection 58 ms instead of 115, a 60-line page 0.47 s instead of 1.2 s, 630–670 MB of GPU
+// memory. Not DirectML: with these models it finds no lines and misreads characters, at every optimization level.
+const GPU_OPTIONS = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3 };
+// A GPU run that takes longer than this is taken to be stuck (it can't be cancelled): MeikiOCR moves to the CPU. The first runs
+// compile shaders (~3.5 s), so warm-up gets longer.
+const GPU_STALL_MS = 15_000, GPU_WARM_STALL_MS = 60_000;
+
+interface Sessions { ort: OrtModule; det: OrtSession; rec: OrtSession; device: OcrDevice }
+
+class GpuStall extends Error {}
+
+/** Load both models with these session options. If one fails, the other is released (on the GPU it holds hundreds of MB). */
+async function createPair(ort: OrtModule, dir: string, options: Record<string, unknown>): Promise<{ det: OrtSession; rec: OrtSession }> {
+  const [det, rec] = await Promise.allSettled([
+    ort.InferenceSession.create(path.join(dir, MEIKI_FILES.detect), options),
+    ort.InferenceSession.create(path.join(dir, MEIKI_FILES.recognize), options),
+  ]);
+  if (det.status === 'fulfilled' && rec.status === 'fulfilled') return { det: det.value, rec: rec.value };
+  for (const s of [det, rec]) if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
+  throw (det.status === 'rejected' ? det.reason : (rec as PromiseRejectedResult).reason) as Error;
+}
+
+async function release({ det, rec }: Sessions): Promise<void> {
+  await Promise.allSettled([det.release(), rec.release()]);
+}
+
+/** ONNX Runtime's errors start with a source path and a failed check; keep the readable part. */
+function shortError(e: unknown): string {
+  const line = (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
+  const i = line.indexOf(' was false. ');
+  return (i >= 0 ? line.slice(i + 12) : line).slice(0, 200);
+}
 interface LineBox { x1: number; y1: number; x2: number; y2: number }
 
 /** Run a MeikiOCR model on `n` CHW float32 images of w x h (both models take the images plus their size; batches work). */
@@ -90,61 +130,103 @@ function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, 
 
 interface Found { c: string; x1: number; x2: number; conf: number }
 
-/** The first inference is slow (about 1.5 s of one-time setup). Do it at load time so the first real read is as fast as the rest. */
-async function warmUp({ ort, det, rec }: Sessions): Promise<void> {
-  await infer(ort, det, new Float32Array(3 * DET_H * DET_W), DET_W, DET_H);
-  await infer(ort, rec, new Float32Array(3 * REC_H * REC_W), REC_W, REC_H);
-}
-
 export class MeikiOcr implements OcrEngine {
   readonly name = 'meiki';
   ready = false;
   error: string | null = 'Not started';
   maxDim = DEFAULT_MAX_DIM;
+  /** Set to the GPU but running on the CPU: why. */
+  gpuFallback: string | null = null;
 
   readonly #dir: string;
+  #device: OcrDevice;
   #sessions: Promise<Sessions> | null = null;
-  #queue: Promise<unknown> = Promise.resolve(); // one read at a time
+  #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
 
-  constructor(modelDir: string) {
+  constructor(modelDir: string, device: OcrDevice = 'cpu') {
     this.#dir = modelDir;
+    this.#device = device === 'gpu' ? 'gpu' : 'cpu'; // a hand-edited config.json could hold anything
+  }
+
+  get device(): OcrDevice { return this.#device; }
+
+  /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
+  setDevice(device: OcrDevice, active: boolean): void {
+    if (device === this.#device) return;
+    this.#device = device;
+    if (active) this.start();
   }
 
   start(): void {
-    this.ready = false;
+    this.stop();
     this.error = null;
-    this.#sessions = null;
+    this.gpuFallback = null;
     if (!meikiInstalled(this.#dir)) { this.error = 'MeikiOCR models are not downloaded yet (Settings > Text reader).'; return; }
-    this.#sessions = this.#load();
-    void this.#warm(this.#sessions);
+    this.#use(this.#load(this.#device));
   }
 
+  /** Stop, and free the models (on the GPU, hundreds of MB) once the reads already queued on them are done. */
   stop(): void {
     this.ready = false;
+    const old = this.#sessions;
     this.#sessions = null;
+    if (old) this.#queue = this.#queue.then(() => old).then(release, () => undefined);
   }
 
+  #use(sessions: Promise<Sessions>): void {
+    this.#sessions = sessions;
+    this.#queue = this.#queue.then(() => this.#warm(sessions)); // reads queued after it wait for it
+  }
+
+  /** The first inference is slow (one-time setup; shader compiles on the GPU). Do it at load time, so the first read is as fast as the rest. */
   async #warm(sessions: Promise<Sessions>): Promise<void> {
+    let s: Sessions | undefined;
     try {
-      await warmUp(await sessions);
+      s = await sessions;
+      await this.#run(s, s.det, new Float32Array(3 * DET_H * DET_W), DET_W, DET_H, 1, GPU_WARM_STALL_MS);
+      const n = REC_BATCH[s.device]; // a full batch: on the GPU each new batch size compiles its own shaders
+      await this.#run(s, s.rec, new Float32Array(n * 3 * REC_H * REC_W), REC_W, REC_H, n, GPU_WARM_STALL_MS);
+      if (this.#sessions !== sessions) return; // replaced meanwhile
       this.ready = true;
-      console.log('[ocr] MeikiOCR ready');
+      console.log(`[ocr] MeikiOCR ready (${s.device === 'gpu' ? 'GPU' : 'CPU'})`);
     } catch (e) {
+      if (this.#sessions !== sessions) return;
+      if (s?.device === 'gpu') { this.#toCpu(e instanceof GpuStall ? 'the GPU stopped responding' : shortError(e)); return; }
       this.error = (e as Error).message;
       console.error(`[ocr] MeikiOCR: ${this.error}`);
     }
   }
 
-  async #load(): Promise<Sessions> {
+  /** Load the models on `device`. A GPU that can't be used (no Direct3D 12 adapter, missing DLL) falls back to the CPU. */
+  async #load(device: OcrDevice): Promise<Sessions> {
     const ort = await meikiRuntime();
     if (!ort) throw new Error('onnxruntime-node is not installed. Run "npm install" to add the optional MeikiOCR runtime.');
-    // CPU only: DirectML runs but returns no detections for these models. A few threads, so a read doesn't starve a game.
-    const options = { executionProviders: ['cpu'], graphOptimizationLevel: 'all', intraOpNumThreads: 4, logSeverityLevel: 3 };
-    const [det, rec] = await Promise.all([
-      ort.InferenceSession.create(path.join(this.#dir, MEIKI_FILES.detect), options),
-      ort.InferenceSession.create(path.join(this.#dir, MEIKI_FILES.recognize), options),
-    ]);
-    return { ort, det, rec };
+    if (device === 'gpu') {
+      try {
+        return { ort, device, ...(await createPair(ort, this.#dir, GPU_OPTIONS)) };
+      } catch (e) {
+        this.gpuFallback = shortError(e);
+        console.error(`[ocr] MeikiOCR: no GPU, using the CPU: ${this.gpuFallback}`);
+      }
+    }
+    return { ort, device: 'cpu', ...(await createPair(ort, this.#dir, CPU_OPTIONS)) };
+  }
+
+  /** The GPU failed after loading (warm-up error, or a run that never finished): say why and continue on the CPU. */
+  #toCpu(reason: string): void {
+    console.error(`[ocr] MeikiOCR: GPU failed, using the CPU: ${reason}`);
+    this.ready = false;
+    this.gpuFallback = reason;
+    this.#use(this.#load('cpu')); // a stuck GPU run may still hold the old models, so they are not released
+  }
+
+  /** One inference. On the GPU a run that never finishes would hold every later read, so it is given up after `limit` ms. */
+  #run(s: Sessions, session: OrtSession, image: Float32Array, w: number, h: number, n = 1, limit = GPU_STALL_MS): Promise<Record<string, OrtTensor>> {
+    const run = infer(s.ort, session, image, w, h, n);
+    if (s.device !== 'gpu') return run;
+    let timer: NodeJS.Timeout | undefined;
+    const stall = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new GpuStall()), limit); });
+    return Promise.race([run, stall]).finally(() => clearTimeout(timer));
   }
 
   recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
@@ -155,10 +237,12 @@ export class MeikiOcr implements OcrEngine {
 
   async #recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
     const t0 = Date.now();
-    if (!this.#sessions) return { error: this.error ?? 'MeikiOCR is not ready' };
+    const current = this.#sessions;
+    if (!current) return { error: this.error ?? 'MeikiOCR is not ready' };
     if (signal?.aborted) return { error: CANCELLED };
     try {
-      const { ort, det, rec } = await this.#sessions;
+      const s = await current;
+      const { det, rec, device } = s;
       const img = isRaster(image) ? image : decodeImage(typeof image === 'string' ? Buffer.from(image, 'base64') : image);
       const e0 = Date.now();
 
@@ -183,7 +267,7 @@ export class MeikiOcr implements OcrEngine {
       } else {
         resizeInto(input, DET_W, DET_H, img, 0, 0, img.width, img.height, DET_W, DET_H);
       }
-      const out = await infer(ort, det, input, DET_W, DET_H);
+      const out = await this.#run(s, det, input, DET_W, DET_H);
       const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
       const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
       const lines: LineBox[] = [];
@@ -201,16 +285,16 @@ export class MeikiOcr implements OcrEngine {
       // key stops the read between batches.
       const pieces = lines.flatMap((l, li) => planPieces(l, li));
       const found: Found[][] = lines.map(() => []);
-      const size = 3 * REC_H * REC_W;
-      for (let b = 0; b < pieces.length; b += REC_BATCH) {
+      const size = 3 * REC_H * REC_W, perRun = REC_BATCH[device];
+      for (let b = 0; b < pieces.length; b += perRun) {
         if (signal?.aborted) return { error: CANCELLED };
-        const batch = pieces.slice(b, b + REC_BATCH);
+        const batch = pieces.slice(b, b + perRun);
         const input = new Float32Array(batch.length * size);
         batch.forEach((p, i) => {
           const l = lines[p.line] as LineBox;
           resizeInto(input, REC_W, REC_H, img, p.x1, l.y1, p.cw, l.y2 - l.y1, p.nw, p.nh, 0, 0, i * size);
         });
-        const out = await infer(ort, rec, input, REC_W, REC_H, batch.length);
+        const out = await this.#run(s, rec, input, REC_W, REC_H, batch.length);
         const labels = out[rec.outputNames[0] ?? 'char_codes'];
         const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
         const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
@@ -236,10 +320,13 @@ export class MeikiOcr implements OcrEngine {
         width: img.width, height: img.height, ms: Date.now() - t0, engineMs,
       };
     } catch (e) {
+      if (e instanceof GpuStall && this.#sessions === current) {
+        this.#toCpu('the GPU stopped responding');
+        return { error: 'The GPU stopped responding: MeikiOCR moved to the CPU. Read again.' };
+      }
       return { error: (e as Error).message };
     }
   }
-
 }
 
 /** One recognizer input: part of a detected line (`line` indexes the lines), and the size it is scaled to inside 960x32. */

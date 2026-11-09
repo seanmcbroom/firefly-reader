@@ -2,7 +2,7 @@
 // It looks like an engine itself, so the rest of the server just calls `ocr.recognize(...)`.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { MeikiStatus, OcrEngineName, OcrResponse } from '../../shared/api.ts';
+import type { MeikiStatus, OcrDevice, OcrEngineName, OcrResponse } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
 import type { OcrEngine } from './engine.ts';
 import type { Raster } from './image.ts';
@@ -37,6 +37,9 @@ export class OcrManager implements OcrEngine {
   get ready(): boolean { return this.#current.ready; }
   get error(): string | null { return this.#current.error; }
   get maxDim(): number { return this.#current.maxDim; }
+  /** Where MeikiOCR is set to run, and (set to the GPU but on the CPU) why not on the GPU. */
+  get device(): OcrDevice { return this.#meiki.device; }
+  get gpuFallback(): string | null { return this.#meiki.gpuFallback; }
 
   start(): void { this.#current.start(); }
   stop(): void { this.#windows.stop(); this.#meiki.stop(); }
@@ -48,6 +51,11 @@ export class OcrManager implements OcrEngine {
     this.#current.stop();
     this.#engine = engine;
     this.#current.start();
+  }
+
+  /** Run MeikiOCR on the CPU or the GPU; when it is the engine in use, its models move now. */
+  useDevice(device: OcrDevice): void {
+    this.#meiki.setDevice(device, this.#engine === 'meiki');
   }
 
   async meikiStatus(): Promise<MeikiStatus> {

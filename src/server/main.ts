@@ -33,7 +33,7 @@ const config = loadConfig(DATA);
 const MANAGED = process.argv.includes('--managed');
 
 const modelDir = path.join(ROOT, 'models', 'meiki');
-const ocr = new OcrManager(new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir), modelDir, config.ocrEngine);
+const ocr = new OcrManager(new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir, config.ocrDevice), modelDir, config.ocrEngine);
 ocr.start();
 
 const events = new Events();
