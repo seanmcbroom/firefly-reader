@@ -27,10 +27,9 @@ partial class PopupWindow : LayeredForm
     Palette pal = Palette.Light;
     readonly Timer toastTimer = new Timer { Interval = 1800 }; // how long a toast stays
 
-    // A lookup popup stays until you click outside it. The mouse hook that watches for that click is installed only while a
-    // popup is up.
-    readonly Native.HookProc clickProc;
-    IntPtr clickHook = IntPtr.Zero;
+    // A lookup popup stays until you click outside it. Raw mouse input watches for that click, only while a popup is up.
+    readonly RawMouse mouse;
+    bool up; // a lookup popup is showing (a toast is not one)
     Rectangle pinned;
 
     // Content: measured once per lookup, painted on every scroll / hover change.
@@ -59,9 +58,10 @@ partial class PopupWindow : LayeredForm
     int anchorEdge;
     public Action<int> OnAdd;
 
-    public PopupWindow() : base(false)
+    public PopupWindow(RawMouse mouse) : base(false)
     {
-        clickProc = ClickHook;
+        this.mouse = mouse;
+        mouse.OnPress = delegate (Point p) { if (up && !pinned.Contains(p)) HideWindow(); };
         toastTimer.Tick += delegate { toastTimer.Stop(); HideWindow(); };
         MouseMove += delegate (object s, MouseEventArgs e) { HoverAt(e.X - shadow, e.Y - shadow + scrollY); };
         MouseLeave += delegate { if (hover != null) { hover = null; Cursor = Cursors.Default; Compose(); } };
@@ -78,32 +78,24 @@ partial class PopupWindow : LayeredForm
     }
 
     // ---- click-off ----
-    IntPtr ClickHook(int nCode, IntPtr wParam, IntPtr lParam)
-    {
-        int msg = (int)wParam;
-        if (nCode >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207)) // WM_LBUTTONDOWN / RBUTTONDOWN / MBUTTONDOWN
-        {
-            if (!pinned.Contains(Native.HookPoint(lParam))) BeginInvoke(new Action(delegate { HideWindow(); }));
-        }
-        return Native.CallNextHookEx(clickHook, nCode, wParam, lParam);
-    }
-
     void Pin(Rectangle bounds)
     {
         pinned = bounds;
-        if (clickHook == IntPtr.Zero) clickHook = Native.HookMouse(clickProc);
+        up = true;
+        mouse.WatchPresses(true);
     }
 
     void Unpin()
     {
-        if (clickHook != IntPtr.Zero) { Native.UnhookWindowsHookEx(clickHook); clickHook = IntPtr.Zero; }
+        up = false;
+        mouse.WatchPresses(false);
     }
 
     /// <summary>True while a lookup popup is up and this screen point is on it (the hover layer ignores boxes under it).</summary>
     public bool Covers(Point p) { return Showing && pinned.Contains(p); }
 
     /// <summary>True while a lookup popup is up.</summary>
-    public bool Showing { get { return clickHook != IntPtr.Zero; } }
+    public bool Showing { get { return up; } }
     /// <summary>Raised when a lookup popup is dismissed (a click outside it, or a new read).</summary>
     public Action OnDismissed;
 

@@ -1,6 +1,5 @@
 // Win32 imports and constants used by the helper.
 using System;
-using System.Drawing;
 using System.Runtime.InteropServices;
 
 static class Native
@@ -29,24 +28,11 @@ static class Native
     [DllImport("user32.dll")] public static extern bool ClipCursor(IntPtr rect);
     [DllImport("user32.dll")] public static extern bool GetClipCursor(out RECT r);
     [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
 
-    // ---- low-level mouse hook ----
-    public delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll")] public static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr mod, uint thread);
-    [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
-    [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
-    [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandle(string name);
-    public const int WH_MOUSE_LL = 14;
-
-    /// <summary>Install a low-level mouse hook; its callbacks arrive on the installing thread. Keep `proc` referenced while it is in.</summary>
-    public static IntPtr HookMouse(HookProc proc) { return SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0); }
-
-    /// <summary>The screen point of a low-level mouse hook event.</summary>
-    public static Point HookPoint(IntPtr lParam)
-    {
-        var info = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-        return new Point(info.pt.x, info.pt.y);
-    }
+    // ---- raw mouse input (no low-level hooks: Windows waits for those before it moves the pointer) ----
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
+    [DllImport("user32.dll")] public static extern uint GetRawInputData(IntPtr input, uint command, byte[] data, ref uint size, uint headerSize);
 
     // ---- layered windows (GDI) ----
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);
@@ -63,6 +49,7 @@ static class Native
     [StructLayout(LayoutKind.Sequential)] public struct SIZE { public int cx, cy; }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
-    [StructLayout(LayoutKind.Sequential)] public struct MSLLHOOKSTRUCT { public POINT pt; public uint mouseData, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] public struct RAWINPUTDEVICE { public ushort usUsagePage, usUsage; public uint dwFlags; public IntPtr hwndTarget; }
+    [StructLayout(LayoutKind.Sequential)] public struct RAWINPUTHEADER { public uint dwType, dwSize; public IntPtr hDevice, wParam; }
     [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public POINT pt; }
 }

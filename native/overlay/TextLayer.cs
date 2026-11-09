@@ -16,14 +16,17 @@ class TextLayer : LayeredForm
     /// <summary>True only while the overlay key is held. Boxes are kept while hidden, so the next hold shows them.</summary>
     public bool Held;
 
-    // The window itself is click-through (WS_EX_TRANSPARENT); hover is detected with a low-level mouse hook that is
-    // installed only while boxes are on screen. The callback just hit-tests and posts to the UI thread.
-    readonly Native.HookProc hookProc;
-    IntPtr hook = IntPtr.Zero;
+    // The window itself is click-through (WS_EX_TRANSPARENT); hover follows raw mouse input, watched only while boxes are on
+    // screen. It is posted to this thread, so hit-testing here never holds up the cursor.
+    readonly RawMouse mouse;
     Rectangle area; // the screen area that was read; box coordinates are relative to it
     int lastHit = -1;
 
-    public TextLayer() : base(true) { hookProc = MouseHook; }
+    public TextLayer(RawMouse mouse) : base(true)
+    {
+        this.mouse = mouse;
+        mouse.OnMove = MouseMoved;
+    }
 
     public void SetBoxes(Rectangle area, List<Box> boxes)
     {
@@ -35,33 +38,20 @@ class TextLayer : LayeredForm
         if (Held) HoverUnderCursor();
     }
 
-    IntPtr MouseHook(int nCode, IntPtr wParam, IntPtr lParam)
+    void MouseMoved(Point pt)
     {
-        if (nCode >= 0 && (int)wParam == 0x200) // WM_MOUSEMOVE
-        {
-            var pt = Native.HookPoint(lParam);
-            if (Ignore != null && Ignore(pt)) return Native.CallNextHookEx(hook, nCode, wParam, lParam);
-            int i = HitTest(pt.X - area.X, pt.Y - area.Y);
-            if (i != lastHit)
-            {
-                lastHit = i;
-                BeginInvoke(new Action(delegate { if (OnHover != null) OnHover(i); }));
-            }
-        }
-        return Native.CallNextHookEx(hook, nCode, wParam, lParam);
-    }
-
-    void SetHook(bool on)
-    {
-        if (on && hook == IntPtr.Zero) hook = Native.HookMouse(hookProc);
-        else if (!on && hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+        if (Ignore != null && Ignore(pt)) return;
+        int i = HitTest(pt.X - area.X, pt.Y - area.Y);
+        if (i == lastHit) return;
+        lastHit = i;
+        if (OnHover != null) OnHover(i);
     }
 
     /// <summary>Only the highlighted word is drawn, into a small bitmap at its own position: the area is a whole screen.</summary>
     public void Redraw()
     {
-        if (!Held || Flat.Count == 0 || area.Width <= 0) { SetHook(false); HideWindow(); return; }
-        SetHook(true);
+        if (!Held || Flat.Count == 0 || area.Width <= 0) { mouse.WatchMoves(false); HideWindow(); return; }
+        mouse.WatchMoves(true);
         int end = Math.Min(Hover + HoverLen, Flat.Count);
         if (Hover < 0 || HoverLen <= 0) { HideWindow(); return; }
         var u = Flat[Hover].Rect;
@@ -94,7 +84,7 @@ class TextLayer : LayeredForm
     {
         Flat.Clear();
         ResetHover();
-        SetHook(false);
+        mouse.WatchMoves(false);
         HideWindow();
     }
 
@@ -103,7 +93,7 @@ class TextLayer : LayeredForm
     {
         Held = false;
         ResetHover();
-        SetHook(false);
+        mouse.WatchMoves(false);
         HideWindow();
     }
 

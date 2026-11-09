@@ -4,7 +4,8 @@
 // invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
 // and shows a popup, which stays until you click outside it. Also owns the global hotkeys and screen capture. Event driven:
 // the only timers are a short poll for the key release (while held) and a one-shot dwell timer (while hovering a word);
-// the only mouse hooks are the hover one (while held) and the click-off one (while a popup is up).
+// the mouse is watched with raw input (RawMouse) only while held (hover) or while a popup is up (click-off). No low-level
+// hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
 // Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs and PopupWindow.Senses.cs).
@@ -73,8 +74,9 @@ static partial class Program
         sync = new Control();
         var unused = sync.Handle; // force handle creation now, on the UI thread
         hotkeys = new HotkeyWindow { OnHotkey = OnHotkey };
-        layer = new TextLayer { OnHover = OnHover };
-        popup = new PopupWindow();
+        var mouse = new RawMouse { OnError = delegate (string msg) { Send("log", "msg", msg); } };
+        layer = new TextLayer(mouse) { OnHover = OnHover };
+        popup = new PopupWindow(mouse);
         layer.Ignore = delegate (Point p) { return popup.Covers(p); };
         popup.OnAdd = AddToAnki;
         popup.OnRef = OnRef;
