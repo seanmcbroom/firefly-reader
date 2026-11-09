@@ -111,7 +111,9 @@ partial class PopupWindow : LayeredForm
     // ---- toast ----
     public void ShowToast(string msg, Point at)
     {
+        bool was = Showing;
         Unpin(); // a toast replaces any popup and goes away by itself
+        if (was && OnDismissed != null) OnDismissed(); // as when a popup is hidden: the free cursor must not stay up
         pal = Theme.Current();
         float k = Gfx.Ui();
         using (var font = new Font(UiFont, 13 * k, FontStyle.Regular, GraphicsUnit.Pixel))
