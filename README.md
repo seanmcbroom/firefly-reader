@@ -2,10 +2,10 @@
 <h1 align="center">Yomiberry</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
-Yomiberry is a popup dictionary for your whole PC. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a word in a game, a video, a PDF or any app, and its dictionary entry pops up right beside it. It reads the screen with OCR, so it works anywhere you can see Japanese, even when the text is only pixels.
+Yomiberry is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
 
-<!-- Demo clip (record later): hold Alt+E over a game and move across a line of text, the popup following the mouse.
-<p align="center"><img src="docs/demo.gif" alt="Holding Alt+E over a game and pointing at words"></p>
+<!-- Demo clip (record later): hold Alt+E over a few different things (an image or PDF, a video, a game) and point at words.
+<p align="center"><img src="docs/demo.gif" alt="Holding Alt+E and pointing at Japanese words on the desktop"></p>
 -->
 
 <p align="center">
@@ -14,17 +14,27 @@ Yomiberry is a popup dictionary for your whole PC. Hold <kbd>Alt</kbd>+<kbd>E</k
 </p>
 <p align="center"><sub>食べたかった is found as 食べる (past ← want to), with example sentences.</sub></p>
 
-## What it does
+## Beyond the browser
 
-- **Works on anything on screen:** games, visual novels, videos, streams, PDFs, images, apps. No copying text, no browser needed.
-- **A full dictionary:** Jitendex, a free Japanese–English dictionary, downloads on first start, with grouped senses, notes, example sentences and other spellings. Conjugated words are found too. You can add more dictionaries, bilingual or Japanese–Japanese, and choose their order.
-- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence you found it in and a screenshot.
-- **A lookup history** of every word you looked up, and how often.
-- **Made to run beside games:** nothing runs until you press the key. There are two text readers: Windows' own, and MeikiOCR, trained on game text (CPU or GPU). Yomiberry can free the mouse in games that lock it, and reads console games through a capture card.
-- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, with your own API key.
+Browser popup dictionaries are great until the Japanese isn't on a web page. Yomiberry brings the same point-and-read habit to the rest of your PC:
+
+- **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
+- **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
+- **The dictionaries you already have:** Yomiberry reads the same dictionary `.zip` files, and Jitendex is one click away on first start.
+- **Your Anki note types keep working:** the field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout. Each card also gets the sentence from the screen and a screenshot.
+- **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
+
+## Features
+
+- **A full dictionary:** Jitendex, a free Japanese–English dictionary, with grouped senses, notes, example sentences and other spellings. Conjugated words are found too. You can add more dictionaries, bilingual or Japanese–Japanese, put them in your order and turn them on or off.
+- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence and a screenshot.
+- **Light on your PC:** nothing runs until you press the key. There's no Electron: the window uses the Edge engine already built into Windows.
+- **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
+- **Games and consoles too:** MeikiOCR was trained on game text, Yomiberry can free the mouse in games that lock it, and a capture-card mode reads console games.
+- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
 - Light and dark themes.
 
-<!-- Screenshot (record later): the popup over a video or stream with Japanese subtitles.
+<!-- Screenshot (record later): the popup over a video with Japanese subtitles, or over an image or PDF.
 <p align="center"><img src="docs/video.png" alt="Looking up a word in a video's subtitles"></p>
 -->
 
@@ -41,15 +51,15 @@ On first start, click **Download Jitendex** (about 40 MB). Yomiberry lives in th
 
 **On your screen:** hold <kbd>Alt</kbd>+<kbd>E</kbd> and point at a word. The popup stays until you click somewhere else. Click a "See also" word to open it, and the **+** to send the word to Anki.
 
-**Capture card (consoles):** pick it from the list under the video, drag over the text box once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to read new text as it appears). The text shows beside the video. Point at it to look words up.
+**Capture card:** pick it from the list under the video, drag over the text once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to read new text as it appears). The text shows beside the video. Point at it to look words up.
 
-| Hotkey                      | Does                                       |
-| --------------------------- | ------------------------------------------ |
-| <kbd>Alt</kbd>+<kbd>E</kbd> | Hold to read the screen and look up words  |
-| <kbd>Alt</kbd>+<kbd>W</kbd> | Describe the scene                         |
-| <kbd>Alt</kbd>+<kbd>Q</kbd> | Read text (capture card)                   |
-| <kbd>Alt</kbd>+<kbd>A</kbd> | Auto-read on/off (capture card)            |
-| <kbd>Alt</kbd>+<kbd>R</kbd> | Pick the text region (capture card)        |
+| Hotkey                      | Does                                      |
+| --------------------------- | ----------------------------------------- |
+| <kbd>Alt</kbd>+<kbd>E</kbd> | Hold to read the screen and look up words |
+| <kbd>Alt</kbd>+<kbd>W</kbd> | Describe the scene                        |
+| <kbd>Alt</kbd>+<kbd>Q</kbd> | Read text (capture card)                  |
+| <kbd>Alt</kbd>+<kbd>A</kbd> | Auto-read on/off (capture card)           |
+| <kbd>Alt</kbd>+<kbd>R</kbd> | Pick the text region (capture card)       |
 
 Change them under **Hotkeys**.
 
@@ -62,14 +72,14 @@ Change them under **Hotkeys**.
 ### Tips
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
-- **Text reader:** MeikiOCR reads game text best. **Runs on: GPU** is faster but shares your graphics card with the game.
+- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
   ```
 - **Anki:** install the AnkiConnect add-on, then pick a deck and note type under **Settings > Anki**.
-- **Games:** use borderless or windowed mode rather than exclusive fullscreen.
 - **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel.
+- **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
 - Your settings, history and dictionaries live in `%APPDATA%\Yomiberry`. Upgrading or uninstalling leaves them alone, and that includes upgrading from Blueberry, its old name.
 
 ## Development
