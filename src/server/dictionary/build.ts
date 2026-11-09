@@ -8,14 +8,17 @@ import { isNode, parseStructured, tidy, type ContentNode, type Node, type ParseC
 import { readZip } from './zip.ts';
 
 // --- Yomitan term bank format ---
-type Gloss =
+export type Gloss =
   | string
   | { type: 'text'; text: string }
   | { type: 'structured-content'; content: ContentNode }
   | { type: 'image'; [k: string]: unknown }
   | [string, string[]]; // a redirect: this term is a form of [term], e.g. ["悪どい", ["redirected from 惡どい"]]
 // [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
-type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
+export type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
+
+/** term_bank_12.json -> 12: the bank a cache line's `k` names. */
+export const bankNumber = (name: string): number => Number(/^term_bank_(\d+)\.json$/.exec(name)?.[1] ?? NaN);
 // [name, category, order, notes, score]
 type TagRow = [string, string, number, string, number];
 
@@ -25,6 +28,7 @@ type TagRow = [string, string, number, string, number];
  * points to (term `to`, reading `tr` when given) instead of the form itself.
  * A structured entry (Jitendex) keeps its senses and forms in `x` instead of gloss lines in `g`, and its JMdict number in `q`.
  * `b` is the headword's tags (Yomitan definitionTags: "★", "rarely used form"), named in the dictionary's tag bank.
+ * `k` is where the row is in the zip, [bank number, row in that bank], so an Anki card can show it as Yomitan would.
  */
 export interface CachedEntry {
   t: string;
@@ -38,6 +42,7 @@ export interface CachedEntry {
   x?: { sn: StoredSense[]; fm?: DictForms };
   q?: number;
   b?: string[];
+  k?: [number, number];
 }
 
 const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summary', 'table']);
@@ -45,8 +50,9 @@ const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
 /** Jitendex sections that are noise as plain text (example sentences, spelling tables, credits…). */
 const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
 // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
-// 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/
-export const CACHE_VERSION = 7;
+// 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/;
+// 8: each line's place in the zip (`k`)
+export const CACHE_VERSION = 8;
 
 /** Plain text of structured content from a dictionary without Jitendex's structure. */
 function flattenContent(node: ContentNode | undefined): string {
@@ -153,8 +159,9 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
   const banks = zip.names.filter((n) => /^term_bank_\d+\.json$/.test(n));
   for (const [bi, name] of banks.entries()) {
     const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
+    const bank = bankNumber(name);
     const out: Buffer[] = [];
-    for (const [term, reading, defTags, rules, score, glossary, seq] of rows) {
+    for (const [ri, [term, reading, defTags, rules, score, glossary, seq]] of rows.entries()) {
       const glosses = Array.isArray(glossary) ? glossary : [];
       const entry: CachedEntry = { t: term, r: reading, s: score || 0 };
       const redirect = redirectOf(glosses);
@@ -176,6 +183,7 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
       if (rules) entry.p = rules;
       const b = (defTags ?? '').split(' ').filter(Boolean);
       if (b.length) entry.b = b;
+      if (!entry.to) entry.k = [bank, ri]; // a redirect shows its target, which has its own
       const line = Buffer.from(JSON.stringify(entry) + '\n');
       add(term, offset, line.length - 1);
       if (reading && reading !== term) add(reading, offset, line.length - 1);

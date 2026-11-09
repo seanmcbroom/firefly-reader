@@ -261,9 +261,18 @@
           <span class="ctl checkline"><label class="check"><input id="anki-dupes" type="checkbox"> Allow duplicate cards</label><button type="button" class="tip" aria-label="About duplicates" data-tip="Add a card even when the deck already has one for this word.">?</button></span>
         </div>
         <datalist id="anki-tokens">
-          <option value="{expression}"></option><option value="{reading}"></option><option value="{glossary}"></option>
-          <option value="{glossary-first}"></option><option value="{sentence}"></option><option value="{sentence-plain}"></option>
-          <option value="{screenshot}"></option><option value="{dictionary}"></option>
+          <option value="{expression}" label="The word"></option>
+          <option value="{reading}" label="Its reading in kana"></option>
+          <option value="{furigana}" label="The word with furigana"></option>
+          <option value="{furigana-plain}" label="Furigana as 漢字[かんじ], for Anki's furigana: filter"></option>
+          <option value="{kanji}" label="Its kanji spelling, empty when it has none"></option>
+          <option value="{glossary}" label="Definitions as the dictionary shows them, like Yomitan"></option>
+          <option value="{glossary-brief}" label="Definitions without the (tags, dictionary) line"></option>
+          <option value="{glossary-first}" label="Definitions from the first dictionary only"></option>
+          <option value="{sentence}" label="The sentence, the word in bold"></option>
+          <option value="{sentence-plain}" label="The sentence"></option>
+          <option value="{screenshot}" label="A screenshot"></option>
+          <option value="{dictionary}" label="Dictionary name"></option>
         </datalist>
       </div>
       <div class="formfoot">

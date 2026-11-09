@@ -6,6 +6,7 @@ type Group = DictEntry & { sections: DictSection[]; seqs: Map<string, number | u
 
 const sectionOf = (e: DictEntry | DictSection): DictSection => ({
   dict: e.dict, glosses: e.glosses, ...(e.senses ? { senses: e.senses } : {}), ...(e.forms ? { forms: e.forms } : {}),
+  ...(e.src ? { src: e.src } : {}),
 });
 
 /** Add one dictionary's part to a group: a new section, or (the same dictionary again) appended without exact duplicates. */
@@ -19,6 +20,7 @@ function addSection(group: Group, part: DictSection, seq?: number): void {
   same.glosses = [...same.glosses, ...part.glosses.filter((g) => !same.glosses.includes(g))];
   if (part.senses) same.senses = [...(same.senses ?? []), ...part.senses];
   same.forms ??= part.forms;
+  if (part.src) same.src = [...(same.src ?? []), ...part.src];
 }
 
 export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
@@ -50,11 +52,14 @@ export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
     return false;
   });
 
-  return kept.map(({ sections, seqs: _seqs, ...rest }) => {
+  return kept.map(({ sections, seqs: _seqs, src: _src, ...rest }) => {
     const glosses = sections.flatMap((s) => s.glosses);
+    // Every row the entry now stands for, in order (an Anki card shows them all).
+    const srcs = sections.flatMap((s) => s.src ?? []);
+    const src = srcs.length ? { src: srcs } : {};
     // A word found in only one dictionary stays a plain entry.
-    if (sections.length > 1) return { ...rest, glosses, dict: sections.map((s) => s.dict).join(' · '), sections };
+    if (sections.length > 1) return { ...rest, glosses, dict: sections.map((s) => s.dict).join(' · '), sections, ...src };
     const only = sections[0];
-    return { ...rest, glosses, ...(only?.senses ? { senses: only.senses } : {}), ...(only?.forms ? { forms: only.forms } : {}) };
+    return { ...rest, glosses, ...(only?.senses ? { senses: only.senses } : {}), ...(only?.forms ? { forms: only.forms } : {}), ...src };
   });
 }

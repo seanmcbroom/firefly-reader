@@ -197,10 +197,15 @@ export interface DictEntry {
   badges?: DictBadge[];
   /** Reached through a search-only, old or irregular spelling: that form and its tags ("old kanji form"). */
   via?: { form: string; tags: string[] };
+  /**
+   * Where the entry's rows are in the dictionary zips (several for a merged entry), so an Anki card can show them as Yomitan
+   * does. Opaque: made and read by the server's Dictionary.
+   */
+  src?: string[];
 }
 
 /** One dictionary's part of a merged entry. */
-export interface DictSection { dict: string; glosses: string[]; senses?: DictSense[]; forms?: DictForms }
+export interface DictSection { dict: string; glosses: string[]; senses?: DictSense[]; forms?: DictForms; src?: string[] }
 
 /** Jitendex's kinds of tag, each drawn in its own colour: part of speech, misc, field, dialect, and "kana" (JMdict uk). */
 export type TagKind = 'pos' | 'misc' | 'field' | 'dialect' | 'kana';

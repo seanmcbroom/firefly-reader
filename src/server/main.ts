@@ -46,7 +46,7 @@ void dict.loadDir(config.dicts).then(() => {
   else if (!dict.loaded) console.log('[dict] every dictionary is turned off: turn one on in the Dictionaries panel');
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
-const anki = new Anki(() => config.anki);
+const anki = new Anki(() => config.anki, dict);
 const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
 const startup = new Startup(ROOT, MANAGED);
 const overlay = new Overlay({ root: ROOT, config, ocr, dict, events, lookups, anki, apiKey });

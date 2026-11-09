@@ -196,6 +196,8 @@ static partial class Program
         object v;
         if (e.TryGetValue("reasons", out v)) entry["reasons"] = v;
         if (e.TryGetValue("sections", out v)) entry["sections"] = v; // merged dictionaries: the card keeps them apart
+        if (e.TryGetValue("src", out v)) entry["src"] = v; // where its rows are in the dictionaries: the card shows them as Yomitan does
+        if (e.TryGetValue("forms", out v)) entry["forms"] = v; // its spellings, for {kanji}
         var card = new Dictionary<string, object> { { "entry", entry } };
         if (sentenceText.Length > 0) { card["sentence"] = sentenceText; card["start"] = sentenceStart; card["len"] = sentenceLen; }
         if (lastShot != null && popupShot) card["image"] = JpegBase64(lastShot, 1280, 82);

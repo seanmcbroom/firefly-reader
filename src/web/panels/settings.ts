@@ -26,8 +26,12 @@ function setNote(el: HTMLElement, text: string, tone: 'bad' | 'warn' | '' = ''):
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
   const n = field.toLowerCase();
-  if (/^(expression|word|vocab|front|term|japanese|kanji)$/.test(n)) return '{expression}';
-  if (/reading|kana|furigana|pronunciation/.test(n)) return '{reading}';
+  // Not filled yet (audio, pitch accent, a translation) or by another add-on (AnkiMorphs' am-score): left empty.
+  if (/translat|audio|sound|pitch|score|freq/.test(n)) return '';
+  if (/^(expression|word|vocab|front|term|japanese)$/.test(n)) return '{expression}';
+  if (/kanji/.test(n)) return '{kanji}';
+  if (/furigana/.test(n)) return '{furigana}';
+  if (/reading|kana|pronunciation/.test(n)) return '{reading}';
   if (/sentence|context|example/.test(n)) return '{sentence}';
   if (/meaning|definition|glossary|back|english/.test(n)) return '{glossary}';
   if (/picture|image|screenshot|snapshot/.test(n)) return '{screenshot}';

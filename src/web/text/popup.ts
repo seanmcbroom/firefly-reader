@@ -230,7 +230,13 @@ export class DictionaryPopup {
     if (err) err.hidden = true;
     this.#setButton(btn, 'busy');
     const card: AnkiCardRequest = {
-      entry: { term: entry.term, reading: entry.reading, glosses: entry.glosses, dict: entry.dict, ...(entry.reasons ? { reasons: entry.reasons } : {}) },
+      entry: {
+        term: entry.term, reading: entry.reading, glosses: entry.glosses, dict: entry.dict,
+        ...(entry.reasons ? { reasons: entry.reasons } : {}),
+        // Where its rows are in the dictionary (the card shows them as Yomitan would) and its spellings ({kanji}).
+        ...(entry.src ? { src: entry.src } : {}),
+        ...(entry.forms ? { forms: entry.forms } : {}),
+      },
       ...(ctx ? { sentence: ctx.sentence, start: ctx.start, len: ctx.len } : {}),
     };
     const image = ctx && this.screenshot?.(ctx.block);

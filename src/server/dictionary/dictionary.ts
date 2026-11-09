@@ -19,6 +19,7 @@ import { downloadFile } from '../download.ts';
 import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
 import { plainGlosses, resolveSenses } from './jitendex.ts';
+import { makeRef, parseRef, readRows, type OriginalRow, type RowRef } from './original.ts';
 
 /** Longest text tried as one word. */
 const MAX_LOOKUP_LEN = 12;
@@ -236,6 +237,20 @@ export class Dictionary {
     return fs.existsSync(full) ? full : null;
   }
 
+  /**
+   * The rows an entry stands for (its `src`), read back from the zips for an Anki card. Only loaded dictionaries are read, so a
+   * ref can't name another file; refs that no longer match `term` are left out.
+   */
+  originals(refs: unknown[], term: string): OriginalRow[] {
+    const found: RowRef[] = [];
+    for (const ref of refs) {
+      const r = parseRef(ref);
+      const src = r && this.#sources.find((s) => s.id === r.id);
+      if (r && src) found.push({ ...r, title: src.title, file: path.join(this.#dir, src.id) });
+    }
+    return readRows(found, term);
+  }
+
   /** Uninstall: forget the dictionary (on or off) and delete its zip and cache. */
   remove(id: string): void {
     const had = this.#drop(id) || this.#off.delete(id);
@@ -406,6 +421,7 @@ function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
     ...(e.q ? { seq: e.q } : {}),
     ...(badges.length ? { badges } : {}),
     ...(via ? { via: { form: via.t, tags: via.b ?? [] } } : {}),
+    ...(e.k ? { src: [makeRef(e.k[0], e.k[1], src.id)] } : {}),
   };
 }
 
