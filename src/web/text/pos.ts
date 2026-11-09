@@ -7,7 +7,12 @@ import type { TagKind } from '../../shared/api.ts';
 
 export type { TagKind };
 
-const KINDS: Record<string, TagKind> = { m: 'misc', f: 'field', d: 'dialect', u: 'kana' };
+const KINDS: Record<string, TagKind> = {
+  m: 'misc',
+  f: 'field',
+  d: 'dialect',
+  u: 'kana',
+};
 
 /** A stored tag's kind and the label to show ("u:kana" -> kana, "kana"). */
 export function parseTag(tag: string): { kind: TagKind; label: string } {
@@ -20,5 +25,8 @@ export function splitTags(gloss: string): { tags: string[]; text: string } {
   if (!gloss.startsWith('[')) return { tags: [], text: gloss };
   const close = gloss.indexOf(']');
   if (close < 0) return { tags: [], text: gloss };
-  return { tags: gloss.slice(1, close).split(', ').filter(Boolean), text: gloss.slice(close + 1).trimStart() };
+  return {
+    tags: gloss.slice(1, close).split(', ').filter(Boolean),
+    text: gloss.slice(close + 1).trimStart(),
+  };
 }

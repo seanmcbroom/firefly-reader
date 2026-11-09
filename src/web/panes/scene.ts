@@ -7,12 +7,20 @@ export class ScenePanel {
 
   constructor(el: HTMLElement) {
     this.#el = el;
-    this.#el.replaceChildren(muted('Ask for a scene description to get story context and useful vocabulary.'));
+    this.#el.replaceChildren(
+      muted(
+        'Ask for a scene description to get story context and useful vocabulary.',
+      ),
+    );
   }
 
-  loading(): void { this.#el.replaceChildren(muted('Looking at the scene…')); }
+  loading(): void {
+    this.#el.replaceChildren(muted('Looking at the scene…'));
+  }
 
-  show(text: string): void { this.#el.replaceChildren(jpBlock(text)); }
+  show(text: string): void {
+    this.#el.replaceChildren(jpBlock(text));
+  }
 
   error(message: string): void {
     const p = document.createElement('p');

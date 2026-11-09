@@ -1,5 +1,9 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
-import type { ErrorResponse, LookupItem, ServerEvent } from '../../shared/api.ts';
+import type {
+  ErrorResponse,
+  LookupItem,
+  ServerEvent,
+} from '../../shared/api.ts';
 import { lookupCount, rubyTerm } from '../lib/count.ts';
 import { $, errorMessage, esc, flash, getJson, ok } from '../lib/util.ts';
 
@@ -28,14 +32,20 @@ export class LookupList {
   #confirming = 0;
 
   constructor() {
-    this.#sortBar.addEventListener('click', (e) => {
-      const b = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-sort]') : null;
+    this.#sortBar.addEventListener('click', e => {
+      const b =
+        e.target instanceof Element
+          ? e.target.closest<HTMLElement>('[data-sort]')
+          : null;
       if (!b) return;
       this.#sort = b.dataset.sort === 'most' ? 'most' : 'recent';
       this.#render();
     });
-    this.#list.addEventListener('click', (e) => {
-      const key = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-remove]')?.dataset.remove : undefined;
+    this.#list.addEventListener('click', e => {
+      const key =
+        e.target instanceof Element
+          ? e.target.closest<HTMLElement>('[data-remove]')?.dataset.remove
+          : undefined;
       if (key) void this.#remove(key);
     });
     this.#clear.addEventListener('click', () => this.#clearAll());
@@ -56,18 +66,27 @@ export class LookupList {
   /** Apply a server event; returns true when it concerned the lookup list. */
   apply(ev: ServerEvent): boolean {
     if (ev.type === 'lookup') this.#items.set(ev.item.key, ev.item);
-    else if (ev.type === 'lookups-removed') { if (ev.key) this.#items.delete(ev.key); else this.#items.clear(); }
-    else return false;
+    else if (ev.type === 'lookups-removed') {
+      if (ev.key) this.#items.delete(ev.key);
+      else this.#items.clear();
+    } else return false;
     this.#render();
     return true;
   }
 
   /** Redraw (the relative times go stale while the tab is hidden). */
-  refresh(): void { this.#render(); }
+  refresh(): void {
+    this.#render();
+  }
 
   async #remove(key: string): Promise<void> {
     try {
-      ok(await getJson<object | ErrorResponse>(`/api/lookups?key=${encodeURIComponent(key)}`, { method: 'DELETE' }));
+      ok(
+        await getJson<object | ErrorResponse>(
+          `/api/lookups?key=${encodeURIComponent(key)}`,
+          { method: 'DELETE' },
+        ),
+      );
     } catch (e) {
       flash(`Could not remove: ${errorMessage(e)}`, true);
     }
@@ -82,8 +101,11 @@ export class LookupList {
       return;
     }
     this.#disarm();
-    getJson<object | ErrorResponse>('/api/lookups', { method: 'DELETE' }).then(ok)
-      .catch((e: unknown) => flash(`Could not clear: ${errorMessage(e)}`, true));
+    getJson<object | ErrorResponse>('/api/lookups', { method: 'DELETE' })
+      .then(ok)
+      .catch((e: unknown) =>
+        flash(`Could not clear: ${errorMessage(e)}`, true),
+      );
   }
 
   #disarm(): void {
@@ -94,10 +116,18 @@ export class LookupList {
 
   #render(): void {
     const rows = [...this.#items.values()];
-    rows.sort(this.#sort === 'most' ? (a, b) => b.count - a.count || b.last - a.last : (a, b) => b.last - a.last);
-    this.#sortBar.querySelectorAll<HTMLElement>('[data-sort]').forEach((b) => b.classList.toggle('on', b.dataset.sort === this.#sort));
+    rows.sort(
+      this.#sort === 'most'
+        ? (a, b) => b.count - a.count || b.last - a.last
+        : (a, b) => b.last - a.last,
+    );
+    this.#sortBar
+      .querySelectorAll<HTMLElement>('[data-sort]')
+      .forEach(b => b.classList.toggle('on', b.dataset.sort === this.#sort));
     this.#list.innerHTML = rows.length
-      ? rows.map((r) => `
+      ? rows
+          .map(
+            r => `
         <div class="lookup">
           <div class="lk-head"><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
           <div class="lk-side">
@@ -106,7 +136,9 @@ export class LookupList {
           </div>
           <div class="lk-gloss">${esc(r.gloss)}</div>
           <div class="lk-when">${ago(r.last)}</div>
-        </div>`).join('')
+        </div>`,
+          )
+          .join('')
       : '<p class="muted">Words you look up are listed here, with how often.</p>';
     this.onCount?.(this.#items.size);
   }

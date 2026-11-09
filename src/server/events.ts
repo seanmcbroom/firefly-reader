@@ -7,7 +7,11 @@ export class Events {
   readonly #clients = new Set<http.ServerResponse>();
 
   subscribe(res: http.ServerResponse): void {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
     res.write(': connected\n\n');
     this.#clients.add(res);
     res.on('close', () => this.#clients.delete(res));

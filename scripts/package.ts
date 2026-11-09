@@ -5,7 +5,11 @@
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { WINDIR, compileCs, compileOverlay } from '../src/server/overlay/compile.ts';
+import {
+  WINDIR,
+  compileCs,
+  compileOverlay,
+} from '../src/server/overlay/compile.ts';
 
 // onnxruntime-node ships two GPU providers. MeikiOCR's GPU option uses WebGPU (Dawn on Direct3D 12), which needs
 // dxcompiler.dll. DirectML finds no text with these models, so DirectML.dll stays out of the package (18 MB).
@@ -17,34 +21,66 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const STAGE = path.join(ROOT, 'release', 'Yomiberry');
 const APP = path.join(STAGE, 'app');
 const OUT = path.join(ROOT, 'releases');
-const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
+const { version } = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
+) as { version: string };
 
-function step(msg: string): void { console.log(`\n> ${msg}`); }
+function step(msg: string): void {
+  console.log(`\n> ${msg}`);
+}
 
 function copy(rel: string, filter?: (src: string) => boolean): void {
-  fs.cpSync(path.join(ROOT, rel), path.join(APP, rel), { recursive: true, ...(filter ? { filter } : {}) });
+  fs.cpSync(path.join(ROOT, rel), path.join(APP, rel), {
+    recursive: true,
+    ...(filter ? { filter } : {}),
+  });
 }
 
 /** Every file under `dir`, at any depth. */
 function filesUnder(dir: string): string[] {
-  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(e => e.isFile())
+    .map(e => path.join(e.parentPath, e.name));
 }
 
 function dirSize(dir: string): number {
   return filesUnder(dir).reduce((total, f) => total + fs.statSync(f).size, 0);
 }
 
-function mb(bytes: number): string { return `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
+function mb(bytes: number): string {
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
 
 function findIscc(): string | null {
   const found = [
-    path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Inno Setup 6', 'ISCC.exe'),
-    path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Inno Setup 6', 'ISCC.exe'),
-    path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Inno Setup 6', 'ISCC.exe'),
-  ].find((c) => fs.existsSync(c));
+    path.join(
+      process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)',
+      'Inno Setup 6',
+      'ISCC.exe',
+    ),
+    path.join(
+      process.env.ProgramFiles ?? 'C:\\Program Files',
+      'Inno Setup 6',
+      'ISCC.exe',
+    ),
+    path.join(
+      process.env.LOCALAPPDATA ?? '',
+      'Programs',
+      'Inno Setup 6',
+      'ISCC.exe',
+    ),
+  ].find(c => fs.existsSync(c));
   if (found) return found;
   try {
-    return execSync('where ISCC.exe', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/)[0]?.trim() || null;
+    return (
+      execSync('where ISCC.exe', {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .split(/\r?\n/)[0]
+        ?.trim() || null
+    );
   } catch {
     return null;
   }
@@ -56,16 +92,36 @@ fs.mkdirSync(APP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 step('Compiling the web client');
-execFileSync(process.execPath, [path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', path.join(ROOT, 'src', 'web')], { stdio: 'inherit' });
+execFileSync(
+  process.execPath,
+  [
+    path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'),
+    '-p',
+    path.join(ROOT, 'src', 'web'),
+  ],
+  { stdio: 'inherit' },
+);
 
 step('Copying app files');
-for (const rel of ['src/server', 'src/shared', 'static', 'native/ocr.ps1', 'models/meiki', 'package.json', 'package-lock.json']) copy(rel);
-copy('dist', (src) => !src.endsWith('.map'));
+for (const rel of [
+  'src/server',
+  'src/shared',
+  'static',
+  'native/ocr.ps1',
+  'models/meiki',
+  'package.json',
+  'package-lock.json',
+])
+  copy(rel);
+copy('dist', src => !src.endsWith('.map'));
 fs.copyFileSync(process.execPath, path.join(APP, 'node.exe'));
 console.log(`node.exe ${process.version}`);
 
 step('Installing production dependencies');
-execSync('npm ci --omit=dev --no-audit --no-fund', { cwd: APP, stdio: 'inherit' });
+execSync('npm ci --omit=dev --no-audit --no-fund', {
+  cwd: APP,
+  stdio: 'inherit',
+});
 fs.rmSync(path.join(APP, 'package-lock.json'));
 // onnxruntime-node carries binaries for every platform; keep Windows x64 only.
 const ortBin = path.join(APP, 'node_modules', 'onnxruntime-node', 'bin');
@@ -74,46 +130,70 @@ if (fs.existsSync(ortBin)) {
     for (const platform of fs.readdirSync(path.join(ortBin, napi))) {
       for (const arch of fs.readdirSync(path.join(ortBin, napi, platform))) {
         const dir = path.join(ortBin, napi, platform, arch);
-        if (platform !== 'win32' || arch !== 'x64') fs.rmSync(dir, { recursive: true });
-        else for (const dll of DROP_FROM_ORT) fs.rmSync(path.join(dir, dll), { force: true });
+        if (platform !== 'win32' || arch !== 'x64')
+          fs.rmSync(dir, { recursive: true });
+        else
+          for (const dll of DROP_FROM_ORT)
+            fs.rmSync(path.join(dir, dll), { force: true });
       }
-      if (fs.readdirSync(path.join(ortBin, napi, platform)).length === 0) fs.rmSync(path.join(ortBin, napi, platform), { recursive: true });
+      if (fs.readdirSync(path.join(ortBin, napi, platform)).length === 0)
+        fs.rmSync(path.join(ortBin, napi, platform), { recursive: true });
     }
   }
 }
 
 // Drop what only development uses, and the SDK's TypeScript sources (about 15 MB together).
-for (const f of filesUnder(path.join(APP, 'node_modules'))) if (DEV_ONLY.test(f)) fs.rmSync(f);
-fs.rmSync(path.join(APP, 'node_modules', '@anthropic-ai', 'sdk', 'src'), { recursive: true, force: true });
+for (const f of filesUnder(path.join(APP, 'node_modules')))
+  if (DEV_ONLY.test(f)) fs.rmSync(f);
+fs.rmSync(path.join(APP, 'node_modules', '@anthropic-ai', 'sdk', 'src'), {
+  recursive: true,
+  force: true,
+});
 
 step('Compiling the overlay helper and the launcher');
-compileOverlay(path.join(ROOT, 'native', 'overlay'), path.join(APP, 'bin', 'overlay.exe'));
+compileOverlay(
+  path.join(ROOT, 'native', 'overlay'),
+  path.join(APP, 'bin', 'overlay.exe'),
+);
 const info = path.join(ROOT, 'release', 'AssemblyInfo.cs');
 const numeric = version.split(/[^\d.]/)[0];
-fs.writeFileSync(info, [
-  'using System.Reflection;',
-  '[assembly: AssemblyTitle("Yomiberry")]',
-  '[assembly: AssemblyProduct("Yomiberry")]',
-  '[assembly: AssemblyDescription("Yomiberry: read Japanese anywhere on your screen (OCR, a popup dictionary, Anki mining)")]',
-  `[assembly: AssemblyVersion("${numeric}.0")]`,
-  `[assembly: AssemblyFileVersion("${numeric}.0")]`,
-  `[assembly: AssemblyInformationalVersion("${version}")]`,
-  '',
-].join('\n'));
+fs.writeFileSync(
+  info,
+  [
+    'using System.Reflection;',
+    '[assembly: AssemblyTitle("Yomiberry")]',
+    '[assembly: AssemblyProduct("Yomiberry")]',
+    '[assembly: AssemblyDescription("Yomiberry: read Japanese anywhere on your screen (OCR, a popup dictionary, Anki mining)")]',
+    `[assembly: AssemblyVersion("${numeric}.0")]`,
+    `[assembly: AssemblyFileVersion("${numeric}.0")]`,
+    `[assembly: AssemblyInformationalVersion("${version}")]`,
+    '',
+  ].join('\n'),
+);
 const icon = path.join(ROOT, 'static', 'icon.ico');
 // The launcher's window is WebView2 (native/launcher/AppWindow.cs): its SDK DLLs sit next to Yomiberry.exe.
 const webview2 = path.join(ROOT, 'native', 'launcher', 'webview2');
-compileCs(path.join(ROOT, 'native', 'launcher'), path.join(STAGE, 'Yomiberry.exe'), {
-  manifest: path.join(ROOT, 'native', 'launcher', 'Launcher.manifest'),
-  icon,
-  refs: ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll'].map((f) => path.join(webview2, f)),
-  resources: [[icon, 'Yomiberry.icon.ico']],
-  extraSources: [info],
-});
+compileCs(
+  path.join(ROOT, 'native', 'launcher'),
+  path.join(STAGE, 'Yomiberry.exe'),
+  {
+    manifest: path.join(ROOT, 'native', 'launcher', 'Launcher.manifest'),
+    icon,
+    refs: [
+      'Microsoft.Web.WebView2.Core.dll',
+      'Microsoft.Web.WebView2.WinForms.dll',
+    ].map(f => path.join(webview2, f)),
+    resources: [[icon, 'Yomiberry.icon.ico']],
+    extraSources: [info],
+  },
+);
 fs.rmSync(info);
-for (const f of fs.readdirSync(webview2).filter((f) => f.endsWith('.dll'))) fs.copyFileSync(path.join(webview2, f), path.join(STAGE, f));
+for (const f of fs.readdirSync(webview2).filter(f => f.endsWith('.dll')))
+  fs.copyFileSync(path.join(webview2, f), path.join(STAGE, f));
 
-fs.writeFileSync(path.join(STAGE, 'NOTICES.txt'), `Yomiberry ${version}
+fs.writeFileSync(
+  path.join(STAGE, 'NOTICES.txt'),
+  `Yomiberry ${version}
 
 Yomiberry bundles these third-party components:
 
@@ -129,27 +209,45 @@ Yomiberry bundles these third-party components:
 ${fs.readFileSync(path.join(webview2, 'LICENSE.txt'), 'utf8').replace(/\r\n/g, '\n').trim()}
 
 Your settings, lookup history and dictionaries live in %APPDATA%\\Yomiberry (tray icon > Open data folder).
-`.replace(/\n/g, '\r\n'));
+`.replace(/\n/g, '\r\n'),
+);
 
 step('Zipping');
 const zip = path.join(OUT, `Yomiberry-${version}-portable.zip`);
 fs.rmSync(zip, { force: true });
 // Windows' own bsdtar (not Git's GNU tar) writes zip archives.
 const tar = path.join(WINDIR, 'System32', 'tar.exe');
-execFileSync(tar, ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Yomiberry'], { stdio: 'inherit' });
+execFileSync(
+  tar,
+  ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Yomiberry'],
+  { stdio: 'inherit' },
+);
 
 step('Building the installer');
 const iscc = findIscc();
 let setup: string | null = null;
 if (iscc) {
-  execFileSync(iscc, ['/Q', `/DAppVersion=${version}`, `/DSourceDir=${STAGE}`, `/DOutputDir=${OUT}`, `/DIconFile=${icon}`,
-    path.join(ROOT, 'installer', 'yomiberry.iss')], { stdio: 'inherit' });
+  execFileSync(
+    iscc,
+    [
+      '/Q',
+      `/DAppVersion=${version}`,
+      `/DSourceDir=${STAGE}`,
+      `/DOutputDir=${OUT}`,
+      `/DIconFile=${icon}`,
+      path.join(ROOT, 'installer', 'yomiberry.iss'),
+    ],
+    { stdio: 'inherit' },
+  );
   setup = path.join(OUT, `Yomiberry-${version}-setup.exe`);
 } else {
-  console.log('Inno Setup 6 not found, so no installer was built. Install it with: winget install JRSoftware.InnoSetup');
+  console.log(
+    'Inno Setup 6 not found, so no installer was built. Install it with: winget install JRSoftware.InnoSetup',
+  );
 }
 
 step('Done');
 console.log(`${path.relative(ROOT, STAGE)}  ${mb(dirSize(STAGE))}`);
 console.log(`${path.relative(ROOT, zip)}  ${mb(fs.statSync(zip).size)}`);
-if (setup && fs.existsSync(setup)) console.log(`${path.relative(ROOT, setup)}  ${mb(fs.statSync(setup).size)}`);
+if (setup && fs.existsSync(setup))
+  console.log(`${path.relative(ROOT, setup)}  ${mb(fs.statSync(setup).size)}`);

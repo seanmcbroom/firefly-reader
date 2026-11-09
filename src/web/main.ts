@@ -27,7 +27,10 @@ const btnAuto = $<HTMLButtonElement>('#btn-auto');
 const btnFs = $<HTMLButtonElement>('#btn-fs');
 
 const capture = new Capture(video);
-const regions = new RegionSelector($<HTMLCanvasElement>('#overlay'), $('#stage-hint'));
+const regions = new RegionSelector(
+  $<HTMLCanvasElement>('#overlay'),
+  $('#stage-hint'),
+);
 const history = new History($('#history'));
 const scene = new ScenePanel($('#scene'));
 const popup = new DictionaryPopup($('#popup'));
@@ -39,42 +42,77 @@ new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 windowButtons($('#caption'));
 initTips();
 const settings = new SettingsPanel();
-settings.onSaved = (configured) => { popup.ankiEnabled = configured; };
+settings.onSaved = configured => {
+  popup.ankiEnabled = configured;
+};
 const status = new StatusBar($('#status'), popup, dicts);
-settings.onApiKeyChanged = () => { void status.refresh(); };
+settings.onApiKeyChanged = () => {
+  void status.refresh();
+};
 const tabs = new Tabs(lookups);
 const reader = new Reader({
-  video, capture, regions, history, scene, videoText, popup, status,
+  video,
+  capture,
+  regions,
+  history,
+  scene,
+  videoText,
+  popup,
+  status,
   buttons: { ocr: btnOcr, describe: btnDescribe, auto: btnAuto },
 });
-const sources = new Sources({ select: $<HTMLSelectElement>('#source'), capture, regions, videoText, popup, reader, tabs });
-
-// Things that happen outside the page: the overlay's hotkeys, lookups counted by the helper, dictionary builds.
-new EventSource('/api/events').addEventListener('message', (m: MessageEvent<string>) => {
-  const ev = JSON.parse(m.data) as ServerEvent;
-  if (lookups.apply(ev)) { if (ev.type === 'lookup') popup.refresh(); }
-  else if (ev.type === 'scene') scene.show(ev.text);
-  else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
-  else if (ev.type === 'dict-settings') { settings.apply(ev); popup.setStyle(ev); popup.clearCache(); } // cached lookups have the old parts
-  else if (ev.type === 'ocr-engine' || ev.type === 'ocr-models') {
-    settings.apply(ev);
-    if (ev.type === 'ocr-engine' || !ev.downloading) void status.refresh(); // the Text reader chip follows the engine
-  }
-  else if (ev.type === 'dict') {
-    dicts.set(ev);
-    if (ev.error) flash(`Dictionary: ${ev.error}`, true);
-    if (!ev.building.length) { popup.clearCache(); void status.refresh(); } // settled: lookups may now return different results
-  }
+const sources = new Sources({
+  select: $<HTMLSelectElement>('#source'),
+  capture,
+  regions,
+  videoText,
+  popup,
+  reader,
+  tabs,
 });
 
+// Things that happen outside the page: the overlay's hotkeys, lookups counted by the helper, dictionary builds.
+new EventSource('/api/events').addEventListener(
+  'message',
+  (m: MessageEvent<string>) => {
+    const ev = JSON.parse(m.data) as ServerEvent;
+    if (lookups.apply(ev)) {
+      if (ev.type === 'lookup') popup.refresh();
+    } else if (ev.type === 'scene') scene.show(ev.text);
+    else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
+    else if (ev.type === 'dict-settings') {
+      settings.apply(ev);
+      popup.setStyle(ev);
+      popup.clearCache();
+    } // cached lookups have the old parts
+    else if (ev.type === 'ocr-engine' || ev.type === 'ocr-models') {
+      settings.apply(ev);
+      if (ev.type === 'ocr-engine' || !ev.downloading) void status.refresh(); // the Text reader chip follows the engine
+    } else if (ev.type === 'dict') {
+      dicts.set(ev);
+      if (ev.error) flash(`Dictionary: ${ev.error}`, true);
+      if (!ev.building.length) {
+        popup.clearCache();
+        void status.refresh();
+      } // settled: lookups may now return different results
+    }
+  },
+);
+
 video.addEventListener('loadedmetadata', () => {
-  if (video.videoWidth && video.videoHeight) document.documentElement.style.setProperty('--ar', String(video.videoWidth / video.videoHeight));
+  if (video.videoWidth && video.videoHeight)
+    document.documentElement.style.setProperty(
+      '--ar',
+      String(video.videoWidth / video.videoHeight),
+    );
   regions.draw();
 });
 
 // ---------------- Fullscreen (capture card) ----------------
 btnFs.addEventListener('click', () => {
-  document.documentElement.requestFullscreen().catch((e: unknown) => flash(errorMessage(e), true));
+  document.documentElement
+    .requestFullscreen()
+    .catch((e: unknown) => flash(errorMessage(e), true));
 });
 document.addEventListener('fullscreenchange', () => {
   const fs = document.fullscreenElement !== null;
@@ -86,22 +124,36 @@ document.addEventListener('fullscreenchange', () => {
 
 // ---------------- Hotkeys + buttons ----------------
 keybinds.onChange = () => {
-  document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach((k) => {
+  document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach(k => {
     k.textContent = prettyCombo(keybinds.binds[k.dataset.key as Action]);
   });
 };
-document.addEventListener('keydown', (e) => {
-  if (e.target instanceof Element && e.target.matches('input, textarea, select')) return;
-  if (e.code === 'Escape') { popup.hide(); videoText.clear(); closeSheets(); return; }
+document.addEventListener('keydown', e => {
+  if (
+    e.target instanceof Element &&
+    e.target.matches('input, textarea, select')
+  )
+    return;
+  if (e.code === 'Escape') {
+    popup.hide();
+    videoText.clear();
+    closeSheets();
+    return;
+  }
   const action = keybinds.match(e);
   if (!action) return;
   // Desktop mode has no video here: the overlay helper handles the hotkeys, globally.
-  if (capture.source === DESKTOP_SOURCE && (action === 'ocr' || action === 'describe' || action === 'autoOcr')) return;
+  if (
+    capture.source === DESKTOP_SOURCE &&
+    (action === 'ocr' || action === 'describe' || action === 'autoOcr')
+  )
+    return;
   e.preventDefault();
   if (action === 'ocr') void reader.read();
   else if (action === 'describe') void reader.describe();
-  else if (action === 'toggleOverlay') { if (!e.repeat) holdOverlay(e.code); }
-  else if (action === 'selectRegion') regions.clear();
+  else if (action === 'toggleOverlay') {
+    if (!e.repeat) holdOverlay(e.code);
+  } else if (action === 'selectRegion') regions.clear();
   else if (action === 'autoOcr') reader.toggleAuto();
 });
 
@@ -112,12 +164,22 @@ function holdOverlay(code: string | null): void {
   videoText.hold(code !== null);
   if (code === null) popup.hide();
 }
-document.addEventListener('keyup', (e) => { if (e.code === holdCode) holdOverlay(null); });
+document.addEventListener('keyup', e => {
+  if (e.code === holdCode) holdOverlay(null);
+});
 window.addEventListener('blur', () => holdOverlay(null)); // a keyup that happens elsewhere never reaches us
-regions.onChange = () => { videoText.clear(); popup.hide(); reader.auto.reset(); };
+regions.onChange = () => {
+  videoText.clear();
+  popup.hide();
+  reader.auto.reset();
+};
 btnAuto.addEventListener('click', () => reader.toggleAuto());
-btnOcr.addEventListener('click', () => { void reader.read(); });
-btnDescribe.addEventListener('click', () => { void reader.describe(); });
+btnOcr.addEventListener('click', () => {
+  void reader.read();
+});
+btnDescribe.addEventListener('click', () => {
+  void reader.describe();
+});
 $('#btn-clear-region').addEventListener('click', () => regions.clear());
 $('#btn-clear-history').addEventListener('click', () => history.clear());
 

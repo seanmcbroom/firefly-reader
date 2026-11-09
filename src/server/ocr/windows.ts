@@ -1,14 +1,39 @@
 // Manages one persistent PowerShell process running native/ocr.ps1 (Windows.Media.Ocr).
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import readline from 'node:readline';
-import { DEFAULT_MAX_DIM, type OcrChar, type OcrLine, type OcrResponse } from '../../shared/api.ts';
+import {
+  DEFAULT_MAX_DIM,
+  type OcrChar,
+  type OcrLine,
+  type OcrResponse,
+} from '../../shared/api.ts';
 import type { OcrEngine } from './engine.ts';
 import { encodeGrayBmp, isRaster, type Raster } from './image.ts';
 
-interface StatusMessage { ready: boolean; error?: string; lang?: string; maxDim?: number }
-interface RawWord { t: string; x: number; y: number; w: number; h: number }
-interface RawLine { text: string; words: RawWord[] }
-interface ResultMessage { lines?: RawLine[]; width?: number; height?: number; engineMs?: number; error?: string }
+interface StatusMessage {
+  ready: boolean;
+  error?: string;
+  lang?: string;
+  maxDim?: number;
+}
+interface RawWord {
+  t: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+interface RawLine {
+  text: string;
+  words: RawWord[];
+}
+interface ResultMessage {
+  lines?: RawLine[];
+  width?: number;
+  height?: number;
+  engineMs?: number;
+  error?: string;
+}
 type Pending = (msg: ResultMessage) => void;
 
 const CJK = '\\u3000-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef';
@@ -23,16 +48,21 @@ function cleanLine(line: string): string {
 function lineChars(line: RawLine): OcrLine {
   const chars: OcrChar[] = [];
   for (const word of line.words) {
-    const letters = Array.from(word.t).filter((c) => c.trim());
+    const letters = Array.from(word.t).filter(c => c.trim());
     const w = word.w / (letters.length || 1);
-    letters.forEach((c, i) => chars.push({ c, x: word.x + i * w, y: word.y, w, h: word.h }));
+    letters.forEach((c, i) =>
+      chars.push({ c, x: word.x + i * w, y: word.y, w, h: word.h }),
+    );
   }
   // Per-char boxes are tight around the glyph ("る" is shorter than "食"); use the line's extent so hover boxes are even.
   if (!chars.length) return { text: '', chars };
-  const top = Math.min(...chars.map((b) => b.y));
-  const bottom = Math.max(...chars.map((b) => b.y + b.h));
-  for (const b of chars) { b.y = top; b.h = bottom - top; }
-  return { text: chars.map((b) => b.c).join(''), chars };
+  const top = Math.min(...chars.map(b => b.y));
+  const bottom = Math.max(...chars.map(b => b.y + b.h));
+  for (const b of chars) {
+    b.y = top;
+    b.h = bottom - top;
+  }
+  return { text: chars.map(b => b.c).join(''), chars };
 }
 
 export class WindowsOcr implements OcrEngine {
@@ -55,17 +85,32 @@ export class WindowsOcr implements OcrEngine {
   start(): void {
     this.ready = false;
     this.#stopped = false; // started again after a stop (engine switched back): crashes restart it again
-    const proc = spawn('powershell.exe', [
-      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.#script, this.#lang,
-    ], { windowsHide: true });
+    const proc = spawn(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        this.#script,
+        this.#lang,
+      ],
+      { windowsHide: true },
+    );
     this.#proc = proc;
     let gotStatus = false;
 
-    readline.createInterface({ input: proc.stdout }).on('line', (raw) => {
+    readline.createInterface({ input: proc.stdout }).on('line', raw => {
       const line = raw.trim();
       if (!line) return;
       let msg: unknown;
-      try { msg = JSON.parse(line); } catch { console.error('[ocr] bad output:', line); return; }
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        console.error('[ocr] bad output:', line);
+        return;
+      }
       if (!gotStatus) {
         gotStatus = true;
         this.#onStatus(msg as StatusMessage);
@@ -74,12 +119,17 @@ export class WindowsOcr implements OcrEngine {
       }
     });
     proc.stderr.setEncoding('utf8');
-    proc.stderr.on('data', (d: string) => console.error('[ocr stderr]', d.trim()));
-    proc.on('exit', (code) => {
-      for (const pending of this.#queue.splice(0)) pending({ error: 'OCR worker crashed' });
+    proc.stderr.on('data', (d: string) =>
+      console.error('[ocr stderr]', d.trim()),
+    );
+    proc.on('exit', code => {
+      for (const pending of this.#queue.splice(0))
+        pending({ error: 'OCR worker crashed' });
       if (this.#stopped || this.#proc !== proc) return;
       console.error(`[ocr] worker exited (${code}), restarting`);
-      setTimeout(() => { if (!this.#stopped) this.start(); }, 1000);
+      setTimeout(() => {
+        if (!this.#stopped) this.start();
+      }, 1000);
     });
   }
 
@@ -92,19 +142,37 @@ export class WindowsOcr implements OcrEngine {
    * `image` is the file bytes, the same bytes already base64-encoded (skips a decode/encode round trip for big screenshots), or
    * decoded pixels (sent on as a gray BMP). A request already sent to the worker can't be stopped, so `signal` is not used.
    */
-  recognize(image: Buffer | string | Raster, _signal?: AbortSignal): Promise<OcrResponse> {
-    const payload = typeof image === 'string' ? image : (isRaster(image) ? encodeGrayBmp(image) : image).toString('base64');
+  recognize(
+    image: Buffer | string | Raster,
+    _signal?: AbortSignal,
+  ): Promise<OcrResponse> {
+    const payload =
+      typeof image === 'string'
+        ? image
+        : (isRaster(image) ? encodeGrayBmp(image) : image).toString('base64');
     const t0 = Date.now();
-    return new Promise((resolve) => {
-      if (!this.#proc) { resolve({ error: 'OCR worker not running' }); return; }
-      this.#queue.push((msg) => {
-        if (msg.error) { resolve({ error: msg.error }); return; }
+    return new Promise(resolve => {
+      if (!this.#proc) {
+        resolve({ error: 'OCR worker not running' });
+        return;
+      }
+      this.#queue.push(msg => {
+        if (msg.error) {
+          resolve({ error: msg.error });
+          return;
+        }
         // Boxes drive the overlay; `lines` keeps the cleaned text (and its Latin spacing) for display/Describe.
-        const read = (msg.lines ?? []).map((l) => ({ l, text: cleanLine(l.text) })).filter((r) => r.text);
-        const lines = read.map((r) => r.text);
+        const read = (msg.lines ?? [])
+          .map(l => ({ l, text: cleanLine(l.text) }))
+          .filter(r => r.text);
+        const lines = read.map(r => r.text);
         resolve({
-          lines, text: lines.join('\n'), boxes: read.map((r) => lineChars(r.l)),
-          width: msg.width ?? 0, height: msg.height ?? 0, ms: Date.now() - t0,
+          lines,
+          text: lines.join('\n'),
+          boxes: read.map(r => lineChars(r.l)),
+          width: msg.width ?? 0,
+          height: msg.height ?? 0,
+          ms: Date.now() - t0,
           ...(msg.engineMs === undefined ? {} : { engineMs: msg.engineMs }),
         });
       });

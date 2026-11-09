@@ -2,8 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  DEFAULT_DICT_SETTINGS, DEFAULT_HOTKEYS, type AnkiConfig, type DictPref, type DictSettings, type FreeCursorMode, type Hotkeys,
-  type OcrDevice, type OcrEngineName, type ThemeMode,
+  DEFAULT_DICT_SETTINGS,
+  DEFAULT_HOTKEYS,
+  type AnkiConfig,
+  type DictPref,
+  type DictSettings,
+  type FreeCursorMode,
+  type Hotkeys,
+  type OcrDevice,
+  type OcrEngineName,
+  type ThemeMode,
 } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
@@ -54,18 +62,28 @@ const DEFAULTS: Config = {
     model: 'claude-opus-5-5',
     effort: 'low',
     maxTokens: 4000,
-    prompt: 'Describe what is happening in this video game scene for a Japanese learner.',
+    prompt:
+      'Describe what is happening in this video game scene for a Japanese learner.',
   },
 };
 
-const configFile = (dataDir: string): string => path.join(dataDir, 'config.json');
+const configFile = (dataDir: string): string =>
+  path.join(dataDir, 'config.json');
 
 export function loadConfig(dataDir: string): Config {
   const file = configFile(dataDir);
-  const user = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>) : {};
+  const user = fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>)
+    : {};
   // Hotkeys saved while they were still the old defaults would hide the new defaults; treat them as unset.
   const old = user.hotkeys as Partial<Hotkeys> | undefined;
-  if (old?.ocr === 'F8' && old.describe === 'F9' && old.toggleOverlay === 'F7' && old.selectRegion === 'Ctrl+F8') delete user.hotkeys;
+  if (
+    old?.ocr === 'F8' &&
+    old.describe === 'F9' &&
+    old.toggleOverlay === 'F7' &&
+    old.selectRegion === 'Ctrl+F8'
+  )
+    delete user.hotkeys;
   return {
     ...DEFAULTS,
     ...user,
@@ -77,9 +95,18 @@ export function loadConfig(dataDir: string): Config {
 }
 
 /** Apply `patch` to the running config and merge it into config.json, leaving every other saved key untouched. */
-export function updateConfig(config: Config, dataDir: string, patch: Partial<Config>): void {
+export function updateConfig(
+  config: Config,
+  dataDir: string,
+  patch: Partial<Config>,
+): void {
   Object.assign(config, patch);
   const file = configFile(dataDir);
-  const current = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
-  fs.writeFileSync(file, JSON.stringify({ ...current, ...patch }, null, 2) + '\n');
+  const current = fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>)
+    : {};
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ ...current, ...patch }, null, 2) + '\n',
+  );
 }

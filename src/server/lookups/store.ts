@@ -22,8 +22,13 @@ export class LookupStore {
   constructor(file: string) {
     this.#file = file;
     try {
-      for (const it of JSON.parse(fs.readFileSync(file, 'utf8')) as LookupItem[]) this.#items.set(it.key, it);
-    } catch { /* no history yet, or an unreadable file: start empty */ }
+      for (const it of JSON.parse(
+        fs.readFileSync(file, 'utf8'),
+      ) as LookupItem[])
+        this.#items.set(it.key, it);
+    } catch {
+      /* no history yet, or an unreadable file: start empty */
+    }
   }
 
   list(): LookupItem[] {
@@ -36,17 +41,33 @@ export class LookupStore {
 
   /** Tell each entry how often it has been looked up before, so a popup can show "Looked up 3×". */
   annotate(entries: DictEntry[]): DictEntry[] {
-    return entries.map((e) => { const seen = this.#count(e.term, e.reading); return seen ? { ...e, seen } : e; });
+    return entries.map(e => {
+      const seen = this.#count(e.term, e.reading);
+      return seen ? { ...e, seen } : e;
+    });
   }
 
   /** Count one lookup. Returns the updated item, or null when it was a repeat inside the jitter window. */
-  record(word: { term: string; reading: string; gloss: string }): LookupItem | null {
+  record(word: {
+    term: string;
+    reading: string;
+    gloss: string;
+  }): LookupItem | null {
     const key = lookupKey(word.term, word.reading);
     const now = Date.now();
-    if (key === this.#lastKey && now - this.#lastAt < REPEAT_WINDOW_MS) return null;
+    if (key === this.#lastKey && now - this.#lastAt < REPEAT_WINDOW_MS)
+      return null;
     this.#lastKey = key;
     this.#lastAt = now;
-    const item = this.#items.get(key) ?? { key, term: word.term, reading: word.reading, gloss: word.gloss, count: 0, first: now, last: now };
+    const item = this.#items.get(key) ?? {
+      key,
+      term: word.term,
+      reading: word.reading,
+      gloss: word.gloss,
+      count: 0,
+      first: now,
+      last: now,
+    };
     item.count++;
     item.last = now;
     if (word.gloss) item.gloss = word.gloss;
@@ -73,7 +94,10 @@ export class LookupStore {
   }
 
   #save(): void {
-    this.#timer ??= setTimeout(() => { this.#timer = null; this.#write(); }, SAVE_DELAY_MS);
+    this.#timer ??= setTimeout(() => {
+      this.#timer = null;
+      this.#write();
+    }, SAVE_DELAY_MS);
   }
 
   #write(): void {

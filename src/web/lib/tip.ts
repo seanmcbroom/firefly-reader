@@ -21,9 +21,15 @@ export function initTips(): void {
     tip.hidden = false;
     const r = el.getBoundingClientRect();
     const { width, height } = tip.getBoundingClientRect();
-    const left = Math.min(Math.max(EDGE, r.left + r.width / 2 - width / 2), window.innerWidth - width - EDGE);
+    const left = Math.min(
+      Math.max(EDGE, r.left + r.width / 2 - width / 2),
+      window.innerWidth - width - EDGE,
+    );
     const below = r.bottom + GAP;
-    const top = below + height <= window.innerHeight - EDGE ? below : Math.max(EDGE, r.top - GAP - height);
+    const top =
+      below + height <= window.innerHeight - EDGE
+        ? below
+        : Math.max(EDGE, r.top - GAP - height);
     tip.style.left = `${Math.round(left)}px`;
     tip.style.top = `${Math.round(top)}px`;
   };
@@ -32,25 +38,36 @@ export function initTips(): void {
     owner = null;
     tip.hidden = true;
   };
-  const tipOf = (t: EventTarget | null): HTMLElement | null => (t instanceof Element ? t.closest<HTMLElement>('[data-tip]') : null);
+  const tipOf = (t: EventTarget | null): HTMLElement | null =>
+    t instanceof Element ? t.closest<HTMLElement>('[data-tip]') : null;
 
-  document.addEventListener('pointerover', (e) => {
+  document.addEventListener('pointerover', e => {
     const el = tipOf(e.target);
     if (el && el !== owner) show(el);
   });
   // Leaving a mark hides its tip, unless the mark has focus (it was clicked or tabbed to): that one stays until blur.
-  document.addEventListener('pointerout', (e) => {
-    if (owner && tipOf(e.target) === owner && tipOf(e.relatedTarget) !== owner && document.activeElement !== owner) hide();
+  document.addEventListener('pointerout', e => {
+    if (
+      owner &&
+      tipOf(e.target) === owner &&
+      tipOf(e.relatedTarget) !== owner &&
+      document.activeElement !== owner
+    )
+      hide();
   });
-  document.addEventListener('focusin', (e) => {
+  document.addEventListener('focusin', e => {
     const el = tipOf(e.target);
     if (el) show(el);
     else if (owner) hide();
   });
-  document.addEventListener('focusout', (e) => { if (e.target === owner) hide(); });
+  document.addEventListener('focusout', e => {
+    if (e.target === owner) hide();
+  });
   // A press anywhere (a mark that is clicked shows again as it takes focus), Esc, scrolling or leaving the window.
   document.addEventListener('pointerdown', hide);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hide();
+  });
   document.addEventListener('scroll', hide, true);
   window.addEventListener('blur', hide);
 }

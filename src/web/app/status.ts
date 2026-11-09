@@ -7,7 +7,11 @@ import type { DictionaryPopup } from '../text/popup.ts';
 /** While the text reader starts, the chips are re-checked this often. */
 const STARTING_POLL_MS = 1000;
 
-const chip = (state: 'ok' | 'bad' | 'wait', text: string, title: string): string =>
+const chip = (
+  state: 'ok' | 'bad' | 'wait',
+  text: string,
+  title: string,
+): string =>
   `<span class="chip ${state}" title="${esc(title)}"><span class="text">${esc(text)}</span></span>`;
 
 export class StatusBar {
@@ -24,7 +28,9 @@ export class StatusBar {
   }
 
   /** Largest image side the text reader accepts (before the first status, no limit to speak of). */
-  get maxDim(): number { return this.#status?.ocr.maxDim ?? DEFAULT_MAX_DIM; }
+  get maxDim(): number {
+    return this.#status?.ocr.maxDim ?? DEFAULT_MAX_DIM;
+  }
 
   /** Fetch /api/status and redraw the chips (again shortly while the text reader is starting). */
   async refresh(): Promise<void> {
@@ -32,7 +38,11 @@ export class StatusBar {
     try {
       status = await getJson<StatusResponse>('/api/status');
     } catch {
-      this.#el.innerHTML = chip('bad', 'Server not reachable', 'Is Yomiberry still running?');
+      this.#el.innerHTML = chip(
+        'bad',
+        'Server not reachable',
+        'Is Yomiberry still running?',
+      );
       return;
     }
     this.#status = status;
@@ -40,18 +50,37 @@ export class StatusBar {
     this.#popup.enabled = dict.loaded;
     this.#popup.ankiEnabled = status.anki.configured;
     this.#dicts.set(dict);
-    if (this.#dicts.empty && !this.#dictPromptShown) { this.#dictPromptShown = true; this.#dicts.open(); } // first run: point straight at the fix
+    if (this.#dicts.empty && !this.#dictPromptShown) {
+      this.#dictPromptShown = true;
+      this.#dicts.open();
+    } // first run: point straight at the fix
     const engine = ENGINE_LABEL[ocr.engine];
     this.#el.innerHTML = [
-      ocr.ready ? chip('ok', 'Text reader', `${engine} is ready`)
-        : ocr.error ? chip('bad', `Text reader: ${ocr.error}`, ocr.error)
+      ocr.ready
+        ? chip('ok', 'Text reader', `${engine} is ready`)
+        : ocr.error
+          ? chip('bad', `Text reader: ${ocr.error}`, ocr.error)
           : chip('wait', 'Text reader starting', `Starting ${engine}`),
-      dict.loaded ? chip('ok', 'Dictionary', dict.titles.join(', '))
-        : dict.building.length ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
-          : chip('bad', 'No dictionary', 'Download Jitendex (free) or add your own from Dictionaries to look up words'),
-      describe.available ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
-        : chip('bad', 'No API key', 'Add your Claude API key in Settings to describe scenes'),
+      dict.loaded
+        ? chip('ok', 'Dictionary', dict.titles.join(', '))
+        : dict.building.length
+          ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
+          : chip(
+              'bad',
+              'No dictionary',
+              'Download Jitendex (free) or add your own from Dictionaries to look up words',
+            ),
+      describe.available
+        ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
+        : chip(
+            'bad',
+            'No API key',
+            'Add your Claude API key in Settings to describe scenes',
+          ),
     ].join('');
-    if (!ocr.ready && !ocr.error) setTimeout(() => { void this.refresh(); }, STARTING_POLL_MS);
+    if (!ocr.ready && !ocr.error)
+      setTimeout(() => {
+        void this.refresh();
+      }, STARTING_POLL_MS);
   }
 }

@@ -1,10 +1,25 @@
 // Capture-card actions: read the text region (by hand or auto-read) and describe the scene.
-import type { DescribeRequest, DescribeResponse, OcrResponse } from '../../shared/api.ts';
+import type {
+  DescribeRequest,
+  DescribeResponse,
+  OcrResponse,
+} from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
-import { DESKTOP_SOURCE, canvasToBlob, type Capture } from '../capture/capture.ts';
+import {
+  DESKTOP_SOURCE,
+  canvasToBlob,
+  type Capture,
+} from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { errorMessage, flash, getJson, ok, postJson, store } from '../lib/util.ts';
+import {
+  errorMessage,
+  flash,
+  getJson,
+  ok,
+  postJson,
+  store,
+} from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
 import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
@@ -24,7 +39,8 @@ const DESCRIBE_JPEG_QUALITY = 0.85;
 const AUTO_KEY = 'autoOcr:camera';
 
 /** Shown when a read is asked for in fullscreen before a region exists (the region is dragged outside fullscreen). */
-export const MARK_REGION_FULLSCREEN = 'Mark the text region first (leave fullscreen with Esc)';
+export const MARK_REGION_FULLSCREEN =
+  'Mark the text region first (leave fullscreen with Esc)';
 
 const inFullscreen = (): boolean => document.body.classList.contains('fs');
 
@@ -37,7 +53,11 @@ export interface ReaderDeps {
   videoText: VideoTextLayer;
   popup: DictionaryPopup;
   status: StatusBar;
-  buttons: { ocr: HTMLButtonElement; describe: HTMLButtonElement; auto: HTMLButtonElement };
+  buttons: {
+    ocr: HTMLButtonElement;
+    describe: HTMLButtonElement;
+    auto: HTMLButtonElement;
+  };
 }
 
 export class Reader {
@@ -53,14 +73,20 @@ export class Reader {
     const { video, capture, regions, videoText, popup } = deps;
     this.auto = new AutoOcr(video, {
       region: () => regions.region,
-      thumbnail: (r) => capture.thumbnail(r),
-      onChanging: () => { videoText.clear(); popup.hide(); },
+      thumbnail: r => capture.thumbnail(r),
+      onChanging: () => {
+        videoText.clear();
+        popup.hide();
+      },
       onSettled: () => this.read(true),
     });
     // Card screenshots exist for text read from the video (not for old lines in the Lines pane).
-    popup.screenshot = (block) => (block.closest('#video-text') && this.#lastFrame
-      ? this.#lastFrame.toDataURL('image/jpeg', CARD_JPEG_QUALITY).split(',')[1]
-      : undefined);
+    popup.screenshot = block =>
+      block.closest('#video-text') && this.#lastFrame
+        ? this.#lastFrame
+            .toDataURL('image/jpeg', CARD_JPEG_QUALITY)
+            .split(',')[1]
+        : undefined;
   }
 
   /** Read the saved region. `quiet` (auto OCR) skips the "no text" / "same text" messages and the busy button state. */
@@ -69,7 +95,12 @@ export class Reader {
     const { capture, regions, videoText, history, status, buttons } = this.#d;
     const region = regions.region;
     if (!region) {
-      if (!quiet) flash(inFullscreen() ? MARK_REGION_FULLSCREEN : 'Drag on the video to mark the text region first');
+      if (!quiet)
+        flash(
+          inFullscreen()
+            ? MARK_REGION_FULLSCREEN
+            : 'Drag on the video to mark the text region first',
+        );
       return;
     }
     this.#busyOcr = true;
@@ -77,19 +108,36 @@ export class Reader {
     const generation = this.auto.generation;
     try {
       const t0 = performance.now();
-      const canvas = capture.grab({ crop: region, minHeight: quiet ? AUTO_MIN_HEIGHT : MANUAL_MIN_HEIGHT, maxLong: status.maxDim });
-      if (capture.source !== DESKTOP_SOURCE) this.#lastFrame = capture.grab({ maxLong: CARD_FRAME_LONG }); // the card screenshot: the frame the text was read from
+      const canvas = capture.grab({
+        crop: region,
+        minHeight: quiet ? AUTO_MIN_HEIGHT : MANUAL_MIN_HEIGHT,
+        maxLong: status.maxDim,
+      });
+      if (capture.source !== DESKTOP_SOURCE)
+        this.#lastFrame = capture.grab({ maxLong: CARD_FRAME_LONG }); // the card screenshot: the frame the text was read from
       const png = await canvasToBlob(canvas, 'image/png');
       const t1 = performance.now();
-      const out = ok(await getJson<OcrResponse>('/api/ocr', { method: 'POST', body: png, headers: { 'Content-Type': 'image/png' } }));
+      const out = ok(
+        await getJson<OcrResponse>('/api/ocr', {
+          method: 'POST',
+          body: png,
+          headers: { 'Content-Type': 'image/png' },
+        }),
+      );
       const t2 = performance.now();
       // The text moved on (or the region changed) while we were reading: drop this result, the next settle reads again.
-      if (quiet && (generation !== this.auto.generation || regions.region !== region)) return;
+      if (
+        quiet &&
+        (generation !== this.auto.generation || regions.region !== region)
+      )
+        return;
       if (capture.source !== DESKTOP_SOURCE) videoText.show(out, region); // hover the text right on the video
       const timing = `${Math.round(t1 - t0)} ms capture · ${out.engineMs ?? '?'} ms OCR · ${Math.round(t2 - t0)} ms total`;
-      if (!out.text) { if (!quiet) flash('No text found'); }
-      else if (out.text === history.lastText) { if (!quiet) flash('Same line as before'); }
-      else history.add(out.text, timing);
+      if (!out.text) {
+        if (!quiet) flash('No text found');
+      } else if (out.text === history.lastText) {
+        if (!quiet) flash('Same line as before');
+      } else history.add(out.text, timing);
     } catch (e) {
       flash(errorMessage(e), true);
     } finally {
@@ -106,8 +154,14 @@ export class Reader {
     buttons.describe.disabled = true;
     scene.loading();
     try {
-      const dataUrl = capture.grab({ maxLong: DESCRIBE_LONG }).toDataURL('image/jpeg', DESCRIBE_JPEG_QUALITY);
-      const body: DescribeRequest = { image: dataUrl.split(',')[1] ?? '', mediaType: 'image/jpeg', context: history.lastText };
+      const dataUrl = capture
+        .grab({ maxLong: DESCRIBE_LONG })
+        .toDataURL('image/jpeg', DESCRIBE_JPEG_QUALITY);
+      const body: DescribeRequest = {
+        image: dataUrl.split(',')[1] ?? '',
+        mediaType: 'image/jpeg',
+        context: history.lastText,
+      };
       const out = ok(await postJson<DescribeResponse>('/api/describe', body));
       scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
     } catch (e) {
@@ -123,7 +177,11 @@ export class Reader {
     const { capture, buttons } = this.#d;
     buttons.auto.classList.toggle('on', this.#autoPref);
     buttons.auto.setAttribute('aria-checked', String(this.#autoPref));
-    this.auto.setActive(this.#autoPref && capture.source !== null && capture.source !== DESKTOP_SOURCE);
+    this.auto.setActive(
+      this.#autoPref &&
+        capture.source !== null &&
+        capture.source !== DESKTOP_SOURCE,
+    );
   }
 
   /** Turn camera-mode auto-read on or off (remembered across launches). */
@@ -131,6 +189,12 @@ export class Reader {
     this.#autoPref = !this.#autoPref;
     store.set(AUTO_KEY, this.#autoPref);
     this.syncAuto();
-    flash(this.#autoPref ? (this.#d.regions.region ? 'Auto-read on' : 'Auto-read on. Mark the text region first.') : 'Auto-read off');
+    flash(
+      this.#autoPref
+        ? this.#d.regions.region
+          ? 'Auto-read on'
+          : 'Auto-read on. Mark the text region first.'
+        : 'Auto-read off',
+    );
   }
 }

@@ -42,13 +42,15 @@ export class AutoOcr {
     this.#hooks = hooks;
   }
 
-
   setActive(on: boolean): void {
     if (on === this.#on) return;
     this.#on = on;
     this.reset();
     if (on) this.#arm();
-    else if (this.#handle) { this.#video.cancelVideoFrameCallback(this.#handle); this.#handle = 0; }
+    else if (this.#handle) {
+      this.#video.cancelVideoFrameCallback(this.#handle);
+      this.#handle = 0;
+    }
   }
 
   /** Forget the previous thumbnail (region or source changed): the next look reads whatever is on screen. */
@@ -60,7 +62,8 @@ export class AutoOcr {
   }
 
   #arm(): void {
-    if (this.#on && !this.#handle) this.#handle = this.#video.requestVideoFrameCallback(this.#onFrame);
+    if (this.#on && !this.#handle)
+      this.#handle = this.#video.requestVideoFrameCallback(this.#onFrame);
   }
 
   readonly #onFrame = (now: number): void => {
@@ -75,15 +78,23 @@ export class AutoOcr {
 
   #sample(): void {
     const region = this.#hooks.region();
-    if (!region) { this.#last = null; return; }
+    if (!region) {
+      this.#last = null;
+      return;
+    }
     const now = this.#hooks.thumbnail(region);
     if (!now) return;
     const prev = this.#last;
     this.#last = now;
-    if (prev?.length !== now.length) { this.#pending = true; this.#stable = 0; return; } // first look
+    if (prev?.length !== now.length) {
+      this.#pending = true;
+      this.#stable = 0;
+      return;
+    } // first look
 
     let changed = 0;
-    for (let i = 0; i < now.length; i++) if (Math.abs((now[i] ?? 0) - (prev[i] ?? 0)) > PIXEL_DELTA) changed++;
+    for (let i = 0; i < now.length; i++)
+      if (Math.abs((now[i] ?? 0) - (prev[i] ?? 0)) > PIXEL_DELTA) changed++;
     if (changed > now.length * CHANGED_FRACTION) {
       this.#pending = true;
       this.#stable = 0;

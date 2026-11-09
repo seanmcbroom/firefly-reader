@@ -4,7 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import type { DictForms } from '../../shared/api.ts';
-import { isNode, parseStructured, tidy, type ContentNode, type Node, type ParseContext, type StoredSense, type TagTable } from './jitendex.ts';
+import {
+  isNode,
+  parseStructured,
+  tidy,
+  type ContentNode,
+  type Node,
+  type ParseContext,
+  type StoredSense,
+  type TagTable,
+} from './jitendex.ts';
 import { readZip } from './zip.ts';
 
 // --- Yomitan term bank format ---
@@ -15,10 +24,20 @@ export type Gloss =
   | { type: 'image'; [k: string]: unknown }
   | [string, string[]]; // a redirect: this term is a form of [term], e.g. ["悪どい", ["redirected from 惡どい"]]
 // [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
-export type TermRow = [string, string, string | null, string, number, Gloss[], number, string];
+export type TermRow = [
+  string,
+  string,
+  string | null,
+  string,
+  number,
+  Gloss[],
+  number,
+  string,
+];
 
 /** term_bank_12.json -> 12: the bank a cache line's `k` names. */
-export const bankNumber = (name: string): number => Number(/^term_bank_(\d+)\.json$/.exec(name)?.[1] ?? NaN);
+export const bankNumber = (name: string): number =>
+  Number(/^term_bank_(\d+)\.json$/.exec(name)?.[1] ?? NaN);
 // [name, category, order, notes, score]
 type TagRow = [string, string, number, string, number];
 
@@ -45,10 +64,27 @@ export interface CachedEntry {
   k?: [number, number];
 }
 
-const BLOCK_TAGS = new Set(['div', 'p', 'li', 'ul', 'ol', 'tr', 'details', 'summary', 'table']);
+const BLOCK_TAGS = new Set([
+  'div',
+  'p',
+  'li',
+  'ul',
+  'ol',
+  'tr',
+  'details',
+  'summary',
+  'table',
+]);
 const SKIP_TAGS = new Set(['img', 'rt', 'rp']);
 /** Jitendex sections that are noise as plain text (example sentences, spelling tables, credits…). */
-const SKIP_CONTENT = new Set(['forms', 'attribution', 'example-sentence', 'xref-glossary', 'sense-note', 'lang-source']);
+const SKIP_CONTENT = new Set([
+  'forms',
+  'attribution',
+  'example-sentence',
+  'xref-glossary',
+  'sense-note',
+  'lang-source',
+]);
 // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
 // 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/;
 // 8: each line's place in the zip (`k`)
@@ -77,7 +113,10 @@ function flattenGloss(g: Gloss): string[] {
 /** The first link's href in structured content, e.g. "?query=悪どい&primary_reading=あくどい". */
 function firstHref(node: ContentNode | undefined): string | undefined {
   if (Array.isArray(node)) {
-    for (const n of node) { const h = firstHref(n); if (h) return h; }
+    for (const n of node) {
+      const h = firstHref(n);
+      if (h) return h;
+    }
     return undefined;
   }
   if (!isNode(node)) return undefined;
@@ -88,19 +127,30 @@ function firstHref(node: ContentNode | undefined): string | undefined {
 
 /** Where a redirect row points: the term from its [term, reasons] gloss, and the reading from its "⟶ term" link, if any. */
 function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
-  const target = glossary.find((g): g is [string, string[]] => Array.isArray(g));
+  const target = glossary.find((g): g is [string, string[]] =>
+    Array.isArray(g),
+  );
   if (!target || typeof target[0] !== 'string' || !target[0]) return null;
   let tr: string | null = null;
   for (const g of glossary) {
-    if (typeof g !== 'object' || Array.isArray(g) || g.type !== 'structured-content') continue;
+    if (
+      typeof g !== 'object' ||
+      Array.isArray(g) ||
+      g.type !== 'structured-content'
+    )
+      continue;
     const href = firstHref(g.content);
-    if (href) tr = new URLSearchParams(href.replace(/^\?/, '')).get('primary_reading');
+    if (href)
+      tr = new URLSearchParams(href.replace(/^\?/, '')).get('primary_reading');
   }
   return tr ? { to: target[0], tr } : { to: target[0] };
 }
 
 /** A tag bank entry: its category (popular, archaism…) and what it means. */
-export interface BadgeInfo { cat: string; notes?: string }
+export interface BadgeInfo {
+  cat: string;
+  notes?: string;
+}
 
 /**
  * What a build learns about the dictionary, kept in meta.json. From index.json: the revision, attribution and, for an
@@ -119,35 +169,73 @@ export interface BuildResult {
   tags: TagTable;
 }
 
-interface IndexJson { title?: string; revision?: string; attribution?: string; url?: string; isUpdatable?: boolean; indexUrl?: string; downloadUrl?: string }
+interface IndexJson {
+  title?: string;
+  revision?: string;
+  attribution?: string;
+  url?: string;
+  isUpdatable?: boolean;
+  indexUrl?: string;
+  downloadUrl?: string;
+}
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-const httpsUrl = (v: unknown): string | undefined => { const s = str(v); return s && /^https:\/\//i.test(s) ? s : undefined; };
+const str = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : undefined;
+const httpsUrl = (v: unknown): string | undefined => {
+  const s = str(v);
+  return s && /^https:\/\//i.test(s) ? s : undefined;
+};
 
 /** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
-export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct: number) => void): BuildResult {
+export function buildCache(
+  zipFile: string,
+  cacheDir: string,
+  onProgress?: (pct: number) => void,
+): BuildResult {
   fs.rmSync(cacheDir, { recursive: true, force: true });
   fs.mkdirSync(cacheDir, { recursive: true });
   const zip = readZip(fs.readFileSync(zipFile));
   let info: IndexJson = {};
   try {
-    info = JSON.parse(zip.read('index.json')?.toString('utf8') ?? '{}') as IndexJson;
-  } catch { /* keep the file name as the title */ }
-  const result: BuildResult = { title: str(info.title) ?? path.basename(zipFile, '.zip'), count: 0, badges: Object.create(null) as Record<string, BadgeInfo>, tags: Object.create(null) as TagTable };
-  for (const [key, value] of [['revision', str(info.revision)], ['attribution', str(info.attribution)], ['url', str(info.url)]] as const) {
+    info = JSON.parse(
+      zip.read('index.json')?.toString('utf8') ?? '{}',
+    ) as IndexJson;
+  } catch {
+    /* keep the file name as the title */
+  }
+  const result: BuildResult = {
+    title: str(info.title) ?? path.basename(zipFile, '.zip'),
+    count: 0,
+    badges: Object.create(null) as Record<string, BadgeInfo>,
+    tags: Object.create(null) as TagTable,
+  };
+  for (const [key, value] of [
+    ['revision', str(info.revision)],
+    ['attribution', str(info.attribution)],
+    ['url', str(info.url)],
+  ] as const) {
     if (value) result[key] = value;
   }
   if (info.isUpdatable) {
-    const indexUrl = httpsUrl(info.indexUrl), downloadUrl = httpsUrl(info.downloadUrl);
+    const indexUrl = httpsUrl(info.indexUrl),
+      downloadUrl = httpsUrl(info.downloadUrl);
     if (indexUrl) result.indexUrl = indexUrl;
     if (downloadUrl) result.downloadUrl = downloadUrl;
   }
-  for (const name of zip.names.filter((n) => /^tag_bank_\d+\.json$/.test(n))) {
+  for (const name of zip.names.filter(n => /^tag_bank_\d+\.json$/.test(n))) {
     try {
-      for (const [tag, cat, , notes] of JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TagRow[]) {
-        if (typeof tag === 'string' && tag) result.badges[tag] = { cat: String(cat ?? ''), ...(str(notes) ? { notes: String(notes) } : {}) };
+      for (const [tag, cat, , notes] of JSON.parse(
+        zip.read(name)?.toString('utf8') ?? '[]',
+      ) as TagRow[]) {
+        if (typeof tag === 'string' && tag)
+          result.badges[tag] = {
+            cat: String(cat ?? ''),
+            ...(str(notes) ? { notes: String(notes) } : {}),
+          };
       }
-    } catch { /* a broken tag bank only loses the tag descriptions */ }
+    } catch {
+      /* a broken tag bank only loses the tag descriptions */
+    }
   }
 
   const ctx: ParseContext = { tags: result.tags, images: new Map() };
@@ -155,13 +243,20 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
   // No prototype, so terms like "constructor" are plain keys.
   const index = Object.create(null) as Record<string, number[]>;
   let offset = 0;
-  const add = (key: string, off: number, len: number): void => { (index[key] ??= []).push(off, len); };
-  const banks = zip.names.filter((n) => /^term_bank_\d+\.json$/.test(n));
+  const add = (key: string, off: number, len: number): void => {
+    (index[key] ??= []).push(off, len);
+  };
+  const banks = zip.names.filter(n => /^term_bank_\d+\.json$/.test(n));
   for (const [bi, name] of banks.entries()) {
-    const rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]') as TermRow[];
+    const rows = JSON.parse(
+      zip.read(name)?.toString('utf8') ?? '[]',
+    ) as TermRow[];
     const bank = bankNumber(name);
     const out: Buffer[] = [];
-    for (const [ri, [term, reading, defTags, rules, score, glossary, seq]] of rows.entries()) {
+    for (const [
+      ri,
+      [term, reading, defTags, rules, score, glossary, seq],
+    ] of rows.entries()) {
       const glosses = Array.isArray(glossary) ? glossary : [];
       const entry: CachedEntry = { t: term, r: reading, s: score || 0 };
       const redirect = redirectOf(glosses);
@@ -171,8 +266,16 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
         const lines: string[] = [];
         let fm: DictForms | undefined;
         for (const g of glosses) {
-          const parsed = typeof g === 'object' && !Array.isArray(g) && g.type === 'structured-content' ? parseStructured(g.content, ctx) : null;
-          if (parsed) { sn.push(...parsed.sn); fm ??= parsed.fm; } else lines.push(...flattenGloss(g).map(tidy).filter(Boolean));
+          const parsed =
+            typeof g === 'object' &&
+            !Array.isArray(g) &&
+            g.type === 'structured-content'
+              ? parseStructured(g.content, ctx)
+              : null;
+          if (parsed) {
+            sn.push(...parsed.sn);
+            fm ??= parsed.fm;
+          } else lines.push(...flattenGloss(g).map(tidy).filter(Boolean));
         }
         if (lines.length) entry.g = lines;
         if (sn.length) {
@@ -195,7 +298,10 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
     onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
   }
   fs.closeSync(fd);
-  if (!result.count) throw new Error('no dictionary entries found; is this a Yomitan dictionary zip?');
+  if (!result.count)
+    throw new Error(
+      'no dictionary entries found; is this a Yomitan dictionary zip?',
+    );
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
   if (ctx.images.size) {
     // Pictures the entries show (Jitendex has a few, as AVIF), served by GET /api/dicts/media.
@@ -209,14 +315,21 @@ export function buildCache(zipFile: string, cacheDir: string, onProgress?: (pct:
   return result;
 }
 
-interface BuildJob { zipFile: string; cacheDir: string }
+interface BuildJob {
+  zipFile: string;
+  cacheDir: string;
+}
 
 // Worker entry point: Dictionary.add starts this file with a BuildJob.
 const job = workerData as Partial<BuildJob> | null;
 if (!isMainThread && parentPort && job?.zipFile && job.cacheDir) {
   const port = parentPort;
   try {
-    port.postMessage({ done: buildCache(job.zipFile, job.cacheDir, (pct) => port.postMessage({ pct })) });
+    port.postMessage({
+      done: buildCache(job.zipFile, job.cacheDir, pct =>
+        port.postMessage({ pct }),
+      ),
+    });
   } catch (e) {
     port.postMessage({ error: (e as Error).message });
   }

@@ -1,15 +1,25 @@
 // Anki: card settings, AnkiConnect status, and checking / adding cards.
 import type http from 'node:http';
-import type { AnkiCardRequest, AnkiConfig, AnkiSettingsResponse } from '../../shared/api.ts';
+import type {
+  AnkiCardRequest,
+  AnkiConfig,
+  AnkiSettingsResponse,
+} from '../../shared/api.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
 import { ankiConfigured } from './anki.ts';
 
-const ankiSettings = (config: AnkiConfig): AnkiSettingsResponse => ({ config, configured: ankiConfigured(config) });
+const ankiSettings = (config: AnkiConfig): AnkiSettingsResponse => ({
+  config,
+  configured: ankiConfigured(config),
+});
 
 /** Answer with what the AnkiConnect call returned, or a 502 with its error. */
-async function upstream(res: http.ServerResponse, call: () => Promise<object>): Promise<void> {
+async function upstream(
+  res: http.ServerResponse,
+  call: () => Promise<object>,
+): Promise<void> {
   try {
     json(res, 200, await call());
   } catch (e) {
@@ -18,18 +28,32 @@ async function upstream(res: http.ServerResponse, call: () => Promise<object>): 
 }
 
 export const ankiRoutes: Routes = {
-  'GET /api/anki/settings': ({ config }, _req, res) => json(res, 200, ankiSettings(config.anki)),
+  'GET /api/anki/settings': ({ config }, _req, res) =>
+    json(res, 200, ankiSettings(config.anki)),
 
-  'POST /api/anki/settings': async ({ config, dataDir, overlay, events }, req, res) => {
+  'POST /api/anki/settings': async (
+    { config, dataDir, overlay, events },
+    req,
+    res,
+  ) => {
     const b = await readJson<Partial<AnkiConfig>>(req);
     const next: AnkiConfig = { ...config.anki };
-    if (typeof b.url === 'string' && /^https?:\/\//.test(b.url)) next.url = b.url;
+    if (typeof b.url === 'string' && /^https?:\/\//.test(b.url))
+      next.url = b.url;
     if (typeof b.deck === 'string') next.deck = b.deck;
     if (typeof b.model === 'string') next.model = b.model;
-    if (typeof b.allowDuplicates === 'boolean') next.allowDuplicates = b.allowDuplicates;
-    if (Array.isArray(b.tags)) next.tags = b.tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim());
+    if (typeof b.allowDuplicates === 'boolean')
+      next.allowDuplicates = b.allowDuplicates;
+    if (Array.isArray(b.tags))
+      next.tags = b.tags
+        .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+        .map(t => t.trim());
     if (b.fields && typeof b.fields === 'object') {
-      next.fields = Object.fromEntries(Object.entries(b.fields).filter((kv): kv is [string, string] => typeof kv[1] === 'string'));
+      next.fields = Object.fromEntries(
+        Object.entries(b.fields).filter(
+          (kv): kv is [string, string] => typeof kv[1] === 'string',
+        ),
+      );
     }
     updateConfig(config, dataDir, { anki: next });
     overlay.refreshAnki();
@@ -37,14 +61,21 @@ export const ankiRoutes: Routes = {
     json(res, 200, ankiSettings(next));
   },
 
-  'GET /api/anki/status': async ({ anki }, _req, res) => json(res, 200, await anki.status()),
+  'GET /api/anki/status': async ({ anki }, _req, res) =>
+    json(res, 200, await anki.status()),
 
   'GET /api/anki/fields': ({ anki }, _req, res, url) =>
-    upstream(res, async () => ({ fields: await anki.fields(url.searchParams.get('model') ?? '') })),
+    upstream(res, async () => ({
+      fields: await anki.fields(url.searchParams.get('model') ?? ''),
+    })),
 
   'POST /api/anki/check': async ({ anki }, req, res) => {
-    const b = await readJson<{ entries?: { term: string; reading: string }[] }>(req);
-    await upstream(res, async () => ({ canAdd: await anki.canAdd(b.entries ?? []) }));
+    const b = await readJson<{ entries?: { term: string; reading: string }[] }>(
+      req,
+    );
+    await upstream(res, async () => ({
+      canAdd: await anki.canAdd(b.entries ?? []),
+    }));
   },
 
   'POST /api/anki/add': async ({ anki }, req, res) => {

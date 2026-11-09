@@ -24,11 +24,14 @@ export class History {
     m.textContent = `${new Date().toLocaleTimeString()} · ${meta}`;
     line.append(jpBlock(text), m);
     this.#el.prepend(line);
-    while (this.#el.children.length > MAX_LINES) this.#el.lastElementChild?.remove();
+    while (this.#el.children.length > MAX_LINES)
+      this.#el.lastElementChild?.remove();
   }
 
   clear(): void {
     this.lastText = '';
-    this.#el.replaceChildren(muted('Lines you read show up here. Hover a word to look it up.'));
+    this.#el.replaceChildren(
+      muted('Lines you read show up here. Hover a word to look it up.'),
+    );
   }
 }

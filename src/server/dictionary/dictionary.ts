@@ -14,12 +14,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { DictBuild, DictEntry, DictInfo, DictPref, DictsResponse, LookupResponse } from '../../shared/api.ts';
+import type {
+  DictBuild,
+  DictEntry,
+  DictInfo,
+  DictPref,
+  DictsResponse,
+  LookupResponse,
+} from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
 import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
 import { plainGlosses, resolveSenses } from './jitendex.ts';
-import { makeRef, parseRef, readRows, type OriginalRow, type RowRef } from './original.ts';
+import {
+  makeRef,
+  parseRef,
+  readRows,
+  type OriginalRow,
+  type RowRef,
+} from './original.ts';
 
 /** Longest text tried as one word. */
 const MAX_LOOKUP_LEN = 12;
@@ -47,10 +60,18 @@ interface Source {
 type OffInfo = Omit<DictInfo, 'id' | 'enabled'>;
 
 /** One cache line found for a key, the dictionary it came from, and the redirect row that led to it, if any. */
-interface Found { e: CachedEntry; src: Source; via?: CachedEntry }
+interface Found {
+  e: CachedEntry;
+  src: Source;
+  via?: CachedEntry;
+}
 
 /** Where a dictionary's newer revisions are announced and downloaded (index.json's indexUrl / downloadUrl). */
-export interface UpdateSource { revision: string; indexUrl: string; downloadUrl?: string }
+export interface UpdateSource {
+  revision: string;
+  indexUrl: string;
+  downloadUrl?: string;
+}
 
 export class Dictionary {
   /** Called whenever the installed list or a build's progress changes. `error` is set when an add failed. */
@@ -71,31 +92,64 @@ export class Dictionary {
     this.#dir = dir;
   }
 
-  get loaded(): boolean { return this.#sources.length > 0; }
+  get loaded(): boolean {
+    return this.#sources.length > 0;
+  }
   /** Installed, whether on or off. */
-  get installedCount(): number { return this.#sources.length + this.#off.size; }
-  get titles(): string[] { return this.#sources.map((s) => s.title); }
-  get entryCount(): number { return this.#sources.reduce((n, s) => n + s.count, 0); }
-  get dir(): string { return this.#dir; }
+  get installedCount(): number {
+    return this.#sources.length + this.#off.size;
+  }
+  get titles(): string[] {
+    return this.#sources.map(s => s.title);
+  }
+  get entryCount(): number {
+    return this.#sources.reduce((n, s) => n + s.count, 0);
+  }
+  get dir(): string {
+    return this.#dir;
+  }
 
   /** The installed dictionaries, on and off, in order. */
   items(): DictInfo[] {
-    const on = this.#sources.map((s): DictInfo => ({ ...infoOf(s.meta), id: s.id, enabled: true }));
-    const off = [...this.#off].map(([id, info]): DictInfo => ({ ...info, id, enabled: this.#order.some((p) => p.id === id && p.enabled) }));
-    return [...on, ...off].sort((a, b) => this.#rankOf(a.id) - this.#rankOf(b.id));
+    const on = this.#sources.map((s): DictInfo => ({
+      ...infoOf(s.meta),
+      id: s.id,
+      enabled: true,
+    }));
+    const off = [...this.#off].map(([id, info]): DictInfo => ({
+      ...info,
+      id,
+      enabled: this.#order.some(p => p.id === id && p.enabled),
+    }));
+    return [...on, ...off].sort(
+      (a, b) => this.#rankOf(a.id) - this.#rankOf(b.id),
+    );
   }
-  building(): DictBuild[] { return [...this.#building].map(([id, b]) => ({ id, ...b })); }
+  building(): DictBuild[] {
+    return [...this.#building].map(([id, b]) => ({ id, ...b }));
+  }
   /** The installed dictionaries and the ones being built, as the page lists them. */
-  list(): DictsResponse { return { items: this.items(), building: this.building() }; }
-  isBuilding(id: string): boolean { return this.#building.has(id); }
+  list(): DictsResponse {
+    return { items: this.items(), building: this.building() };
+  }
+  isBuilding(id: string): boolean {
+    return this.#building.has(id);
+  }
   /** The order and on/off switches, as saved in config.json `dicts`. */
-  prefs(): DictPref[] { return this.#order.map((p) => ({ ...p })); }
+  prefs(): DictPref[] {
+    return this.#order.map(p => ({ ...p }));
+  }
 
   /** Load the zips already in the dictionary folder, one after another, in the saved order; the ones turned off are only listed. */
   async loadDir(prefs: DictPref[] = []): Promise<void> {
     if (!fs.existsSync(this.#dir)) return;
-    const zips = fs.readdirSync(this.#dir).filter((f) => f.toLowerCase().endsWith('.zip'));
-    this.#order = arrangeIds(prefs, zips.map((id) => ({ id, enabled: true })));
+    const zips = fs
+      .readdirSync(this.#dir)
+      .filter(f => f.toLowerCase().endsWith('.zip'));
+    this.#order = arrangeIds(
+      prefs,
+      zips.map(id => ({ id, enabled: true })),
+    );
     for (const { id, enabled } of this.#order) {
       if (!enabled) {
         this.#off.set(id, this.#offInfo(id));
@@ -105,7 +159,9 @@ export class Dictionary {
       const t0 = Date.now();
       try {
         const n = await this.add(id);
-        console.log(`[dict] loaded ${id}: ${n} entries in ${Date.now() - t0}ms`);
+        console.log(
+          `[dict] loaded ${id}: ${n} entries in ${Date.now() - t0}ms`,
+        );
       } catch (e) {
         console.error(`[dict] failed to load ${id}: ${(e as Error).message}`);
       }
@@ -121,7 +177,7 @@ export class Dictionary {
   arrange(list: DictPref[]): void {
     this.#order = arrangeIds(list, this.#order);
     for (const { id, enabled } of this.#order) {
-      const src = this.#sources.find((s) => s.id === id);
+      const src = this.#sources.find(s => s.id === id);
       if (!enabled && src) {
         this.#off.set(id, infoOf(src.meta));
         this.#drop(id);
@@ -129,8 +185,14 @@ export class Dictionary {
       } else if (enabled && this.#off.has(id) && !this.#building.has(id)) {
         const t0 = Date.now();
         this.add(id).then(
-          (n) => console.log(`[dict] turned on ${id}: ${n} entries in ${Date.now() - t0}ms`),
-          (e: unknown) => console.error(`[dict] failed to load ${id}: ${(e as Error).message}`),
+          n =>
+            console.log(
+              `[dict] turned on ${id}: ${n} entries in ${Date.now() - t0}ms`,
+            ),
+          (e: unknown) =>
+            console.error(
+              `[dict] failed to load ${id}: ${(e as Error).message}`,
+            ),
         );
       }
     }
@@ -147,7 +209,7 @@ export class Dictionary {
     const stamp = `${CACHE_VERSION}:${st.mtimeMs}:${st.size}`;
     const metaFile = path.join(cacheDir, 'meta.json');
     this.#drop(id); // replacing: release the old cache files before they might be rebuilt
-    const pref = this.#order.find((p) => p.id === id);
+    const pref = this.#order.find(p => p.id === id);
     const wasOff = pref?.enabled === false; // added again while it was off: it is on now
     if (pref) pref.enabled = true;
     else this.#order.push({ id, enabled: true }); // new: last
@@ -155,21 +217,31 @@ export class Dictionary {
     this.#building.set(id, { stage: 'build', pct: 0 }); // also covers reading a big existing cache, so the UI never reports "nothing installed" meanwhile
     this.onChange?.();
     // Reading a big cache below blocks for a few seconds: let the caller's HTTP answer and the progress event go out first.
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
     try {
       let meta = readJsonFile<{ stamp: string } & BuildResult>(metaFile);
       if (meta?.stamp !== stamp) {
-        console.log(`[dict] building cache for ${id} (first run only, may take a while)…`);
-        meta = { stamp, ...(await buildInWorker(file, cacheDir, (pct) => {
-          if (this.#building.get(id)?.pct === pct) return;
-          this.#building.set(id, { stage: 'build', pct });
-          this.onChange?.();
-        })) };
+        console.log(
+          `[dict] building cache for ${id} (first run only, may take a while)…`,
+        );
+        meta = {
+          stamp,
+          ...(await buildInWorker(file, cacheDir, pct => {
+            if (this.#building.get(id)?.pct === pct) return;
+            this.#building.set(id, { stage: 'build', pct });
+            this.onChange?.();
+          })),
+        };
         fs.writeFileSync(metaFile, JSON.stringify(meta));
       }
-      const index = readJsonFile<Record<string, number[]>>(path.join(cacheDir, 'index.json')) ?? {};
+      const index =
+        readJsonFile<Record<string, number[]>>(
+          path.join(cacheDir, 'index.json'),
+        ) ?? {};
       this.#sources.push({
-        id, title: meta.title, count: meta.count,
+        id,
+        title: meta.title,
+        count: meta.count,
         fd: fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'r'),
         index: new Map(Object.entries(index)),
         meta: { ...meta, badges: meta.badges ?? {}, tags: meta.tags ?? {} },
@@ -183,11 +255,12 @@ export class Dictionary {
     } catch (e) {
       fs.rmSync(cacheDir, { recursive: true, force: true }); // don't leave a half-built cache behind
       this.#building.delete(id);
-      const p = this.#order.find((o) => o.id === id);
-      if (p && this.#off.has(id)) { // it was being turned on: it stays in the list, off
+      const p = this.#order.find(o => o.id === id);
+      if (p && this.#off.has(id)) {
+        // it was being turned on: it stays in the list, off
         p.enabled = false;
         this.onPrefs?.(this.prefs());
-      } else this.#order = this.#order.filter((o) => o.id !== id);
+      } else this.#order = this.#order.filter(o => o.id !== id);
       this.onChange?.((e as Error).message);
       throw e;
     }
@@ -204,7 +277,7 @@ export class Dictionary {
     this.onChange?.();
     try {
       fs.mkdirSync(this.#dir, { recursive: true });
-      await downloadFile(url, path.join(this.#dir, id), (pct) => {
+      await downloadFile(url, path.join(this.#dir, id), pct => {
         this.#building.set(id, { stage: 'download', pct });
         this.onChange?.();
       });
@@ -225,14 +298,19 @@ export class Dictionary {
 
   /** Where to look for a newer revision of an installed dictionary, if it says (Jitendex does). */
   updateSource(id: string): UpdateSource | null {
-    const meta = this.#sources.find((s) => s.id === id)?.meta;
+    const meta = this.#sources.find(s => s.id === id)?.meta;
     if (!meta?.indexUrl) return null;
-    return { revision: meta.revision ?? '', indexUrl: meta.indexUrl, ...(meta.downloadUrl ? { downloadUrl: meta.downloadUrl } : {}) };
+    return {
+      revision: meta.revision ?? '',
+      indexUrl: meta.indexUrl,
+      ...(meta.downloadUrl ? { downloadUrl: meta.downloadUrl } : {}),
+    };
   }
 
   /** A picture from an installed dictionary's cache (dict/.cache/<name>/media/<file>), or null. */
   mediaFile(id: string, file: string): string | null {
-    if (!/^[\w.-]+$/.test(file) || !this.#sources.some((s) => s.id === id)) return null;
+    if (!/^[\w.-]+$/.test(file) || !this.#sources.some(s => s.id === id))
+      return null;
     const full = path.join(this.#cacheDir(id), 'media', file);
     return fs.existsSync(full) ? full : null;
   }
@@ -245,8 +323,13 @@ export class Dictionary {
     const found: RowRef[] = [];
     for (const ref of refs) {
       const r = parseRef(ref);
-      const src = r && this.#sources.find((s) => s.id === r.id);
-      if (r && src) found.push({ ...r, title: src.title, file: path.join(this.#dir, src.id) });
+      const src = r && this.#sources.find(s => s.id === r.id);
+      if (r && src)
+        found.push({
+          ...r,
+          title: src.title,
+          file: path.join(this.#dir, src.id),
+        });
     }
     return readRows(found, term);
   }
@@ -254,8 +337,8 @@ export class Dictionary {
   /** Uninstall: forget the dictionary (on or off) and delete its zip and cache. */
   remove(id: string): void {
     const had = this.#drop(id) || this.#off.delete(id);
-    const listed = this.#order.some((p) => p.id === id);
-    this.#order = this.#order.filter((p) => p.id !== id);
+    const listed = this.#order.some(p => p.id === id);
+    this.#order = this.#order.filter(p => p.id !== id);
     fs.rmSync(path.join(this.#dir, id), { force: true });
     fs.rmSync(this.#cacheDir(id), { recursive: true, force: true });
     this.#sortSources();
@@ -270,25 +353,35 @@ export class Dictionary {
 
   /** What the panel shows of a dictionary that is off: its cache's meta.json, or just its file name when there is no cache yet. */
   #offInfo(id: string): OffInfo {
-    const meta = readJsonFile<BuildResult>(path.join(this.#cacheDir(id), 'meta.json'));
-    return meta ? infoOf(meta) : { title: path.basename(id, path.extname(id)), entries: 0, updatable: false };
+    const meta = readJsonFile<BuildResult>(
+      path.join(this.#cacheDir(id), 'meta.json'),
+    );
+    return meta
+      ? infoOf(meta)
+      : {
+          title: path.basename(id, path.extname(id)),
+          entries: 0,
+          updatable: false,
+        };
   }
 
   /** The dictionary's place in the order; one not listed comes last. */
   #rankOf(id: string): number {
-    const i = this.#order.findIndex((p) => p.id === id);
+    const i = this.#order.findIndex(p => p.id === id);
     return i < 0 ? this.#order.length : i;
   }
 
   /** Put the loaded dictionaries in the panel's order and number them. */
   #sortSources(): void {
     this.#sources.sort((a, b) => this.#rankOf(a.id) - this.#rankOf(b.id));
-    this.#sources.forEach((s, i) => { s.rank = i; });
+    this.#sources.forEach((s, i) => {
+      s.rank = i;
+    });
   }
 
   /** Unload: close its entries file and let its index be collected. */
   #drop(id: string): boolean {
-    const i = this.#sources.findIndex((s) => s.id === id);
+    const i = this.#sources.findIndex(s => s.id === id);
     const src = this.#sources[i];
     if (!src) return false;
     this.#sources.splice(i, 1);
@@ -320,10 +413,14 @@ export class Dictionary {
       };
       add(this.#rank(this.#collect(key, 0), []), MAX_EXACT);
       const cands = deinflect(key);
-      if (key.endsWith('する')) cands.unshift({ text: key, mask: VS, reasons: [] });
+      if (key.endsWith('する'))
+        cands.unshift({ text: key, mask: VS, reasons: [] });
       for (const cand of cands) {
         if (entries.length >= MAX_ENTRIES * this.#sources.length) break;
-        add(this.#rank(this.#collect(cand.text, cand.mask), cand.reasons), MAX_ENTRIES);
+        add(
+          this.#rank(this.#collect(cand.text, cand.mask), cand.reasons),
+          MAX_ENTRIES,
+        );
         add(this.#suruNoun(cand.text, cand.mask, cand.reasons), MAX_ENTRIES);
       }
       if (entries.length) return { matched: key, length: len, entries };
@@ -338,11 +435,11 @@ export class Dictionary {
   lookupExact(term: string, reading?: string): LookupResponse {
     term = term.trim();
     const all = this.#rank(this.#collect(term, 0), []);
-    const spelled = all.filter((e) => e.term === term);
+    const spelled = all.filter(e => e.term === term);
     const base = spelled.length ? spelled : all;
-    const read = reading ? base.filter((e) => e.reading === reading) : [];
+    const read = reading ? base.filter(e => e.reading === reading) : [];
     const perDict = new Map<string, number>();
-    const entries = (read.length ? read : base).filter((e) => {
+    const entries = (read.length ? read : base).filter(e => {
       const n = perDict.get(e.dict) ?? 0;
       perDict.set(e.dict, n + 1);
       return n < MAX_ENTRIES;
@@ -352,7 +449,8 @@ export class Dictionary {
 
   /** 勉強する is not an entry, but 勉強 is: a する-verb candidate whose noun is in the dictionary explains 勉強しました. */
   #suruNoun(candidate: string, mask: number, reasons: string[]): DictEntry[] {
-    if (!(mask & VS) || !candidate.endsWith('する') || candidate.length < 4) return [];
+    if (!(mask & VS) || !candidate.endsWith('する') || candidate.length < 4)
+      return [];
     const noun = candidate.slice(0, -2);
     if (/^[\u3040-\u309f]+$/.test(noun)) return []; // all hiragana: too many accidental matches
     return this.#rank(this.#collect(noun, 0), [...reasons, 'with する']);
@@ -367,9 +465,17 @@ export class Dictionary {
     for (const src of this.#sources) {
       for (const e of this.#entries(src, key)) {
         if (mask && !(ruleMask(e.p) & mask)) continue;
-        if (e.to === undefined) { found.push({ e, src }); continue; }
+        if (e.to === undefined) {
+          found.push({ e, src });
+          continue;
+        }
         for (const target of this.#entries(src, e.to)) {
-          if (target.to === undefined && target.t === e.to && (!e.tr || target.r === e.tr)) found.push({ e: target, src, via: e });
+          if (
+            target.to === undefined &&
+            target.t === e.to &&
+            (!e.tr || target.r === e.tr)
+          )
+            found.push({ e: target, src, via: e });
         }
       }
     }
@@ -407,14 +513,22 @@ export class Dictionary {
 /** A cache line as the page and the helper get it: Jitendex's tags and pictures resolved, the headword's tags described. */
 function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
   const { meta } = src;
-  const media = (file: string): string => `/api/dicts/media?id=${encodeURIComponent(src.id)}&f=${encodeURIComponent(file)}`;
+  const media = (file: string): string =>
+    `/api/dicts/media?id=${encodeURIComponent(src.id)}&f=${encodeURIComponent(file)}`;
   const senses = e.x && resolveSenses(e.x.sn, meta.tags, media);
-  const badges = (e.b ?? []).map((label) => {
+  const badges = (e.b ?? []).map(label => {
     const info = meta.badges[label];
-    return { label, cat: info?.cat ?? '', ...(info?.notes ? { title: info.notes } : {}) };
+    return {
+      label,
+      cat: info?.cat ?? '',
+      ...(info?.notes ? { title: info.notes } : {}),
+    };
   });
   return {
-    term: e.t, reading: e.r, glosses: senses ? plainGlosses(senses) : (e.g ?? []), dict: src.title,
+    term: e.t,
+    reading: e.r,
+    glosses: senses ? plainGlosses(senses) : (e.g ?? []),
+    dict: src.title,
     ...(reasons.length ? { reasons } : {}),
     ...(senses ? { senses } : {}),
     ...(e.x?.fm ? { forms: e.x.fm } : {}),
@@ -425,13 +539,17 @@ function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
   };
 }
 
-const entryId = (e: DictEntry): string => `${e.term}|${e.reading}|${e.glosses.join('|')}`;
+const entryId = (e: DictEntry): string =>
+  `${e.term}|${e.reading}|${e.glosses.join('|')}`;
 
 /** What the Dictionaries panel shows of a dictionary, from its build's details. */
 function infoOf(meta: BuildResult): OffInfo {
   return {
-    title: meta.title, entries: meta.count, updatable: Boolean(meta.indexUrl),
-    ...(meta.revision ? { revision: meta.revision } : {}), ...(meta.attribution ? { attribution: meta.attribution } : {}),
+    title: meta.title,
+    entries: meta.count,
+    updatable: Boolean(meta.indexUrl),
+    ...(meta.revision ? { revision: meta.revision } : {}),
+    ...(meta.attribution ? { attribution: meta.attribution } : {}),
   };
 }
 
@@ -440,12 +558,13 @@ function infoOf(meta: BuildResult): OffInfo {
  * repeated ids dropped, installed ones it doesn't list appended as they are, in their current order.
  */
 function arrangeIds(wanted: unknown, current: DictPref[]): DictPref[] {
-  const installed = new Set(current.map((p) => p.id));
+  const installed = new Set(current.map(p => p.id));
   const out: DictPref[] = [];
   const placed = new Set<string>();
   for (const p of Array.isArray(wanted) ? (wanted as unknown[]) : []) {
     const id = (p as { id?: unknown } | null)?.id;
-    if (typeof id !== 'string' || !installed.has(id) || placed.has(id)) continue;
+    if (typeof id !== 'string' || !installed.has(id) || placed.has(id))
+      continue;
     placed.add(id);
     out.push({ id, enabled: (p as { enabled?: unknown }).enabled !== false });
   }
@@ -454,22 +573,36 @@ function arrangeIds(wanted: unknown, current: DictPref[]): DictPref[] {
 }
 
 function readJsonFile<T>(file: string): T | null {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')) as T; } catch { return null; }
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
+  } catch {
+    return null;
+  }
 }
 
 /** Run build.ts in a worker thread so the server keeps answering while a big dictionary converts. */
-function buildInWorker(zipFile: string, cacheDir: string, onProgress: (pct: number) => void): Promise<BuildResult> {
+function buildInWorker(
+  zipFile: string,
+  cacheDir: string,
+  onProgress: (pct: number) => void,
+): Promise<BuildResult> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./build.ts', import.meta.url), {
       workerData: { zipFile, cacheDir },
       resourceLimits: { maxOldGenerationSizeMb: BUILD_HEAP_MB },
     });
-    worker.on('message', (m: { pct?: number; done?: BuildResult; error?: string }) => {
-      if (m.pct !== undefined) onProgress(m.pct);
-      else if (m.done) resolve(m.done);
-      else if (m.error) reject(new Error(m.error));
-    });
+    worker.on(
+      'message',
+      (m: { pct?: number; done?: BuildResult; error?: string }) => {
+        if (m.pct !== undefined) onProgress(m.pct);
+        else if (m.done) resolve(m.done);
+        else if (m.error) reject(new Error(m.error));
+      },
+    );
     worker.on('error', reject);
-    worker.on('exit', (code) => { if (code !== 0) reject(new Error(`dictionary build stopped (exit ${code})`)); });
+    worker.on('exit', code => {
+      if (code !== 0)
+        reject(new Error(`dictionary build stopped (exit ${code})`));
+    });
   });
 }

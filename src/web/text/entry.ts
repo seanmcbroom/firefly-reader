@@ -2,7 +2,17 @@
 // group chips, numbered senses with their own chips, boxes for explanations, notes, origin, cross-references and example
 // sentences, pictures, the forms table, and a link to its JMdict page. Other dictionaries keep their plain numbered glosses.
 // The native popup (native/overlay/PopupWindow.Senses.cs) draws the same parts; keep the two in step.
-import type { DictBadge, DictEntry, DictExample, DictForms, DictRef, DictSense, DictTag, FormMark, RubyRun } from '../../shared/api.ts';
+import type {
+  DictBadge,
+  DictEntry,
+  DictExample,
+  DictForms,
+  DictRef,
+  DictSense,
+  DictTag,
+  FormMark,
+  RubyRun,
+} from '../../shared/api.ts';
 import { lookupCount, rubyTerm } from '../lib/count.ts';
 import { esc } from '../lib/util.ts';
 import { parseTag, splitTags } from './pos.ts';
@@ -18,16 +28,20 @@ const chip = (t: DictTag): string =>
 /** One plain gloss line ("[noun, m:kana] oden"): its chips on their own row, then the number and the gloss. */
 function plainSense(gloss: string, n: number): string {
   const { tags, text } = splitTags(gloss);
-  const chips = tags.length ? `<div class="tags">${tags.map((t) => chip(parseTag(t))).join('')}</div>` : '';
+  const chips = tags.length
+    ? `<div class="tags">${tags.map(t => chip(parseTag(t))).join('')}</div>`
+    : '';
   return `<li class="sense">${chips}<span class="n">${senseNumber(n)}</span><span class="gloss">${esc(text)}</span></li>`;
 }
 
 /** Japanese text with furigana, the looked-up word under the highlighter. */
 function rubyRuns(runs: RubyRun[]): string {
-  return runs.map((r) => {
-    const t = r.r ? `<ruby>${esc(r.t)}<rt>${esc(r.r)}</rt></ruby>` : esc(r.t);
-    return r.k ? `<span class="kw">${t}</span>` : t;
-  }).join('');
+  return runs
+    .map(r => {
+      const t = r.r ? `<ruby>${esc(r.t)}<rt>${esc(r.r)}</rt></ruby>` : esc(r.t);
+      return r.k ? `<span class="kw">${t}</span>` : t;
+    })
+    .join('');
 }
 
 const link = (href: string, label: string, title?: string): string =>
@@ -36,56 +50,83 @@ const link = (href: string, label: string, title?: string): string =>
 /** A cross-reference: a button that opens its target in the popup. */
 function ref(r: DictRef): string {
   const label = r.kind === 'antonym' ? 'Antonym' : 'See also';
-  const target = `<button class="ref" data-term="${esc(r.term)}" data-reading="${esc(r.reading ?? '')}" title="Look up ${esc(r.term)}">`
-    + `<ruby>${rubyTerm(r.term, r.reading ?? '')}</ruby></button>`;
+  const target =
+    `<button class="ref" data-term="${esc(r.term)}" data-reading="${esc(r.reading ?? '')}" title="Look up ${esc(r.term)}">` +
+    `<ruby>${rubyTerm(r.term, r.reading ?? '')}</ruby></button>`;
   return `<div class="x x-${r.kind}"><span class="xl">${label}</span>${target}${r.gloss ? `<span class="xg">${esc(r.gloss)}</span>` : ''}</div>`;
 }
 
 function example(ex: DictExample): string {
-  const source = ex.src ? ` ${link(`https://tatoeba.org/en/sentences/show/${ex.src}`, 'Tatoeba', 'Example sentence from Tatoeba (CC BY 2.0 FR)')}` : '';
+  const source = ex.src
+    ? ` ${link(`https://tatoeba.org/en/sentences/show/${ex.src}`, 'Tatoeba', 'Example sentence from Tatoeba (CC BY 2.0 FR)')}`
+    : '';
   return `<div class="x x-example"><div class="ex-ja" lang="ja">${rubyRuns(ex.ja)}</div><div class="ex-en">${esc(ex.en)}${source}</div></div>`;
 }
 
 /** Everything under a sense's glosses, in Jitendex's order. */
 function extras(s: DictSense): string {
-  const box = (kind: string, label: string, body: string): string => `<div class="x x-${kind}"><span class="xl">${label}</span>${body}</div>`;
+  const box = (kind: string, label: string, body: string): string =>
+    `<div class="x x-${kind}"><span class="xl">${label}</span>${body}</div>`;
   return [
-    ...(s.info ?? []).map((i) => box('info', esc(i.label), esc(i.text))),
-    ...(s.notes ?? []).map((t) => box('note', 'Note', esc(t))),
-    ...(s.origin ?? []).map((o) => box('origin', 'From', `${esc(o.text)}${o.wasei ? '<span class="tag k-wasei" title="Loanword coined in Japan">wasei</span>' : ''}`)),
+    ...(s.info ?? []).map(i => box('info', esc(i.label), esc(i.text))),
+    ...(s.notes ?? []).map(t => box('note', 'Note', esc(t))),
+    ...(s.origin ?? []).map(o =>
+      box(
+        'origin',
+        'From',
+        `${esc(o.text)}${o.wasei ? '<span class="tag k-wasei" title="Loanword coined in Japan">wasei</span>' : ''}`,
+      ),
+    ),
     ...(s.refs ?? []).map(ref),
     ...(s.examples ?? []).map(example),
-    ...(s.images ?? []).map((im) => `<figure class="x-pic"><img src="${esc(im.src)}" width="${im.w}" height="${im.h}" alt="" loading="lazy">`
-      + `<figcaption>${im.href ? link(im.href, im.credit) : esc(im.credit)}</figcaption></figure>`),
+    ...(s.images ?? []).map(
+      im =>
+        `<figure class="x-pic"><img src="${esc(im.src)}" width="${im.w}" height="${im.h}" alt="" loading="lazy">` +
+        `<figcaption>${im.href ? link(im.href, im.credit) : esc(im.credit)}</figcaption></figure>`,
+    ),
   ].join('');
 }
 
 function richSense(s: DictSense, n: number): string {
-  const group = s.group?.length || s.only
-    ? `<div class="tags">${(s.group ?? []).map(chip).join('')}${s.only ? `<span class="only" title="valid only for these forms and/or readings">〔${esc(s.only)}〕</span>` : ''}</div>`
-    : '';
+  const group =
+    s.group?.length || s.only
+      ? `<div class="tags">${(s.group ?? []).map(chip).join('')}${s.only ? `<span class="only" title="valid only for these forms and/or readings">〔${esc(s.only)}〕</span>` : ''}</div>`
+      : '';
   const own = (s.tags ?? []).map(chip).join('');
-  return `${group ? `<li class="group">${group}</li>` : ''}<li class="sense"><span class="n">${senseNumber(n)}</span>`
-    + `<div class="body"><span class="gloss">${own}${esc(s.glosses.join('; '))}</span>${extras(s)}</div></li>`;
+  return (
+    `${group ? `<li class="group">${group}</li>` : ''}<li class="sense"><span class="n">${senseNumber(n)}</span>` +
+    `<div class="body"><span class="gloss">${own}${esc(s.glosses.join('; '))}</span>${extras(s)}</div></li>`
+  );
 }
 
 const MARK: Record<Exclude<FormMark, ''>, [string, string]> = {
-  pri: ['△', 'high priority form'], valid: ['◇', 'valid form/reading combination'], irr: ['✕', 'irregular form'],
-  rare: ['▽', 'rarely used form'], out: ['古', 'outdated form'], old: ['旧', 'old kanji form'],
+  pri: ['△', 'high priority form'],
+  valid: ['◇', 'valid form/reading combination'],
+  irr: ['✕', 'irregular form'],
+  rare: ['▽', 'rarely used form'],
+  out: ['古', 'outdated form'],
+  old: ['旧', 'old kanji form'],
 };
 
 /** The forms section: a list of spellings, or Jitendex's table of spellings (columns) by readings (rows). */
 function forms(f: DictForms): string {
-  const label = '<span class="tag k-pos" title="spelling and reading variants">forms</span>';
-  if (f.list?.length) return `<div class="forms">${label}<span class="flist" lang="ja">${f.list.map(esc).join('<span class="sep">、</span>')}</span></div>`;
+  const label =
+    '<span class="tag k-pos" title="spelling and reading variants">forms</span>';
+  if (f.list?.length)
+    return `<div class="forms">${label}<span class="flist" lang="ja">${f.list.map(esc).join('<span class="sep">、</span>')}</span></div>`;
   if (!f.kanji?.length || !f.rows?.length) return '';
-  const senses = f.rows.some((r) => r.senses);
-  const head = `<tr>${senses ? '<th></th>' : ''}<th></th>${f.kanji.map((k) => `<th>${esc(k)}</th>`).join('')}</tr>`;
-  const rows = f.rows.map((r) => `<tr>${senses ? `<th class="fs">${esc(r.senses)}</th>` : ''}<th class="fr">${esc(r.reading)}</th>${r.cells.map((c) => {
-    if (!c) return '<td></td>';
-    const [glyph, title] = MARK[c];
-    return `<td><span class="fm m-${c}" title="${title}">${glyph}</span></td>`;
-  }).join('')}</tr>`);
+  const senses = f.rows.some(r => r.senses);
+  const head = `<tr>${senses ? '<th></th>' : ''}<th></th>${f.kanji.map(k => `<th>${esc(k)}</th>`).join('')}</tr>`;
+  const rows = f.rows.map(
+    r =>
+      `<tr>${senses ? `<th class="fs">${esc(r.senses)}</th>` : ''}<th class="fr">${esc(r.reading)}</th>${r.cells
+        .map(c => {
+          if (!c) return '<td></td>';
+          const [glyph, title] = MARK[c];
+          return `<td><span class="fm m-${c}" title="${title}">${glyph}</span></td>`;
+        })
+        .join('')}</tr>`,
+  );
   return `<div class="forms">${label}<div class="fwrap"><table class="ftable" lang="ja">${head}${rows.join('')}</table></div></div>`;
 }
 
@@ -95,8 +136,14 @@ function badge(b: DictBadge): string {
 }
 
 /** The senses (and forms) of an entry or of one dictionary's section of it. */
-function body(part: { glosses: string[]; senses?: DictSense[]; forms?: DictForms }): string {
-  const senses = part.senses ? part.senses.map((s, i) => richSense(s, i + 1)) : part.glosses.map((g, i) => plainSense(g, i + 1));
+function body(part: {
+  glosses: string[];
+  senses?: DictSense[];
+  forms?: DictForms;
+}): string {
+  const senses = part.senses
+    ? part.senses.map((s, i) => richSense(s, i + 1))
+    : part.glosses.map((g, i) => plainSense(g, i + 1));
   return `<ol class="senses">${senses.join('')}</ol>${part.forms ? forms(part.forms) : ''}`;
 }
 
@@ -104,11 +151,19 @@ function body(part: { glosses: string[]; senses?: DictSense[]; forms?: DictForms
 export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
   const meta = [
     ...(en.badges ?? []).map(badge),
-    en.reasons?.length ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>` : '',
-    en.via ? `<span class="infl" title="${esc(en.via.tags.join(', '))}">from ${esc(en.via.form)}${en.via.tags.length ? ` · ${esc(en.via.tags.join(', '))}` : ''}</span>` : '',
-    en.seen ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>` : '',
+    en.reasons?.length
+      ? `<span class="infl">${esc(en.reasons.join(' ← '))}</span>`
+      : '',
+    en.via
+      ? `<span class="infl" title="${esc(en.via.tags.join(', '))}">from ${esc(en.via.form)}${en.via.tags.length ? ` · ${esc(en.via.tags.join(', '))}` : ''}</span>`
+      : '',
+    en.seen
+      ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>`
+      : '',
   ].join('');
-  const jmdict = en.seq ? `<div class="credit">${link(`https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q=${en.seq}`, 'JMdict', 'This entry on the JMdict site')}</div>` : '';
+  const jmdict = en.seq
+    ? `<div class="credit">${link(`https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q=${en.seq}`, 'JMdict', 'This entry on the JMdict site')}</div>`
+    : '';
   return `
     <div class="entry" data-i="${n}">
       ${anki ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}

@@ -8,7 +8,9 @@ import type { StartupSettingsResponse } from '../shared/api.ts';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const VALUE = 'Yomiberry';
 
-const reg = (...args: string[]): void => { execFileSync('reg', args, { stdio: 'ignore', windowsHide: true }); };
+const reg = (...args: string[]): void => {
+  execFileSync('reg', args, { stdio: 'ignore', windowsHide: true });
+};
 
 export class Startup {
   /** The tray launcher, when this server was started by it. */
@@ -23,13 +25,31 @@ export class Startup {
   /** Reads the registry each time, so a change made by the installer (or by hand) shows up. */
   settings(): StartupSettingsResponse {
     let enabled = true;
-    try { reg('query', RUN_KEY, '/v', VALUE); } catch { enabled = false; }
+    try {
+      reg('query', RUN_KEY, '/v', VALUE);
+    } catch {
+      enabled = false;
+    }
     return { available: this.#exe !== null, enabled };
   }
 
   set(enabled: boolean): void {
-    if (!this.#exe) throw new Error('Only the installed or portable Yomiberry can start with Windows.');
-    if (enabled) reg('add', RUN_KEY, '/v', VALUE, '/t', 'REG_SZ', '/d', `"${this.#exe}" --background`, '/f');
+    if (!this.#exe)
+      throw new Error(
+        'Only the installed or portable Yomiberry can start with Windows.',
+      );
+    if (enabled)
+      reg(
+        'add',
+        RUN_KEY,
+        '/v',
+        VALUE,
+        '/t',
+        'REG_SZ',
+        '/d',
+        `"${this.#exe}" --background`,
+        '/f',
+      );
     else if (this.settings().enabled) reg('delete', RUN_KEY, '/v', VALUE, '/f');
   }
 }

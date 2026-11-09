@@ -1,7 +1,12 @@
 // Request/response shapes shared by the server and the web client.
 
 export interface StatusResponse {
-  ocr: { ready: boolean; error: string | null; maxDim: number; engine: OcrEngineName };
+  ocr: {
+    ready: boolean;
+    error: string | null;
+    maxDim: number;
+    engine: OcrEngineName;
+  };
   dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
   describe: { available: boolean; model: string };
   overlay: { running: boolean };
@@ -14,19 +19,39 @@ export interface StatusResponse {
  * off: then it is not loaded and lookups skip it.
  */
 export interface DictInfo {
-  id: string; title: string; entries: number; revision?: string; attribution?: string; updatable: boolean; enabled: boolean;
+  id: string;
+  title: string;
+  entries: number;
+  revision?: string;
+  attribution?: string;
+  updatable: boolean;
+  enabled: boolean;
 }
 /** One dictionary's place in the Dictionaries panel's order (config.json `dicts`), and whether it is on. */
-export interface DictPref { id: string; enabled: boolean }
+export interface DictPref {
+  id: string;
+  enabled: boolean;
+}
 /** A dictionary being downloaded, or having its cache built from a freshly added zip. */
-export interface DictBuild { id: string; pct: number; stage: 'download' | 'build' }
-export interface DictsResponse { items: DictInfo[]; building: DictBuild[] }
+export interface DictBuild {
+  id: string;
+  pct: number;
+  stage: 'download' | 'build';
+}
+export interface DictsResponse {
+  items: DictInfo[];
+  building: DictBuild[];
+}
 
 /** The zip name Jitendex is saved under, so the page can tell whether the default dictionary is installed. */
 export const JITENDEX_ID = 'jitendex-yomitan.zip';
 
 /** What a check for a newer revision found: already the latest, or an update is now downloading. */
-export interface DictUpdateResponse { status: 'current' | 'updating'; revision: string; latest: string }
+export interface DictUpdateResponse {
+  status: 'current' | 'updating';
+  revision: string;
+  latest: string;
+}
 
 /** How wide the popup is: 0.8×, 1× or 1.3× its usual width. */
 export type PopupWidth = 'narrow' | 'normal' | 'wide';
@@ -45,7 +70,14 @@ export interface DictSettings {
   entries: number;
 }
 
-export const DEFAULT_DICT_SETTINGS: DictSettings = { examples: true, forms: true, textSize: 100, width: 'normal', maxHeight: 60, entries: 10 };
+export const DEFAULT_DICT_SETTINGS: DictSettings = {
+  examples: true,
+  forms: true,
+  textSize: 100,
+  width: 'normal',
+  maxHeight: 60,
+  entries: 10,
+};
 
 /** Light, dark, or follow Windows. */
 export type ThemeMode = 'auto' | 'light' | 'dark';
@@ -85,7 +117,15 @@ export type ServerEvent =
   | ({ type: 'dict-settings' } & DictSettings);
 
 /** A word you have looked up, and how many times. `key` is term|reading; times are epoch ms. */
-export interface LookupItem { key: string; term: string; reading: string; gloss: string; count: number; first: number; last: number }
+export interface LookupItem {
+  key: string;
+  term: string;
+  reading: string;
+  gloss: string;
+  count: number;
+  first: number;
+  last: number;
+}
 
 /** Where cards go and what goes in them. `fields` maps each note field to a template such as "{expression}" or "{sentence}". */
 export interface AnkiConfig {
@@ -96,8 +136,17 @@ export interface AnkiConfig {
   tags: string[];
   allowDuplicates: boolean;
 }
-export interface AnkiSettingsResponse { config: AnkiConfig; configured: boolean }
-export interface AnkiStatusResponse { connected: boolean; version?: number; decks: string[]; models: string[]; error?: string }
+export interface AnkiSettingsResponse {
+  config: AnkiConfig;
+  configured: boolean;
+}
+export interface AnkiStatusResponse {
+  connected: boolean;
+  version?: number;
+  decks: string[];
+  models: string[];
+  error?: string;
+}
 /** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
 export interface AnkiCardRequest {
   entry: Omit<DictEntry, 'seen'>;
@@ -118,7 +167,13 @@ export type OcrEngineName = 'windows' | 'meiki';
 export type OcrDevice = 'cpu' | 'gpu';
 
 /** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
-export interface MeikiStatus { runtime: boolean; installed: boolean; downloading: boolean; pct: number; error?: string }
+export interface MeikiStatus {
+  runtime: boolean;
+  installed: boolean;
+  downloading: boolean;
+  pct: number;
+  error?: string;
+}
 
 /** Which text reader is in use, and the state of the optional MeikiOCR engine. */
 export interface OcrSettingsResponse {
@@ -133,27 +188,45 @@ export interface OcrSettingsResponse {
 }
 
 /** Desktop mode settings: freeing the cursor in games that capture it, and the height of the strip that is read. */
-export interface OverlaySettingsResponse { freeCursor: FreeCursorMode; readHeight: number }
+export interface OverlaySettingsResponse {
+  freeCursor: FreeCursorMode;
+  readHeight: number;
+}
 
 /**
  * Start with Windows. `available` is false when Yomiberry runs from a source checkout (there is no Yomiberry.exe to start);
  * `enabled` is whether Windows starts it at sign-in.
  */
-export interface StartupSettingsResponse { available: boolean; enabled: boolean }
+export interface StartupSettingsResponse {
+  available: boolean;
+  enabled: boolean;
+}
 
 /**
  * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY environment variable,
  * or nowhere. `hint` is the key's last four characters (the key itself never leaves the server).
  */
-export interface ApiKeyResponse { source: 'settings' | 'environment' | null; hint: string }
+export interface ApiKeyResponse {
+  source: 'settings' | 'environment' | null;
+  hint: string;
+}
 
 export interface ErrorResponse {
   error: string;
 }
 
 /** One recognized character with its box in pixels of the submitted image. */
-export interface OcrChar { c: string; x: number; y: number; w: number; h: number }
-export interface OcrLine { text: string; chars: OcrChar[] }
+export interface OcrChar {
+  c: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface OcrLine {
+  text: string;
+  chars: OcrChar[];
+}
 
 export interface OcrResult {
   lines: string[];
@@ -205,28 +278,61 @@ export interface DictEntry {
 }
 
 /** One dictionary's part of a merged entry. */
-export interface DictSection { dict: string; glosses: string[]; senses?: DictSense[]; forms?: DictForms; src?: string[] }
+export interface DictSection {
+  dict: string;
+  glosses: string[];
+  senses?: DictSense[];
+  forms?: DictForms;
+  src?: string[];
+}
 
 /** Jitendex's kinds of tag, each drawn in its own colour: part of speech, misc, field, dialect, and "kana" (JMdict uk). */
 export type TagKind = 'pos' | 'misc' | 'field' | 'dialect' | 'kana';
 
 /** A tag chip. `title` spells out an abbreviation ("noun (common) (futsuumeishi)"). */
-export interface DictTag { kind: TagKind; label: string; title?: string }
+export interface DictTag {
+  kind: TagKind;
+  label: string;
+  title?: string;
+}
 
 /** A headword tag. `cat` is its tag-bank category: popular, frequent, archaism, expression… */
-export interface DictBadge { label: string; cat: string; title?: string }
+export interface DictBadge {
+  label: string;
+  cat: string;
+  title?: string;
+}
 
 /** A run of Japanese text, with its furigana (`r`) and whether it is the looked-up word (`k`). */
-export interface RubyRun { t: string; r?: string; k?: true }
+export interface RubyRun {
+  t: string;
+  r?: string;
+  k?: true;
+}
 
 /** An example sentence. `src` is its Tatoeba sentence number. */
-export interface DictExample { ja: RubyRun[]; en: string; src?: string }
+export interface DictExample {
+  ja: RubyRun[];
+  en: string;
+  src?: string;
+}
 
 /** A cross-reference: "See also" or "Antonym", with the target's reading when the dictionary names one and its gloss. */
-export interface DictRef { kind: 'see' | 'antonym'; term: string; reading?: string; gloss?: string }
+export interface DictRef {
+  kind: 'see' | 'antonym';
+  term: string;
+  reading?: string;
+  gloss?: string;
+}
 
 /** A picture (served by GET /api/dicts/media) and its credit line. */
-export interface DictImage { src: string; w: number; h: number; credit: string; href?: string }
+export interface DictImage {
+  src: string;
+  w: number;
+  h: number;
+  credit: string;
+  href?: string;
+}
 
 /**
  * One sense of a structured entry. `group` is set on the first sense of a group of senses sharing those tags (usually the part
@@ -255,7 +361,11 @@ export type FormMark = '' | 'pri' | 'valid' | 'irr' | 'rare' | 'out' | 'old';
  * reading. `senses` is "＊" when the reading applies to every sense, else their numbers ("①②"). "∅" heads a column of readings
  * with no kanji spelling.
  */
-export interface DictForms { list?: string[]; kanji?: string[]; rows?: { reading: string; senses: string; cells: FormMark[] }[] }
+export interface DictForms {
+  list?: string[];
+  kanji?: string[];
+  rows?: { reading: string; senses: string; cells: FormMark[] }[];
+}
 
 export interface LookupResponse {
   matched: string;

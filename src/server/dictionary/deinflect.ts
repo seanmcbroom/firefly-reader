@@ -18,7 +18,14 @@ const TA = 128; // …た / …だ
 const ALL = 255;
 
 /** Dictionary-side class names (the term bank `rules` field) -> mask. vz (ずる verbs) conjugate like する. */
-const ENTRY_CLASS: Record<string, number> = { v1: V1, v5: V5, vs: VS, vk: VK, vz: VS, 'adj-i': ADJ };
+const ENTRY_CLASS: Record<string, number> = {
+  v1: V1,
+  v5: V5,
+  vs: VS,
+  vk: VK,
+  vz: VS,
+  'adj-i': ADJ,
+};
 
 export function ruleMask(rules: string | undefined): number {
   let mask = 0;
@@ -38,7 +45,14 @@ interface Rule {
 }
 
 const rules: Rule[] = [];
-const add = (from: string, to: string, inM: number, out: number, why: string, stem = false): void => {
+const add = (
+  from: string,
+  to: string,
+  inM: number,
+  out: number,
+  why: string,
+  stem = false,
+): void => {
   rules.push({ from, to, in: inM, out, why, stem });
 };
 
@@ -111,7 +125,10 @@ add('した', 'する', TA, VS, 'past');
 add('し', 'する', ALL, VS, 'stem', true);
 
 // ---- kuru (vk): くる, written 来る (the kanji stays put and is read き / こ) --------------------------------------
-for (const [head, i, a] of [['く', 'き', 'こ'], ['来', '来', '来']] as const) {
+for (const [head, i, a] of [
+  ['く', 'き', 'こ'],
+  ['来', '来', '来'],
+] as const) {
   const base = `${head}る`;
   add(`${a}ない`, base, ADJ, VK, 'negative');
   add(`${a}られる`, base, V1, VK, 'passive / potential');
@@ -147,12 +164,23 @@ add('たら', 'た', ALL, TA, 'conditional');
 add('たり', 'た', ALL, TA, 'tari');
 
 const AUX: [string, number, string][] = [
-  ['いる', V1, 'progressive'], ['る', V1, 'progressive'], ['いく', V5, '-te iku'], ['くる', VK, '-te kuru'],
-  ['しまう', V5, 'completed'], ['おく', V5, 'in advance'], ['ある', V5, 'resultative'], ['みる', V1, 'try'],
-  ['あげる', V1, 'for someone'], ['くれる', V1, 'for me'], ['もらう', V5, 'have done for me'], ['やる', V5, 'for someone'],
-  ['ください', ALL, 'request'], ['ほしい', ADJ, 'want someone to'],
+  ['いる', V1, 'progressive'],
+  ['る', V1, 'progressive'],
+  ['いく', V5, '-te iku'],
+  ['くる', VK, '-te kuru'],
+  ['しまう', V5, 'completed'],
+  ['おく', V5, 'in advance'],
+  ['ある', V5, 'resultative'],
+  ['みる', V1, 'try'],
+  ['あげる', V1, 'for someone'],
+  ['くれる', V1, 'for me'],
+  ['もらう', V5, 'have done for me'],
+  ['やる', V5, 'for someone'],
+  ['ください', ALL, 'request'],
+  ['ほしい', ADJ, 'want someone to'],
 ];
-for (const t of ['て', 'で']) for (const [aux, cls, why] of AUX) add(t + aux, t, cls, TE, why);
+for (const t of ['て', 'で'])
+  for (const [aux, cls, why] of AUX) add(t + aux, t, cls, TE, why);
 add('ちゃう', 'て', V5, TE, 'completed (colloquial)');
 add('じゃう', 'で', V5, TE, 'completed (colloquial)');
 add('とく', 'て', V5, TE, 'in advance (colloquial)');
@@ -162,10 +190,14 @@ add('どく', 'で', V5, TE, 'in advance (colloquial)');
 const byLast = new Map<string, Rule[]>();
 const stemless: Rule[] = []; // from === '': checked for every string
 for (const r of rules) {
-  if (!r.from) { stemless.push(r); continue; }
+  if (!r.from) {
+    stemless.push(r);
+    continue;
+  }
   const key = r.from.slice(-1);
   const list = byLast.get(key);
-  if (list) list.push(r); else byLast.set(key, [r]);
+  if (list) list.push(r);
+  else byLast.set(key, [r]);
 }
 
 const KANJI = /[㐀-鿿豈-﫿々]/;
@@ -181,7 +213,9 @@ interface Candidate {
   reasons: string[];
 }
 
-interface State extends Candidate { depth: number }
+interface State extends Candidate {
+  depth: number;
+}
 
 /** All dictionary forms `text` might be an inflection of, shortest chain first. Excludes `text` itself. */
 export function deinflect(text: string): Candidate[] {
@@ -200,7 +234,12 @@ export function deinflect(text: string): Candidate[] {
           const key = `${t}|${r.out}`;
           if (t.length < 2 || seen.has(key)) continue;
           seen.add(key);
-          const cand: State = { text: t, mask: r.out, reasons: r.why ? [...st.reasons, r.why] : st.reasons, depth: st.depth + 1 };
+          const cand: State = {
+            text: t,
+            mask: r.out,
+            reasons: r.why ? [...st.reasons, r.why] : st.reasons,
+            depth: st.depth + 1,
+          };
           out.push(cand);
           if (cand.depth < MAX_DEPTH) next.push(cand);
         }
@@ -209,8 +248,10 @@ export function deinflect(text: string): Candidate[] {
     frontier = next;
   }
   return out.map(({ text: t, mask, reasons }) => ({
-    text: t, mask,
+    text: t,
+    mask,
     // "te-form" is only worth showing when nothing more specific explains the word.
-    reasons: reasons.length > 1 ? reasons.filter((r) => r !== 'te-form') : reasons,
+    reasons:
+      reasons.length > 1 ? reasons.filter(r => r !== 'te-form') : reasons,
   }));
 }

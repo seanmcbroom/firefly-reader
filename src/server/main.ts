@@ -26,50 +26,87 @@ import { Startup } from './startup.ts';
 // checkout; the packaged launcher passes --data %APPDATA%\Yomiberry.
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const dataArg = process.argv.indexOf('--data');
-const DATA = dataArg >= 0 && process.argv[dataArg + 1] ? path.resolve(process.argv[dataArg + 1]!) : ROOT;
+const DATA =
+  dataArg >= 0 && process.argv[dataArg + 1]
+    ? path.resolve(process.argv[dataArg + 1]!)
+    : ROOT;
 fs.mkdirSync(path.join(DATA, 'dict'), { recursive: true });
 const config = loadConfig(DATA);
 // Started by the tray launcher, which quits the server by closing our stdin (see the end of this file).
 const MANAGED = process.argv.includes('--managed');
 
 const modelDir = path.join(ROOT, 'models', 'meiki');
-const ocr = new OcrManager(new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage), new MeikiOcr(modelDir, config.ocrDevice), modelDir, config.ocrEngine);
+const ocr = new OcrManager(
+  new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage),
+  new MeikiOcr(modelDir, config.ocrDevice),
+  modelDir,
+  config.ocrEngine,
+);
 ocr.start();
 
 const events = new Events();
 
 const dict = new Dictionary(path.join(DATA, 'dict'));
-dict.onChange = (error) => events.emit({ type: 'dict', ...dict.list(), ...(error ? { error } : {}) });
-dict.onPrefs = (dicts) => updateConfig(config, DATA, { dicts });
+dict.onChange = error =>
+  events.emit({ type: 'dict', ...dict.list(), ...(error ? { error } : {}) });
+dict.onPrefs = dicts => updateConfig(config, DATA, { dicts });
 void dict.loadDir(config.dicts).then(() => {
-  if (!dict.installedCount) console.log('[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app');
-  else if (!dict.loaded) console.log('[dict] every dictionary is turned off: turn one on in the Dictionaries panel');
+  if (!dict.installedCount)
+    console.log(
+      '[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app',
+    );
+  else if (!dict.loaded)
+    console.log(
+      '[dict] every dictionary is turned off: turn one on in the Dictionaries panel',
+    );
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 const anki = new Anki(() => config.anki, dict);
 const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
 const startup = new Startup(ROOT, MANAGED);
-const overlay = new Overlay({ root: ROOT, config, ocr, dict, events, lookups, anki, apiKey });
-
-const server = createServer({
-  dataDir: DATA,
+const overlay = new Overlay({
+  root: ROOT,
   config,
   ocr,
   dict,
-  overlay,
   events,
   lookups,
   anki,
   apiKey,
-  startup,
-  staticDirs: {
-    '/': path.join(ROOT, 'static'),
-    '/dist/': path.join(ROOT, 'dist'),
+});
+
+const server = createServer(
+  {
+    dataDir: DATA,
+    config,
+    ocr,
+    dict,
+    overlay,
+    events,
+    lookups,
+    anki,
+    apiKey,
+    startup,
+    staticDirs: {
+      '/': path.join(ROOT, 'static'),
+      '/dist/': path.join(ROOT, 'dist'),
+    },
   },
-}, appRoutes, ocrRoutes, dictionaryRoutes, lookupRoutes, ankiRoutes, overlayRoutes, describeRoutes);
+  appRoutes,
+  ocrRoutes,
+  dictionaryRoutes,
+  lookupRoutes,
+  ankiRoutes,
+  overlayRoutes,
+  describeRoutes,
+);
 
 server.on('error', (e: NodeJS.ErrnoException) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${config.port} is in use. Is Yomiberry already running?` : e);
+  console.error(
+    e.code === 'EADDRINUSE'
+      ? `Port ${config.port} is in use. Is Yomiberry already running?`
+      : e,
+  );
   shutdown(1);
 });
 
@@ -78,7 +115,9 @@ server.listen(config.port, '127.0.0.1', () => {
   console.log(`Yomiberry running at ${appUrl}`);
   if (config.openBrowser && !process.argv.includes('--no-browser')) {
     spawn('cmd.exe', ['/c', 'start', '', 'msedge', `--app=${appUrl}`], {
-      detached: true, stdio: 'ignore', windowsHide: true,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
     }).unref();
   }
 });

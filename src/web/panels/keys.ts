@@ -1,5 +1,10 @@
 // Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
-import { DEFAULT_HOTKEYS, isError, type ErrorResponse, type Hotkeys } from '../../shared/api.ts';
+import {
+  DEFAULT_HOTKEYS,
+  isError,
+  type ErrorResponse,
+  type Hotkeys,
+} from '../../shared/api.ts';
 import { errorMessage, esc, flash, getJson, postJson } from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
 
@@ -19,8 +24,21 @@ const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;
 const keyName = (code: string): string => code.replace(/^(Key|Digit)/, '');
 
 const KEY_SYMBOLS: Record<string, string> = {
-  Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
-  Comma: ',', Period: '.', Slash: '/', ArrowLeft: '←', ArrowUp: '↑', ArrowRight: '→', ArrowDown: '↓',
+  Backquote: '`',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  ArrowLeft: '←',
+  ArrowUp: '↑',
+  ArrowRight: '→',
+  ArrowDown: '↓',
 };
 
 /** How a stored combo reads on a keycap: "Alt+Backquote" -> "Alt+`". */
@@ -33,7 +51,14 @@ export function prettyCombo(combo: string): string {
 /** Combo string for a keydown, e.g. "Ctrl+F8"; null for a bare modifier press. */
 function comboOf(e: KeyboardEvent): string | null {
   if (MODIFIER_CODES.test(e.code)) return null;
-  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', keyName(e.code)].filter(Boolean).join('+');
+  return [
+    e.ctrlKey && 'Ctrl',
+    e.altKey && 'Alt',
+    e.shiftKey && 'Shift',
+    keyName(e.code),
+  ]
+    .filter(Boolean)
+    .join('+');
 }
 
 export class Keybinds {
@@ -47,16 +72,21 @@ export class Keybinds {
   constructor(panel: HTMLElement, opener: HTMLElement) {
     this.#panel = panel;
     // Closing mid-rebind must stop listening, or match() would ignore every hotkey.
-    registerSheet(panel, opener, () => { this.#listening = null; });
+    registerSheet(panel, opener, () => {
+      this.#listening = null;
+    });
     opener.addEventListener('click', () => this.toggle());
-    panel.addEventListener('click', (e) => {
+    panel.addEventListener('click', e => {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
-      if (row) { this.#listening = row.dataset.action as Action; this.#render(); }
-      else if (t?.closest('[data-reset]')) void this.#save({ ...DEFAULT_HOTKEYS });
+      if (row) {
+        this.#listening = row.dataset.action as Action;
+        this.#render();
+      } else if (t?.closest('[data-reset]'))
+        void this.#save({ ...DEFAULT_HOTKEYS });
     });
     // Capture phase so the key that is being bound never triggers its old action.
-    document.addEventListener('keydown', (e) => this.#onBindKey(e), true);
+    document.addEventListener('keydown', e => this.#onBindKey(e), true);
   }
 
   async load(): Promise<void> {
@@ -73,7 +103,11 @@ export class Keybinds {
   match(e: KeyboardEvent): Action | null {
     if (this.#listening) return null;
     const combo = comboOf(e);
-    return (Object.keys(this.binds) as Action[]).find((a) => this.binds[a] === combo) ?? null;
+    return (
+      (Object.keys(this.binds) as Action[]).find(
+        a => this.binds[a] === combo,
+      ) ?? null
+    );
   }
 
   toggle(): void {
@@ -101,11 +135,13 @@ export class Keybinds {
   }
 
   #render(): void {
-    const rows = (Object.keys(LABELS) as Action[]).map((a) => `
+    const rows = (Object.keys(LABELS) as Action[]).map(
+      a => `
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${esc(LABELS[a])}</span>
         <kbd>${this.#listening === a ? 'press a key…' : esc(prettyCombo(this.binds[a]))}</kbd>
-      </button>`);
+      </button>`,
+    );
     this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}
       <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels.</span>
       <button data-reset class="btn secondary small">Reset all</button></div>`;

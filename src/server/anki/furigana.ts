@@ -3,9 +3,16 @@
 // be matched unambiguously gets one ruby over the whole word.
 
 /** A run of the headword and the reading above it ('' for kana, which need none). */
-export interface FuriganaSegment { text: string; reading: string }
+export interface FuriganaSegment {
+  text: string;
+  reading: string;
+}
 
-interface Group { kana: boolean; text: string; normalized: string }
+interface Group {
+  kana: boolean;
+  text: string;
+  normalized: string;
+}
 
 /** Hiragana or katakana (Yomitan's kana ranges). */
 const isKana = (cp: number): boolean => cp >= 0x3040 && cp <= 0x30ff;
@@ -28,16 +35,27 @@ function kanaSegments(text: string, reading: string): FuriganaSegment[] {
   for (let i = 1; i < text.length; i++) {
     const s = reading[i] === text[i];
     if (s === same) continue;
-    out.push({ text: text.slice(start, i), reading: same ? '' : reading.slice(start, i) });
+    out.push({
+      text: text.slice(start, i),
+      reading: same ? '' : reading.slice(start, i),
+    });
     same = s;
     start = i;
   }
-  out.push({ text: text.slice(start), reading: same ? '' : reading.slice(start) });
+  out.push({
+    text: text.slice(start),
+    reading: same ? '' : reading.slice(start),
+  });
   return out;
 }
 
 /** Match groups[from…] against the reading; null when they don't fit or fit in more than one way. */
-function segmentize(reading: string, normalized: string, groups: Group[], from: number): FuriganaSegment[] | null {
+function segmentize(
+  reading: string,
+  normalized: string,
+  groups: Group[],
+  from: number,
+): FuriganaSegment[] | null {
   const left = groups.length - from;
   if (left <= 0) return reading.length === 0 ? [] : null;
   const group = groups[from];
@@ -45,15 +63,26 @@ function segmentize(reading: string, normalized: string, groups: Group[], from: 
   const len = group.text.length;
   if (group.kana) {
     if (!normalized.startsWith(group.normalized)) return null;
-    const rest = segmentize(reading.slice(len), normalized.slice(len), groups, from + 1);
+    const rest = segmentize(
+      reading.slice(len),
+      normalized.slice(len),
+      groups,
+      from + 1,
+    );
     if (!rest) return null;
-    if (reading.startsWith(group.text)) rest.unshift({ text: group.text, reading: '' });
+    if (reading.startsWith(group.text))
+      rest.unshift({ text: group.text, reading: '' });
     else rest.unshift(...kanaSegments(group.text, reading.slice(0, len)));
     return rest;
   }
   let result: FuriganaSegment[] | null = null;
   for (let i = reading.length; i >= len; i--) {
-    const rest = segmentize(reading.slice(i), normalized.slice(i), groups, from + 1);
+    const rest = segmentize(
+      reading.slice(i),
+      normalized.slice(i),
+      groups,
+      from + 1,
+    );
     if (rest) {
       if (result) return null; // more than one way to split the rest: ambiguous
       rest.unshift({ text: group.text, reading: reading.slice(0, i) });
@@ -64,7 +93,10 @@ function segmentize(reading: string, normalized: string, groups: Group[], from: 
   return result;
 }
 
-export function distributeFurigana(term: string, reading: string): FuriganaSegment[] {
+export function distributeFurigana(
+  term: string,
+  reading: string,
+): FuriganaSegment[] {
   if (!reading || reading === term) return [{ text: term, reading: '' }];
   const groups: Group[] = [];
   for (const ch of term) {
@@ -74,15 +106,28 @@ export function distributeFurigana(term: string, reading: string): FuriganaSegme
     else groups.push({ kana, text: ch, normalized: '' });
   }
   for (const g of groups) if (g.kana) g.normalized = toHiragana(g.text);
-  return segmentize(reading, toHiragana(reading), groups, 0) ?? [{ text: term, reading }];
+  return (
+    segmentize(reading, toHiragana(reading), groups, 0) ?? [
+      { text: term, reading },
+    ]
+  );
 }
 
-const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escapeHtml = (s: string): string =>
+  s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
 /** Yomitan's {furigana}: <ruby>信<rt>しん</rt></ruby>ずる */
 export function furiganaHtml(term: string, reading: string): string {
   return distributeFurigana(term, reading)
-    .map(({ text, reading: r }) => (r ? `<ruby>${escapeHtml(text)}<rt>${escapeHtml(r)}</rt></ruby>` : escapeHtml(text)))
+    .map(({ text, reading: r }) =>
+      r
+        ? `<ruby>${escapeHtml(text)}<rt>${escapeHtml(r)}</rt></ruby>`
+        : escapeHtml(text),
+    )
     .join('');
 }
 
@@ -97,4 +142,5 @@ export function furiganaPlain(term: string, reading: string): string {
 }
 
 /** A kanji (CJK ideograph, 々 or 〆) anywhere in `s`. */
-export const hasKanji = (s: string): boolean => /[㐀-䶿一-鿿豈-﫿々〆\u{20000}-\u{3134f}]/u.test(s);
+export const hasKanji = (s: string): boolean =>
+  /[㐀-䶿一-鿿豈-﫿々〆\u{20000}-\u{3134f}]/u.test(s);

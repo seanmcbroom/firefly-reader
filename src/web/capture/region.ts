@@ -2,12 +2,22 @@
 import { store } from '../lib/util.ts';
 import type { Region } from './capture.ts';
 
-interface Drag { x0: number; y0: number; x1: number; y1: number }
+interface Drag {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
 function normalize({ x0, y0, x1, y1 }: Drag): Region {
-  return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+  return {
+    x: Math.min(x0, x1),
+    y: Math.min(y0, y1),
+    w: Math.abs(x1 - x0),
+    h: Math.abs(y1 - y0),
+  };
 }
 
 export class RegionSelector {
@@ -24,8 +34,8 @@ export class RegionSelector {
     this.#canvas = canvas;
     this.#hint = hint;
     new ResizeObserver(() => this.#resize()).observe(canvas);
-    canvas.addEventListener('pointerdown', (e) => this.#onDown(e));
-    canvas.addEventListener('pointermove', (e) => this.#onMove(e));
+    canvas.addEventListener('pointerdown', e => this.#onDown(e));
+    canvas.addEventListener('pointermove', e => this.#onMove(e));
     canvas.addEventListener('pointerup', () => this.#onUp());
   }
 
@@ -47,12 +57,16 @@ export class RegionSelector {
   draw(): void {
     const ctx = this.#canvas.getContext('2d');
     if (!ctx) return;
-    const W = this.#canvas.width, H = this.#canvas.height;
+    const W = this.#canvas.width,
+      H = this.#canvas.height;
     ctx.clearRect(0, 0, W, H);
     const r = this.#drag ? normalize(this.#drag) : this.region;
     this.#hint.hidden = Boolean(r);
     if (!r) return;
-    const x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H;
+    const x = r.x * W,
+      y = r.y * H,
+      w = r.w * W,
+      h = r.h * H;
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; // dim everything outside the region
     ctx.fillRect(0, 0, W, y);
     ctx.fillRect(0, y + h, W, H - y - h);
@@ -63,7 +77,9 @@ export class RegionSelector {
     ctx.strokeRect(x, y, w, h);
   }
 
-  get #key(): string { return `region:${this.#source}`; }
+  get #key(): string {
+    return `region:${this.#source}`;
+  }
 
   #resize(): void {
     const r = this.#canvas.getBoundingClientRect();
@@ -74,7 +90,10 @@ export class RegionSelector {
 
   #point(e: PointerEvent): { x: number; y: number } {
     const r = this.#canvas.getBoundingClientRect();
-    return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
+    return {
+      x: clamp((e.clientX - r.left) / r.width),
+      y: clamp((e.clientY - r.top) / r.height),
+    };
   }
 
   #onDown(e: PointerEvent): void {

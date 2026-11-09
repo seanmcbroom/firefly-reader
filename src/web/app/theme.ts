@@ -4,11 +4,20 @@
 import type { ThemeMode } from '../../shared/api.ts';
 import { postJson, store } from '../lib/util.ts';
 
-const NEXT: Record<ThemeMode, ThemeMode> = { auto: 'light', light: 'dark', dark: 'auto' };
-const LABEL: Record<ThemeMode, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' };
+const NEXT: Record<ThemeMode, ThemeMode> = {
+  auto: 'light',
+  light: 'dark',
+  dark: 'auto',
+};
+const LABEL: Record<ThemeMode, string> = {
+  auto: 'Auto',
+  light: 'Light',
+  dark: 'Dark',
+};
 const ICON: Record<ThemeMode, string> = {
   auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
-  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  light:
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
 };
 
@@ -24,7 +33,10 @@ export class ThemeSwitch {
     this.#label = label;
     const saved = store.get<string>('theme', 'auto');
     this.#mode = saved === 'light' || saved === 'dark' ? saved : 'auto';
-    button.addEventListener('click', () => { this.#mode = NEXT[this.#mode]; this.#apply(); });
+    button.addEventListener('click', () => {
+      this.#mode = NEXT[this.#mode];
+      this.#apply();
+    });
     this.#apply(); // show the saved choice and tell the server (the overlay popup follows it)
   }
 
@@ -36,6 +48,8 @@ export class ThemeSwitch {
     this.#label.textContent = LABEL[this.#mode];
     this.#button.title = `Theme: ${LABEL[this.#mode]} (click to change)`;
     store.set('theme', this.#mode);
-    postJson('/api/theme', { theme: this.#mode }).catch(() => { /* the overlay keeps its previous theme */ });
+    postJson('/api/theme', { theme: this.#mode }).catch(() => {
+      /* the overlay keeps its previous theme */
+    });
   }
 }

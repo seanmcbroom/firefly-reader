@@ -8,14 +8,26 @@
 // models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them if missing.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_MAX_DIM, type OcrChar, type OcrDevice, type OcrLine, type OcrResponse } from '../../shared/api.ts';
+import {
+  DEFAULT_MAX_DIM,
+  type OcrChar,
+  type OcrDevice,
+  type OcrLine,
+  type OcrResponse,
+} from '../../shared/api.ts';
 import { CANCELLED, type OcrEngine } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
-export const MEIKI_FILES = { detect: 'detect.onnx', recognize: 'recognize.onnx' } as const;
+export const MEIKI_FILES = {
+  detect: 'detect.onnx',
+  recognize: 'recognize.onnx',
+} as const;
 
 // The slice of onnxruntime-node's API this file uses (typed locally so the package stays optional).
-interface OrtTensor { data: ArrayLike<number | bigint>; dims: readonly number[] }
+interface OrtTensor {
+  data: ArrayLike<number | bigint>;
+  dims: readonly number[];
+}
 interface OrtSession {
   inputNames: readonly string[];
   outputNames: readonly string[];
@@ -23,12 +35,22 @@ interface OrtSession {
   release(): Promise<void>;
 }
 interface OrtModule {
-  InferenceSession: { create(file: string, options: Record<string, unknown>): Promise<OrtSession> };
-  Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => unknown;
+  InferenceSession: {
+    create(file: string, options: Record<string, unknown>): Promise<OrtSession>;
+  };
+  Tensor: new (
+    type: string,
+    data: Float32Array | BigInt64Array,
+    dims: number[],
+  ) => unknown;
 }
 
-const DET_W = 960, DET_H = 544, DET_THRESHOLD = 0.4; // detector input and the confidence to keep a text line
-const REC_W = 960, REC_H = 32, REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
+const DET_W = 960,
+  DET_H = 544,
+  DET_THRESHOLD = 0.4; // detector input and the confidence to keep a text line
+const REC_W = 960,
+  REC_H = 32,
+  REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
@@ -37,28 +59,53 @@ const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the d
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
 
 // CPU: a few threads, so a read doesn't starve a game.
-const CPU_OPTIONS = { executionProviders: ['cpu'], graphOptimizationLevel: 'all', intraOpNumThreads: 4, logSeverityLevel: 3 };
+const CPU_OPTIONS = {
+  executionProviders: ['cpu'],
+  graphOptimizationLevel: 'all',
+  intraOpNumThreads: 4,
+  logSeverityLevel: 3,
+};
 // GPU: ONNX Runtime's WebGPU provider (Dawn on Direct3D 12; needs dxcompiler.dll beside onnxruntime.dll). On a GTX 1070 it read
 // three test screens exactly like the CPU: detection 58 ms instead of 115, a 60-line page 0.47 s instead of 1.2 s, 630–670 MB of GPU
 // memory. Not DirectML: with these models it finds no lines and misreads characters, at every optimization level.
-const GPU_OPTIONS = { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3 };
+const GPU_OPTIONS = {
+  executionProviders: ['webgpu'],
+  graphOptimizationLevel: 'all',
+  logSeverityLevel: 3,
+};
 // A GPU run that takes longer than this is taken to be stuck (it can't be cancelled): MeikiOCR moves to the CPU. The first runs
 // compile shaders (~3.5 s), so warm-up gets longer.
-const GPU_STALL_MS = 15_000, GPU_WARM_STALL_MS = 60_000;
+const GPU_STALL_MS = 15_000,
+  GPU_WARM_STALL_MS = 60_000;
 
-interface Sessions { ort: OrtModule; det: OrtSession; rec: OrtSession; device: OcrDevice }
+interface Sessions {
+  ort: OrtModule;
+  det: OrtSession;
+  rec: OrtSession;
+  device: OcrDevice;
+}
 
 class GpuStall extends Error {}
 
 /** Load both models with these session options. If one fails, the other is released (on the GPU it holds hundreds of MB). */
-async function createPair(ort: OrtModule, dir: string, options: Record<string, unknown>): Promise<{ det: OrtSession; rec: OrtSession }> {
+async function createPair(
+  ort: OrtModule,
+  dir: string,
+  options: Record<string, unknown>,
+): Promise<{ det: OrtSession; rec: OrtSession }> {
   const [det, rec] = await Promise.allSettled([
     ort.InferenceSession.create(path.join(dir, MEIKI_FILES.detect), options),
     ort.InferenceSession.create(path.join(dir, MEIKI_FILES.recognize), options),
   ]);
-  if (det.status === 'fulfilled' && rec.status === 'fulfilled') return { det: det.value, rec: rec.value };
-  for (const s of [det, rec]) if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
-  throw (det.status === 'rejected' ? det.reason : (rec as PromiseRejectedResult).reason) as Error;
+  if (det.status === 'fulfilled' && rec.status === 'fulfilled')
+    return { det: det.value, rec: rec.value };
+  for (const s of [det, rec])
+    if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
+  throw (
+    det.status === 'rejected'
+      ? det.reason
+      : (rec as PromiseRejectedResult).reason
+  ) as Error;
 }
 
 async function release({ det, rec }: Sessions): Promise<void> {
@@ -67,19 +114,44 @@ async function release({ det, rec }: Sessions): Promise<void> {
 
 /** ONNX Runtime's errors start with a source path and a failed check; keep the readable part. */
 function shortError(e: unknown): string {
-  const line = (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
+  const line =
+    (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
   const i = line.indexOf(' was false. ');
   return (i >= 0 ? line.slice(i + 12) : line).slice(0, 200);
 }
-interface LineBox { x1: number; y1: number; x2: number; y2: number }
+interface LineBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
 
 /** Run a MeikiOCR model on `n` CHW float32 images of w x h (both models take the images plus their size; batches work). */
-function infer(ort: OrtModule, session: OrtSession, image: Float32Array, w: number, h: number, n = 1): Promise<Record<string, OrtTensor>> {
+function infer(
+  ort: OrtModule,
+  session: OrtSession,
+  image: Float32Array,
+  w: number,
+  h: number,
+  n = 1,
+): Promise<Record<string, OrtTensor>> {
   const sizes = new BigInt64Array(n * 2);
-  for (let i = 0; i < n; i++) { sizes[i * 2] = BigInt(w); sizes[i * 2 + 1] = BigInt(h); }
+  for (let i = 0; i < n; i++) {
+    sizes[i * 2] = BigInt(w);
+    sizes[i * 2 + 1] = BigInt(h);
+  }
   return session.run({
-    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [n, 3, h, w]),
-    [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor('int64', sizes, [n, 2]),
+    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [
+      n,
+      3,
+      h,
+      w,
+    ]),
+    [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor(
+      'int64',
+      sizes,
+      [n, 2],
+    ),
   });
 }
 
@@ -87,48 +159,89 @@ let runtime: Promise<OrtModule | null> | null = null;
 /** Is onnxruntime-node installed? (It is an optional dependency.) Only a success is remembered, so installing it later is noticed. */
 export async function meikiRuntime(): Promise<OrtModule | null> {
   const name = 'onnxruntime-node';
-  runtime ??= import(name).then((m: unknown) => (m as { default?: OrtModule }).default ?? (m as OrtModule)).catch(() => null);
+  runtime ??= import(name)
+    .then(
+      (m: unknown) =>
+        (m as { default?: OrtModule }).default ?? (m as OrtModule),
+    )
+    .catch(() => null);
   const found = await runtime;
   if (!found) runtime = null;
   return found;
 }
 
 export function meikiInstalled(dir: string): boolean {
-  return Object.values(MEIKI_FILES).every((f) => fs.existsSync(path.join(dir, f)));
+  return Object.values(MEIKI_FILES).every(f =>
+    fs.existsSync(path.join(dir, f)),
+  );
 }
 
 /**
  * Bilinear resample of a source rectangle into a CHW float32 tensor (B, G, R planes, 0..1), the way OpenCV's INTER_LINEAR does.
  * A gray raster puts the same value in all three planes. `base` is where the image starts in `out` (one image of a batch).
  */
-function resizeInto(out: Float32Array, outW: number, outH: number, img: Raster, rx: number, ry: number, rw: number, rh: number, dw: number, dh: number, ox = 0, oy = 0, base = 0): void {
+function resizeInto(
+  out: Float32Array,
+  outW: number,
+  outH: number,
+  img: Raster,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number,
+  dw: number,
+  dh: number,
+  ox = 0,
+  oy = 0,
+  base = 0,
+): void {
   const { width: sw, height: sh, data, channels: n } = img;
   const plane = outW * outH;
   for (let y = 0; y < dh; y++) {
     const fy = Math.min(sh - 1, Math.max(0, ry + ((y + 0.5) * rh) / dh - 0.5));
-    const y0 = Math.floor(fy), y1 = Math.min(sh - 1, y0 + 1), wy = fy - y0;
+    const y0 = Math.floor(fy),
+      y1 = Math.min(sh - 1, y0 + 1),
+      wy = fy - y0;
     for (let x = 0; x < dw; x++) {
-      const fx = Math.min(sw - 1, Math.max(0, rx + ((x + 0.5) * rw) / dw - 0.5));
-      const x0 = Math.floor(fx), x1 = Math.min(sw - 1, x0 + 1), wx = fx - x0;
-      const i00 = (y0 * sw + x0) * n, i01 = (y0 * sw + x1) * n, i10 = (y1 * sw + x0) * n, i11 = (y1 * sw + x1) * n;
+      const fx = Math.min(
+        sw - 1,
+        Math.max(0, rx + ((x + 0.5) * rw) / dw - 0.5),
+      );
+      const x0 = Math.floor(fx),
+        x1 = Math.min(sw - 1, x0 + 1),
+        wx = fx - x0;
+      const i00 = (y0 * sw + x0) * n,
+        i01 = (y0 * sw + x1) * n,
+        i10 = (y1 * sw + x0) * n,
+        i11 = (y1 * sw + x1) * n;
       const o = base + (y + oy) * outW + x + ox;
       if (n === 1) {
         const top = (data[i00] ?? 0) * (1 - wx) + (data[i01] ?? 0) * wx;
         const bottom = (data[i10] ?? 0) * (1 - wx) + (data[i11] ?? 0) * wx;
-        out[o] = out[o + plane] = out[o + 2 * plane] = (top * (1 - wy) + bottom * wy) / 255;
+        out[o] =
+          out[o + plane] =
+          out[o + 2 * plane] =
+            (top * (1 - wy) + bottom * wy) / 255;
         continue;
       }
       for (let c = 0; c < 3; c++) {
         const ch = 2 - c;
-        const top = (data[i00 + ch] ?? 0) * (1 - wx) + (data[i01 + ch] ?? 0) * wx;
-        const bottom = (data[i10 + ch] ?? 0) * (1 - wx) + (data[i11 + ch] ?? 0) * wx;
+        const top =
+          (data[i00 + ch] ?? 0) * (1 - wx) + (data[i01 + ch] ?? 0) * wx;
+        const bottom =
+          (data[i10 + ch] ?? 0) * (1 - wx) + (data[i11 + ch] ?? 0) * wx;
         out[o + c * plane] = (top * (1 - wy) + bottom * wy) / 255;
       }
     }
   }
 }
 
-interface Found { c: string; x1: number; x2: number; conf: number }
+interface Found {
+  c: string;
+  x1: number;
+  x2: number;
+  conf: number;
+}
 
 export class MeikiOcr implements OcrEngine {
   readonly name = 'meiki';
@@ -148,7 +261,9 @@ export class MeikiOcr implements OcrEngine {
     this.#device = device === 'gpu' ? 'gpu' : 'cpu'; // a hand-edited config.json could hold anything
   }
 
-  get device(): OcrDevice { return this.#device; }
+  get device(): OcrDevice {
+    return this.#device;
+  }
 
   /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
   setDevice(device: OcrDevice, active: boolean): void {
@@ -161,7 +276,11 @@ export class MeikiOcr implements OcrEngine {
     this.stop();
     this.error = null;
     this.gpuFallback = null;
-    if (!meikiInstalled(this.#dir)) { this.error = 'MeikiOCR models are not downloaded yet (Settings > Text reader).'; return; }
+    if (!meikiInstalled(this.#dir)) {
+      this.error =
+        'MeikiOCR models are not downloaded yet (Settings > Text reader).';
+      return;
+    }
     this.#use(this.#load(this.#device));
   }
 
@@ -170,7 +289,8 @@ export class MeikiOcr implements OcrEngine {
     this.ready = false;
     const old = this.#sessions;
     this.#sessions = null;
-    if (old) this.#queue = this.#queue.then(() => old).then(release, () => undefined);
+    if (old)
+      this.#queue = this.#queue.then(() => old).then(release, () => undefined);
   }
 
   #use(sessions: Promise<Sessions>): void {
@@ -183,15 +303,38 @@ export class MeikiOcr implements OcrEngine {
     let s: Sessions | undefined;
     try {
       s = await sessions;
-      await this.#run(s, s.det, new Float32Array(3 * DET_H * DET_W), DET_W, DET_H, 1, GPU_WARM_STALL_MS);
+      await this.#run(
+        s,
+        s.det,
+        new Float32Array(3 * DET_H * DET_W),
+        DET_W,
+        DET_H,
+        1,
+        GPU_WARM_STALL_MS,
+      );
       const n = REC_BATCH[s.device]; // a full batch: on the GPU each new batch size compiles its own shaders
-      await this.#run(s, s.rec, new Float32Array(n * 3 * REC_H * REC_W), REC_W, REC_H, n, GPU_WARM_STALL_MS);
+      await this.#run(
+        s,
+        s.rec,
+        new Float32Array(n * 3 * REC_H * REC_W),
+        REC_W,
+        REC_H,
+        n,
+        GPU_WARM_STALL_MS,
+      );
       if (this.#sessions !== sessions) return; // replaced meanwhile
       this.ready = true;
-      console.log(`[ocr] MeikiOCR ready (${s.device === 'gpu' ? 'GPU' : 'CPU'})`);
+      console.log(
+        `[ocr] MeikiOCR ready (${s.device === 'gpu' ? 'GPU' : 'CPU'})`,
+      );
     } catch (e) {
       if (this.#sessions !== sessions) return;
-      if (s?.device === 'gpu') { this.#toCpu(e instanceof GpuStall ? 'the GPU stopped responding' : shortError(e)); return; }
+      if (s?.device === 'gpu') {
+        this.#toCpu(
+          e instanceof GpuStall ? 'the GPU stopped responding' : shortError(e),
+        );
+        return;
+      }
       this.error = (e as Error).message;
       console.error(`[ocr] MeikiOCR: ${this.error}`);
     }
@@ -200,16 +343,29 @@ export class MeikiOcr implements OcrEngine {
   /** Load the models on `device`. A GPU that can't be used (no Direct3D 12 adapter, missing DLL) falls back to the CPU. */
   async #load(device: OcrDevice): Promise<Sessions> {
     const ort = await meikiRuntime();
-    if (!ort) throw new Error('onnxruntime-node is not installed. Run "npm install" to add the optional MeikiOCR runtime.');
+    if (!ort)
+      throw new Error(
+        'onnxruntime-node is not installed. Run "npm install" to add the optional MeikiOCR runtime.',
+      );
     if (device === 'gpu') {
       try {
-        return { ort, device, ...(await createPair(ort, this.#dir, GPU_OPTIONS)) };
+        return {
+          ort,
+          device,
+          ...(await createPair(ort, this.#dir, GPU_OPTIONS)),
+        };
       } catch (e) {
         this.gpuFallback = shortError(e);
-        console.error(`[ocr] MeikiOCR: no GPU, using the CPU: ${this.gpuFallback}`);
+        console.error(
+          `[ocr] MeikiOCR: no GPU, using the CPU: ${this.gpuFallback}`,
+        );
       }
     }
-    return { ort, device: 'cpu', ...(await createPair(ort, this.#dir, CPU_OPTIONS)) };
+    return {
+      ort,
+      device: 'cpu',
+      ...(await createPair(ort, this.#dir, CPU_OPTIONS)),
+    };
   }
 
   /** The GPU failed after loading (warm-up error, or a run that never finished): say why and continue on the CPU. */
@@ -221,21 +377,37 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /** One inference. On the GPU a run that never finishes would hold every later read, so it is given up after `limit` ms. */
-  #run(s: Sessions, session: OrtSession, image: Float32Array, w: number, h: number, n = 1, limit = GPU_STALL_MS): Promise<Record<string, OrtTensor>> {
+  #run(
+    s: Sessions,
+    session: OrtSession,
+    image: Float32Array,
+    w: number,
+    h: number,
+    n = 1,
+    limit = GPU_STALL_MS,
+  ): Promise<Record<string, OrtTensor>> {
     const run = infer(s.ort, session, image, w, h, n);
     if (s.device !== 'gpu') return run;
     let timer: NodeJS.Timeout | undefined;
-    const stall = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new GpuStall()), limit); });
+    const stall = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new GpuStall()), limit);
+    });
     return Promise.race([run, stall]).finally(() => clearTimeout(timer));
   }
 
-  recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
+  recognize(
+    image: Buffer | string | Raster,
+    signal?: AbortSignal,
+  ): Promise<OcrResponse> {
     const run = this.#queue.then(() => this.#recognize(image, signal));
     this.#queue = run.catch(() => undefined);
     return run;
   }
 
-  async #recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse> {
+  async #recognize(
+    image: Buffer | string | Raster,
+    signal?: AbortSignal,
+  ): Promise<OcrResponse> {
     const t0 = Date.now();
     const current = this.#sessions;
     if (!current) return { error: this.error ?? 'MeikiOCR is not ready' };
@@ -243,29 +415,71 @@ export class MeikiOcr implements OcrEngine {
     try {
       const s = await current;
       const { det, rec, device } = s;
-      const img = isRaster(image) ? image : decodeImage(typeof image === 'string' ? Buffer.from(image, 'base64') : image);
+      const img = isRaster(image)
+        ? image
+        : decodeImage(
+            typeof image === 'string' ? Buffer.from(image, 'base64') : image,
+          );
       const e0 = Date.now();
 
       // The detector wants 960x544. A screen is stretched to fit (as it was trained); a very wide strip would be squashed
       // beyond recognition, so it is scaled uniformly, centred and padded with its own average colour instead.
       const input = new Float32Array(3 * DET_H * DET_W);
       const ratio = img.width / img.height / (DET_W / DET_H);
-      let sx = DET_W / img.width, sy = DET_H / img.height, padX = 0, padY = 0;
+      let sx = DET_W / img.width,
+        sy = DET_H / img.height,
+        padX = 0,
+        padY = 0;
       if (ratio > MAX_STRETCH || ratio < 1 / MAX_STRETCH) {
         sx = sy = Math.min(sx, sy);
-        const dw = Math.max(1, Math.round(img.width * sx)), dh = Math.max(1, Math.round(img.height * sy));
-        padX = Math.floor((DET_W - dw) / 2); padY = Math.floor((DET_H - dh) / 2);
-        const total = img.width * img.height, stride = Math.max(1, Math.floor(total / 4000)), n = img.channels;
-        let r = 0, g = 0, b = 0, count = 0;
+        const dw = Math.max(1, Math.round(img.width * sx)),
+          dh = Math.max(1, Math.round(img.height * sy));
+        padX = Math.floor((DET_W - dw) / 2);
+        padY = Math.floor((DET_H - dh) / 2);
+        const total = img.width * img.height,
+          stride = Math.max(1, Math.floor(total / 4000)),
+          n = img.channels;
+        let r = 0,
+          g = 0,
+          b = 0,
+          count = 0;
         for (let p = 0; p < total; p += stride, count++) {
           const i = p * n;
-          r += img.data[n === 1 ? i : i + 2] ?? 0; g += img.data[n === 1 ? i : i + 1] ?? 0; b += img.data[i] ?? 0;
+          r += img.data[n === 1 ? i : i + 2] ?? 0;
+          g += img.data[n === 1 ? i : i + 1] ?? 0;
+          b += img.data[i] ?? 0;
         }
         const plane = DET_W * DET_H;
-        input.fill(r / count / 255, 0, plane); input.fill(g / count / 255, plane, 2 * plane); input.fill(b / count / 255, 2 * plane, 3 * plane);
-        resizeInto(input, DET_W, DET_H, img, 0, 0, img.width, img.height, dw, dh, padX, padY);
+        input.fill(r / count / 255, 0, plane);
+        input.fill(g / count / 255, plane, 2 * plane);
+        input.fill(b / count / 255, 2 * plane, 3 * plane);
+        resizeInto(
+          input,
+          DET_W,
+          DET_H,
+          img,
+          0,
+          0,
+          img.width,
+          img.height,
+          dw,
+          dh,
+          padX,
+          padY,
+        );
       } else {
-        resizeInto(input, DET_W, DET_H, img, 0, 0, img.width, img.height, DET_W, DET_H);
+        resizeInto(
+          input,
+          DET_W,
+          DET_H,
+          img,
+          0,
+          0,
+          img.width,
+          img.height,
+          DET_W,
+          DET_H,
+        );
       }
       const out = await this.#run(s, det, input, DET_W, DET_H);
       const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
@@ -274,9 +488,18 @@ export class MeikiOcr implements OcrEngine {
       for (let i = 0; i < scores.length; i++) {
         if (Number(scores[i]) <= DET_THRESHOLD) continue;
         const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
-        const y1 = Math.max(0, Math.floor((Number(boxes[i * 4 + 1]) - padY) / sy));
-        const x2 = Math.min(img.width, Math.ceil((Number(boxes[i * 4 + 2]) - padX) / sx));
-        const y2 = Math.min(img.height, Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy));
+        const y1 = Math.max(
+          0,
+          Math.floor((Number(boxes[i * 4 + 1]) - padY) / sy),
+        );
+        const x2 = Math.min(
+          img.width,
+          Math.ceil((Number(boxes[i * 4 + 2]) - padX) / sx),
+        );
+        const y2 = Math.min(
+          img.height,
+          Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy),
+        );
         if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2 });
       }
       lines.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
@@ -285,14 +508,29 @@ export class MeikiOcr implements OcrEngine {
       // key stops the read between batches.
       const pieces = lines.flatMap((l, li) => planPieces(l, li));
       const found: Found[][] = lines.map(() => []);
-      const size = 3 * REC_H * REC_W, perRun = REC_BATCH[device];
+      const size = 3 * REC_H * REC_W,
+        perRun = REC_BATCH[device];
       for (let b = 0; b < pieces.length; b += perRun) {
         if (signal?.aborted) return { error: CANCELLED };
         const batch = pieces.slice(b, b + perRun);
         const input = new Float32Array(batch.length * size);
         batch.forEach((p, i) => {
           const l = lines[p.line] as LineBox;
-          resizeInto(input, REC_W, REC_H, img, p.x1, l.y1, p.cw, l.y2 - l.y1, p.nw, p.nh, 0, 0, i * size);
+          resizeInto(
+            input,
+            REC_W,
+            REC_H,
+            img,
+            p.x1,
+            l.y1,
+            p.cw,
+            l.y2 - l.y1,
+            p.nw,
+            p.nh,
+            0,
+            0,
+            i * size,
+          );
         });
         const out = await this.#run(s, rec, input, REC_W, REC_H, batch.length);
         const labels = out[rec.outputNames[0] ?? 'char_codes'];
@@ -301,28 +539,44 @@ export class MeikiOcr implements OcrEngine {
         const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48)
         batch.forEach((p, i) => {
           for (let k = 0; k < per; k++) {
-            const j = i * per + k, conf = Number(scores[j]);
+            const j = i * per + k,
+              conf = Number(scores[j]);
             if (!(conf >= REC_THRESHOLD)) continue;
-            const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw, z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
-            found[p.line]?.push({ c: String.fromCodePoint(Number(labels?.data[j])), x1: p.x1 + a, x2: p.x1 + z, conf });
+            const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw,
+              z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
+            found[p.line]?.push({
+              c: String.fromCodePoint(Number(labels?.data[j])),
+              x1: p.x1 + a,
+              x2: p.x1 + z,
+              conf,
+            });
           }
         });
       }
       const result: OcrLine[] = [];
       lines.forEach((l, li) => {
         const chars = lineChars(l, found[li] ?? []);
-        if (chars.length) result.push({ text: chars.map((c) => c.c).join(''), chars });
+        if (chars.length)
+          result.push({ text: chars.map(c => c.c).join(''), chars });
       });
       const engineMs = Date.now() - e0;
-      const texts = result.map((l) => l.text);
+      const texts = result.map(l => l.text);
       return {
-        lines: texts, text: texts.join('\n'), boxes: result,
-        width: img.width, height: img.height, ms: Date.now() - t0, engineMs,
+        lines: texts,
+        text: texts.join('\n'),
+        boxes: result,
+        width: img.width,
+        height: img.height,
+        ms: Date.now() - t0,
+        engineMs,
       };
     } catch (e) {
       if (e instanceof GpuStall && this.#sessions === current) {
         this.#toCpu('the GPU stopped responding');
-        return { error: 'The GPU stopped responding: MeikiOCR moved to the CPU. Read again.' };
+        return {
+          error:
+            'The GPU stopped responding: MeikiOCR moved to the CPU. Read again.',
+        };
       }
       return { error: (e as Error).message };
     }
@@ -330,22 +584,43 @@ export class MeikiOcr implements OcrEngine {
 }
 
 /** One recognizer input: part of a detected line (`line` indexes the lines), and the size it is scaled to inside 960x32. */
-interface Piece { line: number; x1: number; cw: number; nw: number; nh: number }
+interface Piece {
+  line: number;
+  x1: number;
+  cw: number;
+  nw: number;
+  nh: number;
+}
 
 /** Cut a detected line into the pieces the recognizer reads: long lines in overlapping pieces of at most MAX_CHARS. */
 function planPieces(l: LineBox, line: number): Piece[] {
-  const w = l.x2 - l.x1, h = l.y2 - l.y1;
+  const w = l.x2 - l.x1,
+    h = l.y2 - l.y1;
   const count = Math.max(1, Math.ceil(w / (h * MAX_CHARS)));
-  const step = w / count, overlap = h * 0.5;
+  const step = w / count,
+    overlap = h * 0.5;
   const out: Piece[] = [];
   for (let k = 0; k < count; k++) {
     const x1 = Math.max(l.x1, Math.floor(l.x1 + k * step - (k ? overlap : 0)));
-    const x2 = Math.min(l.x2, Math.ceil(l.x1 + (k + 1) * step + (k < count - 1 ? overlap : 0)));
+    const x2 = Math.min(
+      l.x2,
+      Math.ceil(l.x1 + (k + 1) * step + (k < count - 1 ? overlap : 0)),
+    );
     const cw = x2 - x1;
     if (cw < 2) continue;
-    let nh = REC_H, nw = Math.round(cw * (REC_H / h));
-    if (nw > REC_W) { nh = Math.round(nh * (REC_W / nw)); nw = REC_W; }
-    out.push({ line, x1, cw, nw: Math.max(1, nw), nh: Math.max(1, Math.min(REC_H, nh)) });
+    let nh = REC_H,
+      nw = Math.round(cw * (REC_H / h));
+    if (nw > REC_W) {
+      nh = Math.round(nh * (REC_W / nw));
+      nw = REC_W;
+    }
+    out.push({
+      line,
+      x1,
+      cw,
+      nw: Math.max(1, nw),
+      nh: Math.max(1, Math.min(REC_H, nh)),
+    });
   }
   return out;
 }
@@ -357,10 +632,25 @@ function lineChars(l: LineBox, found: Found[]): OcrChar[] {
   const kept: Found[] = [];
   for (const c of found) {
     const width = c.x2 - c.x1 + 1e-6;
-    if (!kept.some((k) => Math.max(0, Math.min(c.x2, k.x2) - Math.max(c.x1, k.x1)) / width > X_OVERLAP)) kept.push(c);
+    if (
+      !kept.some(
+        k =>
+          Math.max(0, Math.min(c.x2, k.x2) - Math.max(c.x1, k.x1)) / width >
+          X_OVERLAP,
+      )
+    )
+      kept.push(c);
   }
   kept.sort((a, b) => a.x1 - b.x1);
   // Same shape as the Windows engine's boxes: one box per character, all with the line's top and height.
   const h = l.y2 - l.y1;
-  return kept.filter((c) => c.c.trim()).map((c) => ({ c: c.c, x: Math.round(c.x1), y: l.y1, w: Math.max(1, Math.round(c.x2 - c.x1)), h }));
+  return kept
+    .filter(c => c.c.trim())
+    .map(c => ({
+      c: c.c,
+      x: Math.round(c.x1),
+      y: l.y1,
+      w: Math.max(1, Math.round(c.x2 - c.x1)),
+      h,
+    }));
 }

@@ -4,7 +4,8 @@
 export const DESKTOP_SOURCE = 'desktop';
 
 /** Size of the grayscale thumbnail auto-read compares between frames. */
-const THUMB_W = 160, THUMB_H = 40;
+const THUMB_W = 160,
+  THUMB_H = 40;
 
 export interface GrabOptions {
   /** Normalized 0..1 crop rectangle; whole frame if omitted. */
@@ -15,14 +16,20 @@ export interface GrabOptions {
   maxLong?: number;
 }
 
-export interface Region { x: number; y: number; w: number; h: number }
+export interface Region {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export class Capture {
   /** Current source: a camera deviceId or DESKTOP_SOURCE. */
   source: string | null = null;
 
   readonly #video: HTMLVideoElement;
-  #thumb: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+  #thumb: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null =
+    null;
 
   constructor(video: HTMLVideoElement) {
     this.#video = video;
@@ -34,11 +41,13 @@ export class Capture {
    */
   async listCameras(): Promise<MediaDeviceInfo[]> {
     const inputs = async (): Promise<MediaDeviceInfo[]> =>
-      (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      (await navigator.mediaDevices.enumerateDevices()).filter(
+        d => d.kind === 'videoinput',
+      );
     let cameras = await inputs();
-    if (cameras.some((d) => !d.label)) {
+    if (cameras.some(d => !d.label)) {
       const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
-      tmp.getTracks().forEach((t) => t.stop());
+      tmp.getTracks().forEach(t => t.stop());
       cameras = await inputs();
     }
     return cameras;
@@ -48,7 +57,12 @@ export class Capture {
   async useCamera(deviceId: string): Promise<void> {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+      video: {
+        deviceId: { exact: deviceId },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 30 },
+      },
     });
     this.#stopStream();
     this.#video.srcObject = stream;
@@ -65,7 +79,8 @@ export class Capture {
   /** The current frame (or a crop of it) on a new canvas, scaled as asked. Throws before the first frame. */
   grab({ crop, minHeight, maxLong }: GrabOptions = {}): HTMLCanvasElement {
     const v = this.#video;
-    const vw = v.videoWidth, vh = v.videoHeight;
+    const vw = v.videoWidth,
+      vh = v.videoHeight;
     if (!vw || !vh) throw new Error('No video yet');
     const sx = crop ? Math.round(crop.x * vw) : 0;
     const sy = crop ? Math.round(crop.y * vh) : 0;
@@ -88,7 +103,8 @@ export class Capture {
   /** Small grayscale copy of `crop` (0..1 of the frame), for cheap change detection. Null until a frame exists. */
   thumbnail(crop: Region): Uint8Array | null {
     const v = this.#video;
-    const w = THUMB_W, h = THUMB_H;
+    const w = THUMB_W,
+      h = THUMB_H;
     if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return null;
     if (!this.#thumb) {
       const canvas = document.createElement('canvas');
@@ -99,23 +115,42 @@ export class Capture {
       ctx.imageSmoothingQuality = 'medium';
       this.#thumb = { canvas, ctx };
     }
-    const sw = Math.max(1, Math.round(crop.w * v.videoWidth)), sh = Math.max(1, Math.round(crop.h * v.videoHeight));
-    this.#thumb.ctx.drawImage(v, Math.round(crop.x * v.videoWidth), Math.round(crop.y * v.videoHeight), sw, sh, 0, 0, w, h);
+    const sw = Math.max(1, Math.round(crop.w * v.videoWidth)),
+      sh = Math.max(1, Math.round(crop.h * v.videoHeight));
+    this.#thumb.ctx.drawImage(
+      v,
+      Math.round(crop.x * v.videoWidth),
+      Math.round(crop.y * v.videoHeight),
+      sw,
+      sh,
+      0,
+      0,
+      w,
+      h,
+    );
     const px = this.#thumb.ctx.getImageData(0, 0, w, h).data;
     const out = new Uint8Array(w * h);
-    for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = ((px[j] ?? 0) * 3 + (px[j + 1] ?? 0) * 6 + (px[j + 2] ?? 0)) / 10;
+    for (let i = 0, j = 0; i < out.length; i++, j += 4)
+      out[i] =
+        ((px[j] ?? 0) * 3 + (px[j + 1] ?? 0) * 6 + (px[j + 2] ?? 0)) / 10;
     return out;
   }
 
   #stopStream(): void {
     const old = this.#video.srcObject;
-    if (old instanceof MediaStream) old.getTracks().forEach((t) => t.stop());
+    if (old instanceof MediaStream) old.getTracks().forEach(t => t.stop());
   }
 }
 
 /** Encode a canvas as an image file (e.g. image/png). */
-export function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
+export function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not encode frame'))), type);
+    canvas.toBlob(
+      b => (b ? resolve(b) : reject(new Error('could not encode frame'))),
+      type,
+    );
   });
 }

@@ -1,7 +1,6 @@
-import tsParser from '@typescript-eslint/parser';
 import prettierConfig from 'eslint-config-prettier';
+import { createNodeResolver, importX } from 'eslint-plugin-import-x';
 import eslintPluginPrettier from 'eslint-plugin-prettier';
-import eslintPluginImport from 'eslint-plugin-import';
 import eslintPluginUnusedImports from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
 
@@ -12,15 +11,20 @@ export default [
   {
     files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
     languageOptions: {
-      parser: tsParser,
       parserOptions: {
-        project: './tsconfig.json',
+        // Finds each file's tsconfig.json (server + shared, or src/web).
+        projectService: { allowDefaultProject: ['eslint.config.js'] },
+        tsconfigRootDir: import.meta.dirname,
       },
     },
     plugins: {
-      import: eslintPluginImport,
+      'import-x': importX,
       'unused-imports': eslintPluginUnusedImports,
       prettier: eslintPluginPrettier,
+    },
+    settings: {
+      // Imports name their .ts files, so Node's own resolution finds them.
+      'import-x/resolver-next': [createNodeResolver()],
     },
     rules: {
       // -------------------------
@@ -51,32 +55,28 @@ export default [
       ],
 
       // -------------------------
-      // Import rules
+      // Imports
       // -------------------------
-      'import/order': [
+      // node: built-ins, then packages, then relative paths; A–Z, types last.
+      'import-x/order': [
         'warn',
         {
-          groups: [['builtin', 'external'], ['internal'], ['parent', 'sibling', 'index']],
-          'newlines-between': 'always',
-          alphabetize: {
-            order: 'asc',
-            caseInsensitive: true,
-          },
+          groups: ['builtin', 'external', 'internal', 'parent', 'sibling'],
+          'newlines-between': 'never',
+          alphabetize: { order: 'asc' },
+          named: { enabled: true, types: 'types-last' },
         },
       ],
-      'import/extensions': [
+      'import-x/first': 'error',
+      'import-x/newline-after-import': 'error',
+      'import-x/no-duplicates': 'error',
+      'import-x/no-self-import': 'error',
+      'import-x/no-useless-path-segments': 'error',
+      'import-x/no-mutable-exports': 'error',
+      // The app ships with production node_modules only.
+      'import-x/no-extraneous-dependencies': [
         'error',
-        'ignorePackages',
-        {
-          js: 'always',
-          ts: 'never',
-        },
-      ],
-      'import/no-unresolved': [
-        'error',
-        {
-          ignore: ['\\.js$', '\\.json$'],
-        },
+        { devDependencies: ['scripts/**', 'eslint.config.js'] },
       ],
     },
   },
@@ -91,9 +91,17 @@ export default [
   },
 
   // -------------------------
-  // Ignored files
+  // Ignored files (ESLint skips node_modules by itself)
   // -------------------------
   {
-    ignores: ['dist/**/*', 'eslint.config.js'],
+    ignores: [
+      'dist/',
+      'release/',
+      'releases/',
+      'bin/',
+      'data/',
+      'dict/',
+      'models/',
+    ],
   },
-];s
+];

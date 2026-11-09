@@ -28,7 +28,12 @@ export interface AppContext {
   staticDirs: Record<string, string>;
 }
 
-export type Handler = (ctx: AppContext, req: http.IncomingMessage, res: http.ServerResponse, url: URL) => Promise<void> | void;
+export type Handler = (
+  ctx: AppContext,
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+) => Promise<void> | void;
 
 /** Handlers keyed by "METHOD /path", e.g. "POST /api/ocr". */
 export type Routes = Record<string, Handler>;

@@ -1,11 +1,18 @@
 // The app bar's sheets (Dictionaries, Settings, Hotkeys): one open at a time, closed by a click outside or Esc.
 
-interface Sheet { opener: HTMLElement; onClose: (() => void) | undefined }
+interface Sheet {
+  opener: HTMLElement;
+  onClose: (() => void) | undefined;
+}
 
 const sheets = new Map<HTMLElement, Sheet>();
 
 /** Make `panel` a sheet opened by `opener`. `onClose` runs whenever it is hidden. */
-export function registerSheet(panel: HTMLElement, opener: HTMLElement, onClose?: () => void): void {
+export function registerSheet(
+  panel: HTMLElement,
+  opener: HTMLElement,
+  onClose?: () => void,
+): void {
   sheets.set(panel, { opener, onClose });
 }
 
@@ -28,13 +35,16 @@ export function openSheet(panel: HTMLElement): void {
 
 /** Show `panel` (closing the others), or close it if it is open. Returns whether it is now open. */
 export function toggleSheet(panel: HTMLElement): boolean {
-  if (!panel.hidden) { close(panel); return false; }
+  if (!panel.hidden) {
+    close(panel);
+    return false;
+  }
   openSheet(panel);
   return true;
 }
 
 // A press anywhere except inside a sheet or on a sheet's own button closes them (the buttons toggle on click instead).
-document.addEventListener('pointerdown', (e) => {
+document.addEventListener('pointerdown', e => {
   const t = e.target instanceof Element ? e.target : null;
   if (t?.closest('.sheet')) return;
   for (const { opener } of sheets.values()) if (t && opener.contains(t)) return;

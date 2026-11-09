@@ -4,7 +4,14 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { isError, type AnkiCardRequest, type DictSettings, type FreeCursorMode, type Hotkeys, type ThemeMode } from '../../shared/api.ts';
+import {
+  isError,
+  type AnkiCardRequest,
+  type DictSettings,
+  type FreeCursorMode,
+  type Hotkeys,
+  type ThemeMode,
+} from '../../shared/api.ts';
 import { ankiConfigured, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
@@ -25,7 +32,8 @@ const FRAME_FILE = /^yomiberry-\d+-\d+\.gray$/;
 
 /** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
 async function readFrame(file: string, w: number, h: number): Promise<Raster> {
-  if (!path.isAbsolute(file) || !FRAME_FILE.test(path.basename(file))) throw new Error('unexpected frame file');
+  if (!path.isAbsolute(file) || !FRAME_FILE.test(path.basename(file)))
+    throw new Error('unexpected frame file');
   try {
     return grayRaster(w, h, await fs.promises.readFile(file));
   } finally {
@@ -59,7 +67,9 @@ export class Overlay {
     this.#deps = deps;
   }
 
-  get running(): boolean { return this.#proc !== null; }
+  get running(): boolean {
+    return this.#proc !== null;
+  }
 
   /** Compile the helper if needed, then launch it. Throws with a readable message on failure. */
   start(): void {
@@ -67,16 +77,25 @@ export class Overlay {
     const exe = this.#build();
     const proc = spawn(exe, [], { windowsHide: true });
     this.#proc = proc;
-    readline.createInterface({ input: proc.stdout }).on('line', (raw) => {
+    readline.createInterface({ input: proc.stdout }).on('line', raw => {
       const line = raw.trim();
       if (!line) return;
       let msg: Msg;
-      try { msg = JSON.parse(line) as Msg; } catch (e) { console.error('[overlay] bad message:', (e as Error).message); return; }
+      try {
+        msg = JSON.parse(line) as Msg;
+      } catch (e) {
+        console.error('[overlay] bad message:', (e as Error).message);
+        return;
+      }
       // A failing handler must not become an unhandled rejection, which would stop the server.
-      this.#onMessage(msg).catch((e: unknown) => console.error(`[overlay] ${msg.type} failed:`, (e as Error).message));
+      this.#onMessage(msg).catch((e: unknown) =>
+        console.error(`[overlay] ${msg.type} failed:`, (e as Error).message),
+      );
     });
-    proc.stderr.on('data', (d: Buffer) => console.error('[overlay stderr]', d.toString().trim()));
-    proc.on('exit', (code) => {
+    proc.stderr.on('data', (d: Buffer) =>
+      console.error('[overlay stderr]', d.toString().trim()),
+    );
+    proc.on('exit', code => {
       if (this.#proc === proc) this.#proc = null;
       console.log(`[overlay] stopped (${code})`);
       this.#deps.events.emit({ type: 'overlay', running: false });
@@ -117,12 +136,20 @@ export class Overlay {
 
   /** The popup's size: text size and max height in percent, width narrow / normal / wide (from the next lookup on). */
   setPopupStyle(s: DictSettings): void {
-    this.#send({ type: 'popupStyle', size: s.textSize, width: s.width, maxHeight: s.maxHeight });
+    this.#send({
+      type: 'popupStyle',
+      size: s.textSize,
+      width: s.width,
+      maxHeight: s.maxHeight,
+    });
   }
 
   /** Tell the helper whether its popup should show add-to-Anki buttons. */
   refreshAnki(): void {
-    this.#send({ type: 'ankiConfig', enabled: ankiConfigured(this.#deps.config.anki) });
+    this.#send({
+      type: 'ankiConfig',
+      enabled: ankiConfigured(this.#deps.config.anki),
+    });
   }
 
   #build(): string {
@@ -130,15 +157,22 @@ export class Overlay {
     const exe = path.join(this.#deps.root, 'bin', 'overlay.exe');
     if (!fs.existsSync(dir)) return exe; // packaged: the helper ships prebuilt, without its sources
     const sources = csSources(dir);
-    const newest = Math.max(...[...sources, path.join(dir, 'Overlay.manifest')].map((f) => fs.statSync(f).mtimeMs));
+    const newest = Math.max(
+      ...[...sources, path.join(dir, 'Overlay.manifest')].map(
+        f => fs.statSync(f).mtimeMs,
+      ),
+    );
     if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= newest) return exe;
-    console.log(`[overlay] compiling native/overlay/ (${sources.length} files)…`);
+    console.log(
+      `[overlay] compiling native/overlay/ (${sources.length} files)…`,
+    );
     compileOverlay(dir, exe);
     return exe;
   }
 
   #send(msg: Msg): void {
-    if (this.#proc?.stdin.writable) this.#proc.stdin.write(JSON.stringify(msg) + '\n');
+    if (this.#proc?.stdin.writable)
+      this.#proc.stdin.write(JSON.stringify(msg) + '\n');
   }
 
   async #onMessage(m: Msg): Promise<void> {
@@ -147,9 +181,15 @@ export class Overlay {
       case 'ocr': {
         let image: string | Raster;
         try {
-          image = typeof m.raw === 'string' ? await readFrame(m.raw, Number(m.w), Number(m.h)) : String(m.img); // `img`: an older helper's BMP
+          image =
+            typeof m.raw === 'string'
+              ? await readFrame(m.raw, Number(m.w), Number(m.h))
+              : String(m.img); // `img`: an older helper's BMP
         } catch (e) {
-          this.#send({ type: 'toast', msg: `OCR failed: ${(e as Error).message}` });
+          this.#send({
+            type: 'toast',
+            msg: `OCR failed: ${(e as Error).message}`,
+          });
           return;
         }
         this.#reading?.stop.abort(); // a new press: the previous read is no longer wanted
@@ -158,46 +198,95 @@ export class Overlay {
         const out = await ocr.recognize(image, reading.stop.signal);
         if (this.#reading === reading) this.#reading = null;
         if (isError(out)) {
-          if (out.error === CANCELLED) console.log(`[overlay] read ${String(m.seq)} stopped (released or replaced)`);
+          if (out.error === CANCELLED)
+            console.log(
+              `[overlay] read ${String(m.seq)} stopped (released or replaced)`,
+            );
           else this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` });
           return;
         }
-        console.log(`[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`);
+        console.log(
+          `[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`,
+        );
         if (out.text) this.#lastText = out.text; // context for Describe
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
-          this.#send({ type: 'toast', msg: dict.installedCount
-            ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Yomiberry window.'
-            : 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.' });
+          this.#send({
+            type: 'toast',
+            msg: dict.installedCount
+              ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Yomiberry window.'
+              : 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.',
+          });
         }
-        this.#send({ type: 'boxes', scale: m.scale, seq: m.seq, lines: out.boxes.map((l) => ({ chars: l.chars })) });
+        this.#send({
+          type: 'boxes',
+          scale: m.scale,
+          seq: m.seq,
+          lines: out.boxes.map(l => ({ chars: l.chars })),
+        });
         return;
       }
       case 'lookup': {
         // `exact` (with an optional `reading`) is a click on a cross-reference in the popup; `ref` is echoed back for it.
-        const reading = typeof m.reading === 'string' && m.reading ? m.reading : undefined;
-        const res = m.exact ? dict.lookupExact(String(m.q), reading) : dict.lookup(String(m.q));
+        const reading =
+          typeof m.reading === 'string' && m.reading ? m.reading : undefined;
+        const res = m.exact
+          ? dict.lookupExact(String(m.q), reading)
+          : dict.lookup(String(m.q));
         // Same headword and reading in several dictionaries: one entry with a section per dictionary, in the panel's order.
-        const entries = mergeByHeadword(trimForDisplay(lookups.annotate(res.entries), config.dictionary)).slice(0, config.dictionary.entries);
-        this.#send({ type: 'lookupResult', id: m.id, length: res.length, entries, ...(m.ref ? { ref: true } : {}) });
+        const entries = mergeByHeadword(
+          trimForDisplay(lookups.annotate(res.entries), config.dictionary),
+        ).slice(0, config.dictionary.entries);
+        this.#send({
+          type: 'lookupResult',
+          id: m.id,
+          length: res.length,
+          entries,
+          ...(m.ref ? { ref: true } : {}),
+        });
         return;
       }
       case 'describe': {
         try {
-          const out = await describeScene({ image: String(m.jpeg), mediaType: 'image/jpeg', context: this.#lastText }, config.describe, apiKey);
-          events.emit({ type: 'scene', text: out.text + (out.truncated ? '\n…(cut off)' : '') });
-          this.#send({ type: 'toast', msg: 'Scene description is in the Yomiberry window' });
+          const out = await describeScene(
+            {
+              image: String(m.jpeg),
+              mediaType: 'image/jpeg',
+              context: this.#lastText,
+            },
+            config.describe,
+            apiKey,
+          );
+          events.emit({
+            type: 'scene',
+            text: out.text + (out.truncated ? '\n…(cut off)' : ''),
+          });
+          this.#send({
+            type: 'toast',
+            msg: 'Scene description is in the Yomiberry window',
+          });
         } catch (e) {
-          this.#send({ type: 'toast', msg: `Describe failed: ${(e as Error).message}` });
+          this.#send({
+            type: 'toast',
+            msg: `Describe failed: ${(e as Error).message}`,
+          });
         }
         return;
       }
       case 'ankiCheck': {
         // Which of the popup's words are already in Anki? (The helper marks those buttons as added.)
         try {
-          const words = (m.items as { term: string; reading: string }[]).map((w) => ({ term: String(w.term), reading: String(w.reading) }));
-          this.#send({ type: 'ankiChecked', id: m.id, canAdd: await anki.canAdd(words) });
-        } catch { /* Anki closed: leave the buttons as they are */ }
+          const words = (m.items as { term: string; reading: string }[]).map(
+            w => ({ term: String(w.term), reading: String(w.reading) }),
+          );
+          this.#send({
+            type: 'ankiChecked',
+            id: m.id,
+            canAdd: await anki.canAdd(words),
+          });
+        } catch {
+          /* Anki closed: leave the buttons as they are */
+        }
         return;
       }
       case 'anki': {
@@ -205,7 +294,12 @@ export class Overlay {
           await anki.add(m.card as AnkiCardRequest);
           this.#send({ type: 'ankiResult', id: m.id, ok: true });
         } catch (e) {
-          this.#send({ type: 'ankiResult', id: m.id, ok: false, error: (e as Error).message });
+          this.#send({
+            type: 'ankiResult',
+            id: m.id,
+            ok: false,
+            error: (e as Error).message,
+          });
         }
         return;
       }
@@ -219,13 +313,19 @@ export class Overlay {
         if (item) {
           console.log(`[overlay] counted ${item.term} (${item.count}×)`);
           events.emit({ type: 'lookup', item });
-          this.#send({ type: 'seenCount', term: item.term, reading: item.reading, count: item.count }); // the open popup shows it
+          this.#send({
+            type: 'seenCount',
+            term: item.term,
+            reading: item.reading,
+            count: item.count,
+          }); // the open popup shows it
         }
         return;
       }
       case 'ocrCancel':
         // The key was released before the boxes came back: they would never be shown.
-        if (this.#reading && this.#reading.seq === m.seq) this.#reading.stop.abort();
+        if (this.#reading && this.#reading.seq === m.seq)
+          this.#reading.stop.abort();
         return;
       case 'log':
         console.log('[overlay]', m.msg);

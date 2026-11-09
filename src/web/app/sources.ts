@@ -11,7 +11,11 @@ import type { Tabs } from './tabs.ts';
 const DESKTOP_OPTION = `<option value="${DESKTOP_SOURCE}">🖥 Desktop (whole screen)</option>`;
 
 async function setOverlay(enabled: boolean): Promise<void> {
-  ok(await postJson<{ running: boolean } | ErrorResponse>('/api/overlay', { enabled }));
+  ok(
+    await postJson<{ running: boolean } | ErrorResponse>('/api/overlay', {
+      enabled,
+    }),
+  );
 }
 
 export interface SourcesDeps {
@@ -29,7 +33,9 @@ export class Sources {
 
   constructor(deps: SourcesDeps) {
     this.#d = deps;
-    deps.select.addEventListener('change', () => { void this.select(deps.select.value); });
+    deps.select.addEventListener('change', () => {
+      void this.select(deps.select.value);
+    });
   }
 
   /** Start in Desktop mode, then list the capture cards so one can be picked from the dropdown. */
@@ -45,7 +51,10 @@ export class Sources {
     }
     select.innerHTML = [
       DESKTOP_OPTION,
-      ...cameras.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || `Camera ${i + 1}`)}</option>`),
+      ...cameras.map(
+        (d, i) =>
+          `<option value="${esc(d.deviceId)}">${esc(d.label || `Camera ${i + 1}`)}</option>`,
+      ),
     ].join('');
     await started;
     select.value = capture.source ?? DESKTOP_SOURCE; // rebuilding the options reset the selection
@@ -53,7 +62,8 @@ export class Sources {
 
   /** Switch to a capture card (its deviceId) or to Desktop mode. On failure the previous source stays selected. */
   async select(source: string): Promise<void> {
-    const { select, capture, regions, videoText, popup, reader, tabs } = this.#d;
+    const { select, capture, regions, videoText, popup, reader, tabs } =
+      this.#d;
     const previous = capture.source;
     const camera = source !== DESKTOP_SOURCE;
     try {

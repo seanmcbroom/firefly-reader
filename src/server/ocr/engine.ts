@@ -17,5 +17,8 @@ export interface OcrEngine {
    * `image` is the file bytes (PNG or BMP), the same bytes base64-encoded, or pixels already decoded (the Desktop helper's
    * grayscale frame). An engine that can stop part way (MeikiOCR, between batches) answers CANCELLED once `signal` aborts.
    */
-  recognize(image: Buffer | string | Raster, signal?: AbortSignal): Promise<OcrResponse>;
+  recognize(
+    image: Buffer | string | Raster,
+    signal?: AbortSignal,
+  ): Promise<OcrResponse>;
 }

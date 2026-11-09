@@ -16,7 +16,8 @@ export const describeRoutes: Routes = {
     }
   },
 
-  'GET /api/describe/key': ({ apiKey }, _req, res) => json(res, 200, apiKey.status()),
+  'GET /api/describe/key': ({ apiKey }, _req, res) =>
+    json(res, 200, apiKey.status()),
 
   /** `{ apiKey: "sk-ant-…" }` checks and saves a key; `{ apiKey: null }` forgets the saved one. */
   'POST /api/describe/key': async ({ config, apiKey }, req, res) => {
@@ -26,7 +27,10 @@ export const describeRoutes: Routes = {
       return json(res, 200, apiKey.status());
     }
     const key = typeof b.apiKey === 'string' ? b.apiKey.trim() : '';
-    if (!key || /\s/.test(key)) return json(res, 400, { error: 'Paste the whole key: one line, starting with sk-ant-.' });
+    if (!key || /\s/.test(key))
+      return json(res, 400, {
+        error: 'Paste the whole key: one line, starting with sk-ant-.',
+      });
     try {
       await checkApiKey(key, config.describe.model);
     } catch (e) {

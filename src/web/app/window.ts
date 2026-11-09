@@ -4,19 +4,31 @@
 
 interface WebViewChannel {
   postMessage(message: string): void;
-  addEventListener(type: 'message', listener: (e: MessageEvent<unknown>) => void): void;
+  addEventListener(
+    type: 'message',
+    listener: (e: MessageEvent<unknown>) => void,
+  ): void;
 }
 
 const MAXIMIZE = '<rect x=".5" y=".5" width="9" height="9"/>';
-const RESTORE = '<path d="M2.5 2.5V.5h7v7h-2"/><rect x=".5" y="2.5" width="7" height="7"/>';
+const RESTORE =
+  '<path d="M2.5 2.5V.5h7v7h-2"/><rect x=".5" y="2.5" width="7" height="7"/>';
 
 export function windowButtons(caption: HTMLElement): void {
-  const channel = (window as unknown as { chrome?: { webview?: WebViewChannel } }).chrome?.webview;
+  const channel = (
+    window as unknown as { chrome?: { webview?: WebViewChannel } }
+  ).chrome?.webview;
   if (!channel) return;
-  for (const button of caption.querySelectorAll<HTMLButtonElement>('[data-window]')) {
-    button.addEventListener('click', () => channel.postMessage(button.dataset.window ?? ''));
+  for (const button of caption.querySelectorAll<HTMLButtonElement>(
+    '[data-window]',
+  )) {
+    button.addEventListener('click', () =>
+      channel.postMessage(button.dataset.window ?? ''),
+    );
   }
-  const maximize = caption.querySelector<HTMLButtonElement>('[data-window="maximize"]');
+  const maximize = caption.querySelector<HTMLButtonElement>(
+    '[data-window="maximize"]',
+  );
   const icon = maximize?.querySelector('svg');
   if (!maximize || !icon) return;
   channel.addEventListener('message', e => {
