@@ -275,6 +275,8 @@ select:hover { background: var(--hover); }
 body.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
+/* Scene descriptions need a Claude API key: without one nothing about them shows (body.no-ai, set from /api/status). */
+body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none !important; }
 
 /* Hoverable OCR text over the capture-card video: invisible, only the lookup highlight shows. */
 #video-text { position: absolute; inset: 0; pointer-events: none; }

@@ -1,4 +1,5 @@
-// The status chips in the app bar (text reader, dictionary, scene AI), refreshed from /api/status.
+// The status chips in the app bar (text reader, dictionary), refreshed from /api/status; also shows or hides the scene
+// description UI according to whether a Claude API key is set.
 import { DEFAULT_MAX_DIM, type StatusResponse } from '../../shared/api.ts';
 import { ENGINE_LABEL, esc, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
@@ -70,14 +71,9 @@ export class StatusBar {
               'No dictionary',
               'Download Jitendex (free) or add your own from Dictionaries to look up words',
             ),
-      describe.available
-        ? chip('ok', 'Scene AI', `Scene descriptions use ${describe.model}`)
-        : chip(
-            'bad',
-            'No API key',
-            'Add your Claude API key in Settings to describe scenes',
-          ),
     ].join('');
+    // Scene descriptions need a Claude API key; without one nothing about them is shown (see body.no-ai in style.css).
+    document.body.classList.toggle('no-ai', !describe.available);
     if (!ocr.ready && !ocr.error)
       setTimeout(() => {
         void this.refresh();

@@ -13,7 +13,7 @@
   <link rel="icon" href="/icon.ico">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="no-ai">
   <header id="appbar">
     <div class="brand" title="Yomiberry" role="img" aria-label="Yomiberry">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -74,7 +74,7 @@
           <div id="stage-hint">Drag on the video to mark where the text appears</div>
           <div id="desktop-hint">
             <h3>Desktop mode reads your whole screen</h3>
-            <p>Hold <kbd data-key="toggleOverlay"></kbd> and point at a word to look it up. Press <kbd data-key="describe"></kbd> for a scene description.</p>
+            <p>Hold <kbd data-key="toggleOverlay"></kbd> and point at a word to look it up.<span class="ai-only"> Press <kbd data-key="describe"></kbd> for a scene description.</span></p>
           </div>
         </div>
 
@@ -86,7 +86,7 @@
             <span>Auto-read</span>
             <kbd data-key="autoOcr"></kbd>
           </button>
-          <button id="btn-describe" class="btn secondary cam-only" title="Ask Claude to describe the scene">
+          <button id="btn-describe" class="btn ghost cam-only ai-only" title="Ask Claude to describe the scene">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
             <span>Describe scene</span>
             <kbd data-key="describe"></kbd>
@@ -121,7 +121,7 @@
           <div id="lookup-list"></div>
         </div>
       </section>
-      <section class="pane" id="scene-pane">
+      <section class="pane" id="scene-pane" hidden>
         <header><h2>Scene notes</h2></header>
         <div id="scene"></div>
       </section>

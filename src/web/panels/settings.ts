@@ -70,7 +70,7 @@ function suggest(field: string): string {
 export class SettingsPanel {
   /** Called after Anki settings are saved, with whether add buttons should now show. */
   onSaved: ((configured: boolean) => void) | null = null;
-  /** Called after the Claude API key is saved or removed (the status bar's Scene AI chip follows it). */
+  /** Called after the Claude API key is saved or removed (the scene description UI shows or hides with it). */
   onApiKeyChanged: (() => void) | null = null;
 
   readonly #panel = $('#settings-panel');

@@ -33,7 +33,7 @@ const regions = new RegionSelector(
   $('#stage-hint'),
 );
 const history = new History($('#history'));
-const scene = new ScenePanel($('#scene'));
+const scene = new ScenePanel($('#scene'), $('#scene-pane'));
 const popup = new DictionaryPopup($('#popup'));
 const keybinds = new Keybinds($('#keys-panel'), $('#btn-keys'));
 const dicts = new DictPanel();
@@ -152,8 +152,9 @@ document.addEventListener('keydown', e => {
     return;
   e.preventDefault();
   if (action === 'ocr') void reader.read();
-  else if (action === 'describe') void reader.describe();
-  else if (action === 'toggleOverlay') {
+  else if (action === 'describe') {
+    if (!document.body.classList.contains('no-ai')) void reader.describe(); // no API key: nothing to show
+  } else if (action === 'toggleOverlay') {
     if (!e.repeat) holdOverlay(e.code);
   } else if (action === 'selectRegion') regions.clear();
   else if (action === 'autoOcr') reader.toggleAuto();
