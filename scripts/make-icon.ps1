@@ -13,7 +13,6 @@ $shadow = [System.Drawing.Color]::FromArgb(110, 0x3a, 0x28, 0x1e) # --mark-shado
 $berry = [System.Drawing.Color]::FromArgb(255, 0x97, 0xae, 0xf0)  # --berry (dark theme)
 $core = [System.Drawing.Color]::FromArgb(255, 0x6b, 0x81, 0xc4)   # --berry-core (dark theme)
 $calyx = [System.Drawing.Color]::FromArgb(255, 0x1c, 0x24, 0x40)  # --calyx
-$leaf = [System.Drawing.Color]::FromArgb(255, 0x7f, 0xb0, 0x69)   # .mark .leaf
 
 function Star([float]$cx, [float]$cy, [float]$outer, [float]$inner) {
     $pts = New-Object 'System.Drawing.PointF[]' 10
@@ -32,13 +31,12 @@ function Draw([int]$s) {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # the 32-unit SVG mark scaled to $s: berry radius 11.5 at (15,18), shadow offset (1.5,1.5), crown radius 6.37 (inner .45 of it), a leaf on top
-    $k = $s / 32.0
+    # proportions of the 32-unit SVG mark: berry radius 13, shadow offset 1.5, crown radius 7.2 (inner .45 of it)
     $stroke = [Math]::Max(1.0, $s / 20.0)
     $off = [Math]::Max(1.0, [Math]::Round($s * 0.05))
-    $r = 11.5 * $k
-    $cx = 15 * $k
-    $cy = 18 * $k
+    $r = ($s - $off - $stroke) / 2
+    $cx = $r + $stroke / 2
+    $cy = $cx
 
     # hard offset shadow (no blur), like the app's floating layers
     $b = New-Object System.Drawing.SolidBrush $shadow
@@ -55,33 +53,19 @@ function Draw([int]$s) {
     $pen.Dispose()
 
     # the crown, seen from above, filling the middle
-    $outer = 6.37 * $k
-    $pts = Star $cx ($cy + 0.35 * $k) $outer ($outer * 0.45)
+    $outer = $r * 7.2 / 13
+    $pts = Star $cx ($cy + $r * 0.4 / 13) $outer ($outer * 0.45)
     $b = New-Object System.Drawing.SolidBrush $calyx
     $g.FillPolygon($b, $pts)
     $b.Dispose()
 
     # its dimple (left out at 16 px, where it would only be noise)
     if ($s -ge 24) {
-        $cr = 1.7 * $k
+        $cr = $r * 1.9 / 13
         $b = New-Object System.Drawing.SolidBrush $core
-        $g.FillEllipse($b, [float]($cx - $cr), [float]($cy + 0.2 * $k - $cr), [float](2 * $cr), [float](2 * $cr))
+        $g.FillEllipse($b, [float]($cx - $cr), [float]($cy + $r * 0.2 / 13 - $cr), [float](2 * $cr), [float](2 * $cr))
         $b.Dispose()
     }
-
-    # the leaf: gives the silhouette something besides a circle
-    $gp = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $gp.AddBezier([float](15 * $k), [float](6.8 * $k), [float](15 * $k), [float](4.5 * $k), [float](17 * $k), [float](2.6 * $k), [float](21.5 * $k), [float](2.6 * $k))
-    $gp.AddBezier([float](21.5 * $k), [float](2.6 * $k), [float](21.5 * $k), [float](6 * $k), [float](18.8 * $k), [float](8 * $k), [float](15 * $k), [float](6.8 * $k))
-    $gp.CloseFigure()
-    $b = New-Object System.Drawing.SolidBrush $leaf
-    $g.FillPath($b, $gp)
-    $b.Dispose()
-    $pen = New-Object System.Drawing.Pen $ink, ([float][Math]::Max(1.0, $s / 26.0))
-    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-    $g.DrawPath($pen, $gp)
-    $pen.Dispose()
-    $gp.Dispose()
     $g.Dispose()
     return $bmp
 }

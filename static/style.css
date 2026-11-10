@@ -214,7 +214,6 @@ select:hover { background: var(--hover); }
 .mark .berry { fill: var(--berry); stroke: var(--ink); stroke-width: 1.6; }
 .mark .calyx { fill: var(--calyx); }
 .mark .core { fill: var(--berry-core); }
-.mark .leaf { fill: #7fb069; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
 #status { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools { margin-left: auto; display: flex; gap: 2px; }
 /* the launcher's own window (native/launcher/AppWindow.cs) has no title bar: the app bar drags the window and ends in
