@@ -32,6 +32,9 @@ const DATA =
     : ROOT;
 fs.mkdirSync(path.join(DATA, 'dict'), { recursive: true });
 const config = loadConfig(DATA);
+const { version } = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
+) as { version: string };
 // Started by the tray launcher, which quits the server by closing our stdin (see the end of this file).
 const MANAGED = process.argv.includes('--managed');
 
@@ -78,6 +81,7 @@ const overlay = new Overlay({
 const server = createServer(
   {
     dataDir: DATA,
+    version,
     config,
     ocr,
     dict,

@@ -193,6 +193,11 @@ export interface OverlaySettingsResponse {
   readHeight: number;
 }
 
+/** The Credits sheet: the app's version (from package.json). */
+export interface AboutResponse {
+  version: string;
+}
+
 /**
  * Start with Windows. `available` is false when Yomiberry runs from a source checkout (there is no Yomiberry.exe to start);
  * `enabled` is whether Windows starts it at sign-in.

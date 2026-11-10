@@ -117,5 +117,11 @@ How it fits together, and how to check a change: [CLAUDE.md](CLAUDE.md).
 ## Credits
 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
-- MeikiOCR models, LGPL-3.0.
+- [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
+- [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
+- MeikiOCR models by rtr46, LGPL-3.0, run with ONNX Runtime (MIT).
+- [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Yomiberry reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
+- Microsoft WebView2 SDK, BSD 3-clause.
+
+The full list, with the app's version, is in Settings > Credits.

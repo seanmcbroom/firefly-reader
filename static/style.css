@@ -357,8 +357,12 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .setting > header { display: flex; align-items: center; min-height: 24px; margin-bottom: 8px; }
 .setting h3 { margin: 0; font: 700 16px/1.2 var(--display); }
 .setting > header > :is(.chip, kbd) { margin-left: auto; }
-.setting a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
-.setting a:hover { color: var(--ink); }
+.setting a, #about-panel a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.setting a:hover, #about-panel a:hover { color: var(--ink); }
+.aboutline { display: flex; align-items: center; justify-content: space-between; }
+.aboutline .note { margin: 0; }
+#about-panel ul { display: grid; gap: 8px; margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+#about-panel a { font-weight: 600; }
 .note { margin: -2px 0 8px; font-size: 12.5px; color: var(--muted); }
 .note.bad { color: var(--red); }
 .note.warn { color: var(--warn); }

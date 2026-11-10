@@ -11,6 +11,7 @@ import { RegionSelector } from './capture/region.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
 import { initTips } from './lib/tip.ts';
 import { $, errorMessage, flash } from './lib/util.ts';
+import { AboutPanel } from './panels/about.ts';
 import { DictPanel } from './panels/dicts.ts';
 import { Keybinds, prettyCombo, type Action } from './panels/keys.ts';
 import { SettingsPanel } from './panels/settings.ts';
@@ -42,6 +43,7 @@ new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 windowButtons($('#caption'));
 initTips();
 const settings = new SettingsPanel();
+new AboutPanel();
 settings.onSaved = configured => {
   popup.ankiEnabled = configured;
 };
