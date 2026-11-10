@@ -8,8 +8,10 @@ Add-Type -AssemblyName System.Drawing
 
 $ink = [System.Drawing.Color]::FromArgb(255, 0x3a, 0x28, 0x1e)    # --ink, cocoa
 $shadow = [System.Drawing.Color]::FromArgb(110, 0x3a, 0x28, 0x1e) # --mark-shadow, a little stronger so it reads on dark taskbars
-$berry = [System.Drawing.Color]::FromArgb(255, 0x3f, 0x57, 0x94)  # --berry
-$core = [System.Drawing.Color]::FromArgb(255, 0x26, 0x36, 0x63)   # --berry-core
+# An .ico can't follow the theme, so the berry uses the dark theme's brighter --berry / --berry-core (it stays bright on dark
+# taskbars) while the outline stays ink (it keeps a crisp edge on light backgrounds).
+$berry = [System.Drawing.Color]::FromArgb(255, 0x97, 0xae, 0xf0)  # --berry (dark theme)
+$core = [System.Drawing.Color]::FromArgb(255, 0x6b, 0x81, 0xc4)   # --berry-core (dark theme)
 $calyx = [System.Drawing.Color]::FromArgb(255, 0x1c, 0x24, 0x40)  # --calyx
 
 function Star([float]$cx, [float]$cy, [float]$outer, [float]$inner) {

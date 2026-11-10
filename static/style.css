@@ -67,8 +67,8 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
-  --berry: #3f5794; /* the mark: a blueberry seen from above */
-  --berry-core: #263663;
+  --berry: #97aef0; /* the mark: a blueberry seen from above (the same in both themes, like the icon) */
+  --berry-core: #6b81c4;
   --calyx: #1c2440;
   --mark-shadow: rgba(58, 40, 30, .28);
   /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs) */
@@ -105,8 +105,8 @@
   --toast-bg: #24211e;
   --toast-fg: #ece6dd;
   --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
-  --berry: #7f97d6;
-  --berry-core: #4f66a6;
+  --berry: #97aef0;
+  --berry-core: #6b81c4;
   --calyx: #141a30;
   --mark-shadow: rgba(236, 230, 221, .14);
   --box-info: #9bc27a;
@@ -141,8 +141,8 @@
     --toast-bg: #24211e;
     --toast-fg: #ece6dd;
     --shadow: 3px 3px 0 rgba(0, 0, 0, .6);
-    --berry: #7f97d6;
-    --berry-core: #4f66a6;
+    --berry: #97aef0;
+    --berry-core: #6b81c4;
     --calyx: #141a30;
     --mark-shadow: rgba(236, 230, 221, .14);
   --box-info: #9bc27a;
@@ -207,14 +207,13 @@ select:hover { background: var(--hover); }
 
 /* ---------- app bar ---------- */
 #appbar { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 16px; min-height: 52px; background: var(--page); border-bottom: 1px solid var(--line); }
-/* the mark: a blueberry seen from above (its five-pointed crown) beside a quiet wordmark */
+/* the mark: a blueberry seen from above (its five-pointed crown); the name is its tooltip, the taskbar and the page title */
 .brand { display: flex; align-items: center; gap: 9px; }
 .mark { flex: none; width: 26px; height: 26px; }
 .mark .shadow { fill: var(--mark-shadow); }
 .mark .berry { fill: var(--berry); stroke: var(--ink); stroke-width: 1.6; }
 .mark .calyx { fill: var(--calyx); }
 .mark .core { fill: var(--berry-core); }
-.wordmark { font: 600 15px/1 var(--display); letter-spacing: .01em; color: var(--ink-2); }
 #status { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools { margin-left: auto; display: flex; gap: 2px; }
 /* the launcher's own window (native/launcher/AppWindow.cs) has no title bar: the app bar drags the window and ends in
