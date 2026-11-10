@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/mark.svg" width="72" alt=""></p>
+<p align="center"><img src="docs/mark.svg" width="175" alt=""></p>
 <h1 align="center">Yomiberry</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
@@ -41,8 +41,7 @@ Yomiberry is built to sit next to a 3D game without costing it frames:
 - **Idle means idle.** There's no polling and no background work. With no key held, the app used 0.000 s of CPU over a 30-second sample.
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
 - **Pay only for what you pick.** The MeikiOCR runtime isn't loaded unless you choose that reader, and your graphics card is used only if you set **Runs on: GPU**.
-- **No input hooks.** Yomiberry watches the mouse only while you hold the key, in a way that never sits in the pointer's path, so the cursor doesn't stutter.
-
+  
 | Measured                              | Result                            |
 | ------------------------------------- | --------------------------------- |
 | Server memory, idle, no dictionary    | about 75 MB                       |
@@ -50,7 +49,7 @@ Yomiberry is built to sit next to a 3D game without costing it frames:
 | Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                   |
 | Reading a 60-line page, MeikiOCR      | about 0.47 s on GPU, 1.2 s on CPU |
 
-<sub>Measured on a Ryzen 5 1600 with a GTX 1070. Dictionaries are the main memory cost, since each one keeps an index in memory (Jitendex's is the largest), and you can turn any of them off in the Dictionaries panel.</sub>
+<sub>Measured on a Ryzen 5 1600 with a GTX 1070.</sub>
 
 <!-- Screenshot (record later): the popup over a video with Japanese subtitles, or over an image or PDF.
 <p align="center"><img src="docs/video.png" alt="Looking up a word in a video's subtitles"></p>
@@ -69,7 +68,7 @@ On first start, click **Download Jitendex** (about 40 MB). Yomiberry lives in th
 
 **On your screen:** hold <kbd>Alt</kbd>+<kbd>E</kbd> and point at a word. The popup stays until you click somewhere else. Click a "See also" word to open it, and the **+** to send the word to Anki.
 
-**Capture card:** pick it from the list under the video, drag over the text once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to read new text as it appears). The text shows beside the video. Point at it to look words up.
+**Capture card:** select it from the list under the video, drag over the text region once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to automatically read new text as it appears). Look up words by hovering over the recognized text in the sidebar, or use the usual <kbd>Alt</kbd>+<kbd>E</kbd> hotkey directly over the fullscreen mode to show the popup.
 
 | Hotkey                      | Does                                      |
 | --------------------------- | ----------------------------------------- |
