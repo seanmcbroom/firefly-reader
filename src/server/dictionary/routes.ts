@@ -198,7 +198,7 @@ export const dictionaryRoutes: Routes = {
   ) => {
     const b = await readJson<Partial<Record<keyof DictSettings, unknown>>>(req);
     const next: DictSettings = { ...config.dictionary };
-    for (const key of ['examples', 'forms'] as const) {
+    for (const key of ['examples', 'forms', 'furigana', 'pitch'] as const) {
       if (b[key] === undefined) continue;
       if (typeof b[key] !== 'boolean')
         return json(res, 400, { error: `${key} must be true or false` });

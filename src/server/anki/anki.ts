@@ -8,9 +8,13 @@ import type {
   AnkiStatusResponse,
   DictEntry,
 } from '../../shared/api.ts';
+import {
+  furiganaHtml,
+  furiganaPlain,
+  hasKanji,
+} from '../../shared/furigana.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
-import { furiganaHtml, furiganaPlain, hasKanji } from './furigana.ts';
 import {
   wrapGlossary,
   yomitanGlossary,

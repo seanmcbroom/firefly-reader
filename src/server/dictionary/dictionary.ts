@@ -18,12 +18,19 @@ import type {
   DictBuild,
   DictEntry,
   DictInfo,
+  DictPitch,
   DictPref,
   DictsResponse,
   LookupResponse,
 } from '../../shared/api.ts';
+import { distributeFurigana, hasKanji } from '../../shared/furigana.ts';
 import { downloadFile } from '../download.ts';
-import { CACHE_VERSION, type BuildResult, type CachedEntry } from './build.ts';
+import {
+  CACHE_VERSION,
+  type BuildResult,
+  type CachedEntry,
+  type PitchTable,
+} from './build.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
 import { plainGlosses, resolveSenses } from './jitendex.ts';
 import {
@@ -52,6 +59,8 @@ interface Source {
   /** term or reading -> [offset, length, offset, length, …] */
   index: Map<string, number[]>;
   meta: BuildResult;
+  /** Pitch accent rows, when the dictionary has them (see PitchTable). */
+  pitch: PitchTable | null;
   /** Its place among the loaded dictionaries (0 = first): lookups list its entries before those of the ones below it. */
   rank: number;
 }
@@ -245,13 +254,16 @@ export class Dictionary {
         fd: fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'r'),
         index: new Map(Object.entries(index)),
         meta: { ...meta, badges: meta.badges ?? {}, tags: meta.tags ?? {} },
+        pitch: meta.pitchCount
+          ? readJsonFile<PitchTable>(path.join(cacheDir, 'pitch.json'))
+          : null,
         rank: 0,
       });
       this.#off.delete(id);
       this.#sortSources();
       this.#building.delete(id);
       this.onChange?.();
-      return meta.count;
+      return meta.count + (meta.pitchCount ?? 0);
     } catch (e) {
       fs.rmSync(cacheDir, { recursive: true, force: true }); // don't leave a half-built cache behind
       this.#building.delete(id);
@@ -495,13 +507,30 @@ export class Dictionary {
     return out;
   }
 
+  /** Pitch accent of the entry's reading from every loaded pitch dictionary (looked up by its spelling, else by its reading). */
+  #pitchOf(e: CachedEntry): DictPitch[] {
+    const out: DictPitch[] = [];
+    for (const src of this.#sources) {
+      if (!src.pitch) continue;
+      const rows = src.pitch[e.t] ?? (e.r ? src.pitch[e.r] : undefined) ?? [];
+      // A dictionary that gives no reading (研究社) takes the spelling's only one.
+      const positions = e.r
+        ? rows.find(([r]) => r === e.r)?.[1]
+        : rows.length === 1
+          ? rows[0]?.[1]
+          : rows.find(([r]) => r === e.t)?.[1];
+      if (positions) out.push({ dict: src.title, positions });
+    }
+    return out;
+  }
+
   /** In dictionary order, then by each dictionary's own score (scores of different dictionaries can't be compared). */
   #rank(found: Found[], reasons: string[]): DictEntry[] {
     found.sort((a, b) => a.src.rank - b.src.rank || b.e.s - a.e.s);
     const seen = new Set<string>();
     const out: DictEntry[] = [];
     for (const f of found) {
-      const entry = toEntry(f, reasons);
+      const entry = toEntry(f, reasons, this.#pitchOf(f.e));
       if (seen.has(entryId(entry))) continue;
       seen.add(entryId(entry));
       out.push(entry);
@@ -511,7 +540,11 @@ export class Dictionary {
 }
 
 /** A cache line as the page and the helper get it: Jitendex's tags and pictures resolved, the headword's tags described. */
-function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
+function toEntry(
+  { e, src, via }: Found,
+  reasons: string[],
+  pitch: DictPitch[],
+): DictEntry {
   const { meta } = src;
   const media = (file: string): string =>
     `/api/dicts/media?id=${encodeURIComponent(src.id)}&f=${encodeURIComponent(file)}`;
@@ -534,6 +567,8 @@ function toEntry({ e, src, via }: Found, reasons: string[]): DictEntry {
     ...(e.x?.fm ? { forms: e.x.fm } : {}),
     ...(e.q ? { seq: e.q } : {}),
     ...(badges.length ? { badges } : {}),
+    ...(e.r && hasKanji(e.t) ? { furigana: distributeFurigana(e.t, e.r) } : {}),
+    ...(pitch.length ? { pitch } : {}),
     ...(via ? { via: { form: via.t, tags: via.b ?? [] } } : {}),
     ...(e.k ? { src: [makeRef(e.k[0], e.k[1], src.id)] } : {}),
   };
@@ -546,7 +581,7 @@ const entryId = (e: DictEntry): string =>
 function infoOf(meta: BuildResult): OffInfo {
   return {
     title: meta.title,
-    entries: meta.count,
+    entries: meta.count + (meta.pitchCount ?? 0),
     updatable: Boolean(meta.indexUrl),
     ...(meta.revision ? { revision: meta.revision } : {}),
     ...(meta.attribution ? { attribution: meta.attribution } : {}),

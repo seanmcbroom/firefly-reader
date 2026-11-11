@@ -440,13 +440,13 @@ partial class PopupWindow
         return y + rowH * (rows.Count + 1) + 4 * u;
     }
 
-    // ---- the headword's line: its tags, how it was reached, how often it was looked up ----
+    // ---- the row under the headword: its tags and how it was reached ----
 
-    /// <summary>One item after the headword. Kind: 0 a tag (outlined), 1 a "★ common" tag (highlighter), 2 an italic note, 3 the count.</summary>
+    /// <summary>One item after the headword. Kind: 0 a tag (outlined), 1 a "★ common" tag (highlighter), 2 an italic note.</summary>
     class Piece
     {
         public string Text;
-        public int Kind, Count;
+        public int Kind;
         public float W;
     }
 
@@ -469,8 +469,6 @@ partial class PopupWindow
             string text = "from " + Dict.Str(via, "form") + (tags.Length > 0 ? " · " + tags : "");
             list.Add(new Piece { Text = text, Kind = 2, W = TextW(g, text, fSmallItalic) });
         }
-        int seen = Dict.Num(en, "seen");
-        if (seen > 0) list.Add(new Piece { Kind = 3, Count = seen, W = TextW(g, "Looked up", fSmall) + 5 * u + TextW(g, seen + "×", fSmallBold) });
         return list;
     }
 
@@ -487,7 +485,7 @@ partial class PopupWindow
     float DrawPieces(Graphics g, List<Piece> list, float left, float right, float x, float y, bool draw)
     {
         float cx = x, lineH = 20 * u;
-        using (var muted = new SolidBrush(pal.Muted)) using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2))
+        using (var muted = new SolidBrush(pal.Muted))
         {
             for (int i = 0; i < list.Count; i++)
             {
@@ -503,12 +501,7 @@ partial class PopupWindow
                         else Gfx.DrawRounded(g, pal.Line, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 2 * u);
                         using (var b = new SolidBrush(p.Kind == 1 ? pal.OnHl : pal.Ink2)) g.DrawString(p.Text, fBadge, b, cx + 5 * u, y + 2 * u, sfLine);
                     }
-                    else if (p.Kind == 2) g.DrawString(p.Text, fSmallItalic, muted, cx, y + 2 * u, sfLine);
-                    else
-                    {
-                        g.DrawString("Looked up", fSmall, muted, cx, y + 2 * u, sfLine);
-                        g.DrawString(p.Count + "×", fSmallBold, ink, cx + TextW(g, "Looked up", fSmall) + 5 * u, y + 1 * u, sfLine);
-                    }
+                    else g.DrawString(p.Text, fSmallItalic, muted, cx, y + 2 * u, sfLine);
                 }
                 cx += p.W;
             }

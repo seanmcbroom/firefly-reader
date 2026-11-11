@@ -104,6 +104,8 @@ export class SettingsPanel {
   readonly #startupNote = $('#startup-note');
   readonly #dictExamples = $<HTMLInputElement>('#dict-examples');
   readonly #dictForms = $<HTMLInputElement>('#dict-forms');
+  readonly #dictFurigana = $<HTMLInputElement>('#dict-furigana');
+  readonly #dictPitch = $<HTMLInputElement>('#dict-pitch');
   readonly #popupSize = $<HTMLSelectElement>('#popup-size');
   readonly #popupWidth = $<HTMLSelectElement>('#popup-width');
   readonly #popupHeight = $<HTMLSelectElement>('#popup-height');
@@ -152,6 +154,12 @@ export class SettingsPanel {
     this.#dictForms.addEventListener('change', () => {
       void this.#saveDict({ forms: this.#dictForms.checked });
     });
+    this.#dictFurigana.addEventListener('change', () => {
+      void this.#saveDict({ furigana: this.#dictFurigana.checked });
+    });
+    this.#dictPitch.addEventListener('change', () => {
+      void this.#saveDict({ pitch: this.#dictPitch.checked });
+    });
     this.#popupSize.addEventListener('change', () => {
       void this.#saveDict({ textSize: Number(this.#popupSize.value) });
     });
@@ -197,6 +205,8 @@ export class SettingsPanel {
   #renderDict(s: DictSettings): void {
     this.#dictExamples.checked = s.examples;
     this.#dictForms.checked = s.forms;
+    this.#dictFurigana.checked = s.furigana;
+    this.#dictPitch.checked = s.pitch;
     selectValue(this.#popupSize, String(s.textSize));
     selectValue(this.#popupWidth, s.width);
     selectValue(this.#popupHeight, String(s.maxHeight));

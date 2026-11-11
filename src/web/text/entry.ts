@@ -13,8 +13,9 @@ import type {
   FormMark,
   RubyRun,
 } from '../../shared/api.ts';
-import { lookupCount, rubyTerm } from '../lib/count.ts';
+import { rubyTerm } from '../lib/count.ts';
 import { esc } from '../lib/util.ts';
+import { pitchHtml } from './pitch.ts';
 import { parseTag, splitTags } from './pos.ts';
 
 /** Sense numbers as Jitendex writes them: ① to ⑳, then (21), (22)… */
@@ -147,6 +148,18 @@ function body(part: {
   return `<ol class="senses">${senses.join('')}</ol>${part.forms ? forms(part.forms) : ''}`;
 }
 
+/** The headword with its reading above it: over each kanji run when the server split it, else over the whole word. */
+function headword(en: DictEntry): string {
+  if (!en.furigana?.some(f => f.reading))
+    return `<ruby class="term">${rubyTerm(en.term, en.reading)}</ruby>`;
+  const parts = en.furigana.map(f =>
+    f.reading
+      ? `<ruby>${esc(f.text)}<rt>${esc(f.reading)}</rt></ruby>`
+      : esc(f.text),
+  );
+  return `<span class="term">${parts.join('')}</span>`;
+}
+
 /** One entry of the popup. `n` is its place in the list (data-i, for the add-to-Anki button). */
 export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
   const meta = [
@@ -157,9 +170,6 @@ export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
     en.via
       ? `<span class="infl" title="${esc(en.via.tags.join(', '))}">from ${esc(en.via.form)}${en.via.tags.length ? ` · ${esc(en.via.tags.join(', '))}` : ''}</span>`
       : '',
-    en.seen
-      ? `<span class="seen"><span class="cap">Looked up</span>${lookupCount(en.seen)}</span>`
-      : '',
   ].join('');
   const jmdict = en.seq
     ? `<div class="credit">${link(`https://www.edrdg.org/jmwsgi/entr.py?svc=jmdict&q=${en.seq}`, 'JMdict', 'This entry on the JMdict site')}</div>`
@@ -168,7 +178,8 @@ export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
     <div class="entry" data-i="${n}">
       ${anki ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
       <span class="dict">${esc(en.dict)}</span>
-      <ruby class="term">${rubyTerm(en.term, en.reading)}</ruby>${meta ? `<span class="meta">${meta}</span>` : ''}
+      ${headword(en)}${pitchHtml(en.reading || en.term, en.pitch)}
+      ${meta ? `<div class="meta">${meta}</div>` : ''}
       <div class="anki-err" hidden></div>
       ${body(en)}${jmdict}
     </div>`;

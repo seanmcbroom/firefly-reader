@@ -64,6 +64,10 @@ export type PopupWidth = 'narrow' | 'normal' | 'wide';
 export interface DictSettings {
   examples: boolean;
   forms: boolean;
+  /** Readings over the kanji of the headword, instead of one over the whole word. */
+  furigana: boolean;
+  /** Pitch accent from the installed pitch dictionaries. */
+  pitch: boolean;
   textSize: number;
   width: PopupWidth;
   maxHeight: number;
@@ -73,6 +77,8 @@ export interface DictSettings {
 export const DEFAULT_DICT_SETTINGS: DictSettings = {
   examples: true,
   forms: true,
+  furigana: true,
+  pitch: true,
   textSize: 100,
   width: 'normal',
   maxHeight: 60,
@@ -247,6 +253,12 @@ export interface OcrResult {
 }
 export type OcrResponse = OcrResult | ErrorResponse;
 
+/** One dictionary's pitch accent for a word: `positions` are mora numbers after which the pitch drops (0 = never). */
+export interface DictPitch {
+  dict: string;
+  positions: number[];
+}
+
 export interface DictEntry {
   term: string;
   reading: string;
@@ -275,6 +287,10 @@ export interface DictEntry {
   badges?: DictBadge[];
   /** Reached through a search-only, old or irregular spelling: that form and its tags ("old kanji form"). */
   via?: { form: string; tags: string[] };
+  /** The headword split around its kana, each kanji run with its reading (src/shared/furigana.ts). Absent for kana words. */
+  furigana?: { text: string; reading: string }[];
+  /** Pitch accent of the headword's reading: the downstep position (0 = flat) of each pattern, from the pitch dictionaries. */
+  pitch?: DictPitch[];
   /**
    * Where the entry's rows are in the dictionary zips (several for a merged entry), so an Anki card can show them as Yomitan
    * does. Opaque: made and read by the server's Dictionary.

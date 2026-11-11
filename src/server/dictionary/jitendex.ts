@@ -421,7 +421,16 @@ export function trimForDisplay(
   entries: DictEntry[],
   show: DictSettings,
 ): DictEntry[] {
-  if (show.examples && show.forms) return entries;
+  if (show.examples && show.forms && show.furigana && show.pitch)
+    return entries;
+  const strip = (e: DictEntry): DictEntry => {
+    const { furigana, pitch, ...rest } = e;
+    return {
+      ...rest,
+      ...(furigana && show.furigana ? { furigana } : {}),
+      ...(pitch && show.pitch ? { pitch } : {}),
+    };
+  };
   const senses = (sn: DictSense[] | undefined): DictSense[] | undefined =>
     sn && !show.examples ? sn.map(({ examples: _examples, ...s }) => s) : sn;
   const trim = <T extends { senses?: DictSense[]; forms?: DictForms }>(
@@ -435,7 +444,8 @@ export function trimForDisplay(
       ...(forms && show.forms ? { forms } : {}),
     } as T;
   };
-  return entries.map(e => {
+  return entries.map(entry => {
+    const e = strip(entry);
     const out = trim(e);
     return e.sections ? { ...out, sections: e.sections.map(trim) } : out;
   });

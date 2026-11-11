@@ -87,8 +87,11 @@ const SKIP_CONTENT = new Set([
 ]);
 // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
 // 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/;
-// 8: each line's place in the zip (`k`)
-export const CACHE_VERSION = 8;
+// 8: each line's place in the zip (`k`); 9: pitch accent banks (term_meta_bank, pitch.json)
+export const CACHE_VERSION = 9;
+
+/** Pitch accent rows of a dictionary (pitch.json): term -> [reading, downstep positions] for each reading. */
+export type PitchTable = Record<string, [string, number[]][]>;
 
 /** Plain text of structured content from a dictionary without Jitendex's structure. */
 function flattenContent(node: ContentNode | undefined): string {
@@ -160,6 +163,8 @@ export interface BadgeInfo {
 export interface BuildResult {
   title: string;
   count: number;
+  /** Pitch accent rows (a pitch dictionary has these and no entries). */
+  pitchCount?: number;
   revision?: string;
   attribution?: string;
   url?: string;
@@ -185,6 +190,40 @@ const httpsUrl = (v: unknown): string | undefined => {
   const s = str(v);
   return s && /^https:\/\//i.test(s) ? s : undefined;
 };
+
+/** The pitch accent rows of a zip's term_meta banks: [term, "pitch", { reading, pitches: [{ position }] }]. */
+function readPitch(zip: ReturnType<typeof readZip>): {
+  table: PitchTable;
+  count: number;
+} {
+  const table = Object.create(null) as PitchTable;
+  let count = 0;
+  for (const name of zip.names.filter(n =>
+    /^term_meta_bank_\d+\.json$/.test(n),
+  )) {
+    let rows: unknown;
+    try {
+      rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]');
+    } catch {
+      continue; // a broken bank only loses its rows
+    }
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows as unknown[]) {
+      if (!Array.isArray(row) || row[1] !== 'pitch') continue;
+      const [term, , data] = row as [unknown, unknown, unknown];
+      const d = data as { reading?: unknown; pitches?: unknown } | null;
+      if (typeof term !== 'string' || !d || !Array.isArray(d.pitches)) continue;
+      const positions = (d.pitches as { position?: unknown }[])
+        .map(p => p.position)
+        .filter((n): n is number => typeof n === 'number');
+      if (!positions.length) continue;
+      const reading = typeof d.reading === 'string' ? d.reading : term;
+      (table[term] ??= []).push([reading, positions]);
+      count++;
+    }
+  }
+  return { table, count };
+}
 
 /** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
 export function buildCache(
@@ -298,11 +337,18 @@ export function buildCache(
     onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
   }
   fs.closeSync(fd);
-  if (!result.count)
+  const pitch = readPitch(zip);
+  result.pitchCount = pitch.count;
+  if (!result.count && !pitch.count)
     throw new Error(
       'no dictionary entries found; is this a Yomitan dictionary zip?',
     );
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
+  if (pitch.count)
+    fs.writeFileSync(
+      path.join(cacheDir, 'pitch.json'),
+      JSON.stringify(pitch.table),
+    );
   if (ctx.images.size) {
     // Pictures the entries show (Jitendex has a few, as AVIF), served by GET /api/dicts/media.
     const media = path.join(cacheDir, 'media');

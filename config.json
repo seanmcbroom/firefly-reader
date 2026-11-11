@@ -38,16 +38,18 @@
     ],
     "allowDuplicates": true
   },
-  "theme": "light",
-  "freeCursor": "off",
-  "readHeight": 240,
+  "theme": "auto",
+  "freeCursor": "auto",
+  "readHeight": 0,
   "ocrDevice": "gpu",
   "dictionary": {
     "examples": false,
     "forms": false,
-    "textSize": 115,
+    "furigana": true,
+    "pitch": true,
+    "textSize": 130,
     "width": "normal",
-    "maxHeight": 60,
+    "maxHeight": 40,
     "entries": 10
   },
   "dicts": [
