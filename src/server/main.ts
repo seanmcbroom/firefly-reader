@@ -117,6 +117,15 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 server.listen(config.port, '127.0.0.1', () => {
   const appUrl = `http://localhost:${config.port}`;
   console.log(`Yomiberry running at ${appUrl}`);
+  // Started by the tray launcher (maybe --background, so no window): the page would normally start the overlay,
+  // but without a window nothing would, and the hotkeys and popups would stay dead.
+  if (MANAGED) {
+    try {
+      overlay.start();
+    } catch (e) {
+      console.error('[overlay] could not start:', (e as Error).message);
+    }
+  }
   if (config.openBrowser && !process.argv.includes('--no-browser')) {
     spawn('cmd.exe', ['/c', 'start', '', 'msedge', `--app=${appUrl}`], {
       detached: true,
