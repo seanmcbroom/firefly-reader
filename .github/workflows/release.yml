@@ -18,12 +18,12 @@ jobs:
   tag:
     name: Tag the version
     if: github.ref_type == 'branch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       created: ${{ steps.version.outputs.created }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: version
         run: |
           tag="v$(node -p "require('./package.json').version")"
@@ -48,10 +48,10 @@ jobs:
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || needs.tag.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: refs/tags/${{ github.ref_type == 'tag' && github.ref_name || needs.tag.outputs.tag }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
