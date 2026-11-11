@@ -113,6 +113,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 - Server flags: `--data <dir>` (where `config.json`, `data/`, `dict/` live; default the repo root), `--managed` (exit when stdin closes).
 - `config.json` (merged over defaults in `src/server/config.ts`): port, openBrowser, ocrLanguage, ocrEngine, ocrDevice, theme, hotkeys, readHeight, freeCursor, describe, anki, dictionary, dicts.
 - Dictionaries are not bundled: Jitendex (CC BY-SA 4.0) is downloaded from the Dictionaries panel on first run.
+- **Releases** (`.github/workflows/release.yml`): a push to `main` that changes `package.json` creates the tag `v<version>` if it doesn't exist; a new tag (or a `v*` tag pushed by hand) builds on `windows-latest` (typecheck, lint, `npm run package`) and publishes a GitHub Release with the portable zip and the installer. To release: bump `version` in `package.json` (and the lockfile) and push to `main`. It is one workflow because a tag pushed with the default `GITHUB_TOKEN` doesn't trigger others. Untested until it has run on GitHub.
 
 ## Contributing
 
