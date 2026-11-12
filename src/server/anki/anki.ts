@@ -53,7 +53,7 @@ const escapeHtml = (s: string): string =>
 /** A gloss like "[v1, vi] to be late" -> tags and text. (Jitendex puts the part of speech in square brackets.) */
 function splitGloss(g: string): { tags: string; text: string } {
   const m = /^\[([^\]]*)\]\s*(.*)$/s.exec(g);
-  // Drop the kind prefixes the cache gives misc, field, dialect and kana tags ("u:kana" -> "kana"; see dictionary/build.ts).
+  // Drop the kind prefixes plainGlosses() gives misc, field, dialect and kana tags ("u:kana" -> "kana"; dictionary/jitendex.ts).
   const tags = (m?.[1] ?? '')
     .split(', ')
     .map(t => (/^[mfdu]:/.test(t) ? t.slice(2) : t))
@@ -241,7 +241,15 @@ export class Anki {
         "Can't reach Anki. Open Anki with the AnkiConnect add-on installed.",
       );
     }
-    const out = (await res.json()) as { result: T; error: string | null };
+    // Something else on that address (another program, a wrong port) answers, but not like AnkiConnect.
+    const notAnki = `${this.#config().url} is not AnkiConnect`;
+    if (!res.ok) throw new Error(`${notAnki} (HTTP ${res.status})`);
+    let out: { result: T; error: string | null };
+    try {
+      out = (await res.json()) as { result: T; error: string | null };
+    } catch {
+      throw new Error(notAnki);
+    }
     if (out.error) throw new Error(out.error);
     return out.result;
   }
