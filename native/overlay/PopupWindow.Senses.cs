@@ -323,7 +323,7 @@ partial class PopupWindow
         switch (mark)
         {
             case "pri": glyph = "△"; fill = Palette.TagDialect; return true;
-            case "irr": glyph = "×"; fill = Palette.TagKana; return true;
+            case "irr": glyph = "✕"; fill = Palette.TagKana; return true;
             case "rare": glyph = "▽"; fill = Palette.TagField; return true;
             case "out": glyph = "古"; fill = Palette.TagOld; return true;
             case "old": glyph = "旧"; fill = Palette.TagOld; return true;
