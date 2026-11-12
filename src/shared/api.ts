@@ -252,8 +252,9 @@ export interface StartupSettingsResponse {
 }
 
 /**
- * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY environment variable,
- * or nowhere. `hint` is the key's last four characters (the key itself never leaves the server).
+ * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY (or
+ * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
+ * leaves the server).
  */
 export interface ApiKeyResponse {
   source: 'settings' | 'environment' | null;
