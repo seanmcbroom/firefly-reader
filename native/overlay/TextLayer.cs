@@ -59,8 +59,8 @@ class TextLayer : LayeredForm
         using (var bmp = new Bitmap(u.Width, u.Height, PixelFormat.Format32bppPArgb))
         using (var g = Gfx.Canvas(bmp))
         {
-            using (var hl = new SolidBrush(Color.FromArgb(125, 255, 225, 77))) // the highlighter
-            using (var line = new Pen(Color.FromArgb(235, 232, 176, 0), 2))
+            using (var hl = new SolidBrush(Palette.VtHlWash)) // the highlighter, as the page draws it over video
+            using (var line = new Pen(Palette.VtHl, 2))
             {
                 for (int i = Hover; i < end; i++)
                 {

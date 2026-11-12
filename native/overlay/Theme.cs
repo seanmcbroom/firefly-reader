@@ -5,7 +5,7 @@ using System.Drawing;
 /// <summary>Colours of the popup and toasts: the same values as the CSS tokens in static/style.css (keep them in step).</summary>
 class Palette
 {
-    // Hl is --hl (the ★ common badge); the hover layer draws its own highlighter (TextLayer).
+    // Hl is --hl (the ★ common badge); the hover layer draws the video highlighter instead (VtHl, TextLayer).
     public Color Page, Ink, Ink2, Muted, Line, Hair, Red, Hl, Ok, ToastBg, ToastFg, Shadow;
     /// <summary>--on-hl (text on the highlighter) and --hl-soft (an example sentence's keyword).</summary>
     public Color OnHl, HlSoft;
@@ -21,6 +21,11 @@ class Palette
     /// <summary>The forms table's outdated/old marks (--tag-old) and the "wasei" chip, dark text on orange (--tag-wasei, --on-tag-wasei).</summary>
     public static readonly Color TagOld = Color.FromArgb(0x2c, 0x4f, 0xa8), TagWasei = Color.FromArgb(0xf0, 0xa0, 0x20),
         OnTagWasei = Color.FromArgb(0x1c, 0x1c, 0x1c);
+    /// <summary>
+    /// The highlighter over a game's text (the hover layer): the page's over video, the same in every theme, since it reads on
+    /// any picture (--vt-hl underline, --vt-hl-wash fill).
+    /// </summary>
+    public static readonly Color VtHl = Color.FromArgb(0xff, 0xe1, 0x4d), VtHlWash = Color.FromArgb(102, 0xff, 0xe1, 0x4d);
 
     /// <summary>Cocoa: latte paper and cocoa ink (a light theme; --* tokens under [data-theme="cocoa"]).</summary>
     public static readonly Palette Cocoa = new Palette
