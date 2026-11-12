@@ -73,6 +73,7 @@ export class WindowsOcr implements OcrEngine {
 
   readonly #script: string;
   readonly #lang: string;
+  /** The running worker, and the requests it has not answered yet (its own: answers are matched to them in order). */
   #proc: ChildProcessWithoutNullStreams | null = null;
   #queue: Pending[] = [];
   #stopped = false;
@@ -98,7 +99,10 @@ export class WindowsOcr implements OcrEngine {
       ],
       { windowsHide: true },
     );
+    // Each worker answers only what was sent to it: an old worker exiting must not fail (or take) a new one's requests.
+    const queue: Pending[] = [];
     this.#proc = proc;
+    this.#queue = queue;
     let gotStatus = false;
 
     readline.createInterface({ input: proc.stdout }).on('line', raw => {
@@ -113,9 +117,9 @@ export class WindowsOcr implements OcrEngine {
       }
       if (!gotStatus) {
         gotStatus = true;
-        this.#onStatus(msg as StatusMessage);
+        if (this.#proc === proc) this.#onStatus(msg as StatusMessage);
       } else {
-        this.#queue.shift()?.(msg as ResultMessage);
+        queue.shift()?.(msg as ResultMessage);
       }
     });
     proc.stderr.setEncoding('utf8');
@@ -123,9 +127,12 @@ export class WindowsOcr implements OcrEngine {
       console.error('[ocr stderr]', d.trim()),
     );
     proc.on('exit', code => {
-      for (const pending of this.#queue.splice(0))
+      for (const pending of queue.splice(0))
         pending({ error: 'OCR worker crashed' });
-      if (this.#stopped || this.#proc !== proc) return;
+      if (this.#proc !== proc) return; // stopped, or replaced by a newer worker
+      this.#proc = null; // until the restart, a read answers "not running" instead of waiting on a dead worker
+      this.ready = false;
+      if (this.#stopped) return;
       console.error(`[ocr] worker exited (${code}), restarting`);
       setTimeout(() => {
         if (!this.#stopped) this.start();
@@ -135,7 +142,9 @@ export class WindowsOcr implements OcrEngine {
 
   stop(): void {
     this.#stopped = true;
-    this.#proc?.kill();
+    this.ready = false;
+    this.#proc?.kill(); // its exit answers what it still owes
+    this.#proc = null;
   }
 
   /**
