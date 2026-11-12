@@ -4,7 +4,7 @@
 
 Yomiberry is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
 
-<p align="center"><video src="docs/demo.mp4" width="100%" controls muted loop playsinline>Demo: holding Alt+E and pointing at Japanese words on the desktop. <a href="docs/demo.mp4">Watch the clip</a>.</video></p>
+https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
 <p align="center">
   <img src="docs/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
