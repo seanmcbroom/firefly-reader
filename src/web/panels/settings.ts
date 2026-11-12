@@ -574,9 +574,14 @@ export class SettingsPanel {
 
   /** One template input per field of the chosen note type. Fields keep their saved template; new ones get a suggestion. */
   async #loadFields(model: string, modelChanged: boolean): Promise<void> {
-    const out = await getJson<{ fields: string[] } | ErrorResponse>(
-      `/api/anki/fields?model=${encodeURIComponent(model)}`,
-    );
+    let out: { fields: string[] } | ErrorResponse;
+    try {
+      out = await getJson<{ fields: string[] } | ErrorResponse>(
+        `/api/anki/fields?model=${encodeURIComponent(model)}`,
+      );
+    } catch (e) {
+      out = { error: errorMessage(e) };
+    }
     if (isError(out)) {
       this.#fields.textContent = out.error;
       return;
