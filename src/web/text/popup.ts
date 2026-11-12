@@ -32,6 +32,12 @@ const POPUP_WIDTH: Record<PopupWidth, string> = {
 };
 /** A popup that stays up this long counts as one lookup in the history. */
 const DWELL_MS = 700;
+/** Room below the word that is enough to open there (a taller popup scrolls), as the native popup decides. */
+const USEFUL_BELOW = 200;
+/** The popup's distance from the word, and from the window's edges; and the least height it is squeezed to. */
+const GAP = 6;
+const EDGE = 8;
+const MIN_HEIGHT = 60;
 /** Where a card's sentence ends. */
 const SENTENCE_STOPS = '。！？!?';
 
@@ -64,6 +70,9 @@ export class DictionaryPopup {
   #view: View = { entries: [], context: null };
   /** The views a cross-reference click left, most recent last. */
   #back: View[] = [];
+  /** The word the popup belongs to, and whether it opened above it. */
+  #anchor: DOMRect | null = null;
+  #above = false;
 
   constructor(popup: HTMLElement) {
     this.#popup = popup;
@@ -193,7 +202,7 @@ export class DictionaryPopup {
     this.#back.push(this.#view);
     this.#view = { entries: res.entries, context: null };
     this.#render();
-    this.#keepOnScreen();
+    this.#refit();
     if (this.ankiEnabled) void this.#markExisting(token, res.entries);
   }
 
@@ -203,7 +212,7 @@ export class DictionaryPopup {
     const token = ++this.#token;
     this.#view = prev;
     this.#render();
-    this.#keepOnScreen();
+    this.#refit();
     if (this.ankiEnabled) void this.#markExisting(token, prev.entries);
   }
 
@@ -231,28 +240,49 @@ export class DictionaryPopup {
     this.#popup.hidden = false;
   }
 
-  /** Put the popup below the word (above it when it does not fit), inside the window. */
+  /**
+   * Put the popup at the word, as the native popup does (PopupWindow.ShowEntries): below it whenever a useful amount fits there
+   * (it scrolls), so the line being read stays in view and the popup doesn't jump as you scan; above only when there is less
+   * room below and more above. It never covers the word.
+   */
   #place(anchor: DOMRect): void {
     const popup = this.#popup;
     popup.style.left = '0px'; // measure at its natural width, not squeezed by the old position
     popup.style.top = '0px';
+    popup.style.maxHeight = ''; // and its natural height (up to --popup-maxh)
     const pw = popup.offsetWidth,
       ph = popup.offsetHeight;
-    const left = Math.max(8, Math.min(anchor.left, innerWidth - pw - 8));
-    let top = anchor.bottom + 6;
-    if (top + ph > innerHeight - 8) top = Math.max(8, anchor.top - ph - 6);
-    popup.style.left = `${left}px`;
-    popup.style.top = `${top}px`;
+    const below = innerHeight - EDGE - (anchor.bottom + GAP),
+      above = anchor.top - GAP - EDGE;
+    this.#anchor = anchor;
+    this.#above = below < Math.min(ph, USEFUL_BELOW) && above > below;
+    popup.style.left = `${Math.max(EDGE, Math.min(anchor.left, innerWidth - pw - EDGE))}px`;
+    this.#fit();
   }
 
-  /** After new content in the same place: pull it back inside the window if it grew past an edge. */
-  #keepOnScreen(): void {
+  /** Cap the popup to the room on its side of the word (it scrolls past that) and keep it against the word: above it, it grows upwards. */
+  #fit(): void {
+    const anchor = this.#anchor;
+    if (!anchor) return;
     const popup = this.#popup;
-    const r = popup.getBoundingClientRect();
-    if (r.right > innerWidth - 8)
-      popup.style.left = `${Math.max(8, innerWidth - r.width - 8)}px`;
-    if (r.bottom > innerHeight - 8)
-      popup.style.top = `${Math.max(8, innerHeight - r.height - 8)}px`;
+    popup.style.maxHeight = '';
+    const room = Math.max(
+      MIN_HEIGHT,
+      this.#above
+        ? anchor.top - GAP - EDGE
+        : innerHeight - EDGE - (anchor.bottom + GAP),
+    );
+    const h = Math.min(popup.offsetHeight, room);
+    if (popup.offsetHeight > room) popup.style.maxHeight = `${room}px`;
+    popup.style.top = `${this.#above ? anchor.top - GAP - h : anchor.bottom + GAP}px`;
+  }
+
+  /** After new content for the same word (a cross-reference, back): fit it again, and pull it back inside the window if it got wider. */
+  #refit(): void {
+    this.#fit();
+    const r = this.#popup.getBoundingClientRect();
+    if (r.right > innerWidth - EDGE)
+      this.#popup.style.left = `${Math.max(EDGE, innerWidth - r.width - EDGE)}px`;
   }
 
   /** Mark entries whose card already exists in Anki. */
