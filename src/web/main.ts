@@ -78,9 +78,8 @@ new EventSource('/api/events').addEventListener(
   'message',
   (m: MessageEvent<string>) => {
     const ev = JSON.parse(m.data) as ServerEvent;
-    if (lookups.apply(ev)) {
-      if (ev.type === 'lookup') popup.refresh();
-    } else if (ev.type === 'scene') scene.show(ev.text);
+    if (lookups.apply(ev)) return;
+    if (ev.type === 'scene') scene.show(ev.text);
     else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
     else if (ev.type === 'anki-backfill') settings.apply(ev);
     else if (ev.type === 'dict-settings') {

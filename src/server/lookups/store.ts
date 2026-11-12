@@ -39,7 +39,7 @@ export class LookupStore {
     return this.#items.get(lookupKey(term, reading))?.count ?? 0;
   }
 
-  /** Tell each entry how often it has been looked up before, so a popup can show "Looked up 3×". */
+  /** Tell each entry how often it has been looked up before (`seen`). The popups don't show it; the Lookups tab lists the counts. */
   annotate(entries: DictEntry[]): DictEntry[] {
     return entries.map(e => {
       const seen = this.#count(e.term, e.reading);

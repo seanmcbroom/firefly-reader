@@ -20,7 +20,7 @@ partial class PopupWindow : LayeredForm
     static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial"),
         MarkFont = Gfx.Family("Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic");
     // The entry itself (headword, reading, glosses) is in the page's reading face, Noto Serif JP, from static TTFs next to the
-    // page's woff2 (scripts/make-popup-fonts.py; the exe is in bin/, beside static/). Labels, chips and counts stay Segoe UI.
+    // page's woff2 (scripts/make-popup-fonts.py; the exe is in bin/, beside static/). Labels and chips stay Segoe UI.
     static readonly FontFamily ReadFont = Gfx.PrivateFamily(
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "static", "fonts"), "NotoSerifJP-Regular.ttf", "NotoSerifJP-Bold.ttf");
 
@@ -198,15 +198,6 @@ partial class PopupWindow : LayeredForm
         Relayout();
     }
 
-    /// <summary>A lookup was just counted: show the new count on every entry for that word (the line may appear, so re-lay out).</summary>
-    public void SetSeen(string term, string reading, int count)
-    {
-        bool changed = false;
-        foreach (var en in entries)
-            if (Dict.Str(en, "term") == term && Dict.Str(en, "reading") == reading) { en["seen"] = count; changed = true; }
-        if (changed) Relayout();
-    }
-
     /// <summary>Re-measure the content after a change and redraw the visible popup (no-op when it is not up).</summary>
     void Relayout()
     {
@@ -365,8 +356,8 @@ partial class PopupWindow : LayeredForm
                     if (draw) g.DrawLine(rule, pad, y, cardW - pad, y);
                     y += 10 * u;
                 }
-                // The headword: its reading tucked close above it (like furigana) when the two differ, and on the term's own line,
-                // to its right, how it was inflected and how often it was looked up. A single dictionary's name sits top right.
+                // The headword: its reading tucked close above it (like furigana) when the two differ, its pitch accent to its
+                // right when that fits. A single dictionary's name sits top right.
                 string term = Dict.Str(en, "term"), reading = Dict.Str(en, "reading");
                 bool hasReading = reading.Length > 0 && reading != term;
                 var runs = hasReading ? FuriganaRuns(en) : null; // a reading over each kanji run instead of over the whole word
@@ -415,8 +406,8 @@ partial class PopupWindow : LayeredForm
                     }
                 }
 
-                // After the headword: its tags (★ common, rarely used form…), how it was reached (inflections, an old spelling) and
-                // how often it was looked up, on a row of their own under the headword.
+                // After the headword: its tags (★ common, rarely used form…) and how it was reached (inflections, an old spelling),
+                // on a row of their own under the headword.
                 var pieces = MetaPieces(g, en);
                 float metaW = PiecesWidth(pieces);
                 float metaX = pad + headW + 12 * u;

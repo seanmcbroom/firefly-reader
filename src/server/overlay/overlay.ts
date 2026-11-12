@@ -313,12 +313,6 @@ export class Overlay {
         if (item) {
           console.log(`[overlay] counted ${item.term} (${item.count}×)`);
           events.emit({ type: 'lookup', item });
-          this.#send({
-            type: 'seenCount',
-            term: item.term,
-            reading: item.reading,
-            count: item.count,
-          }); // the open popup shows it
         }
         return;
       }
