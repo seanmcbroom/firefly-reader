@@ -1,11 +1,11 @@
-// The popup's two palettes (light and dark, matching the CSS tokens) and which one is in use.
+// The popup's palettes (Light, Cocoa, Dark, Hanami: the CSS tokens' values) and which one is in use.
 using System;
 using System.Drawing;
 
 /// <summary>Colours of the popup and toasts: the same values as the CSS tokens in static/style.css (keep them in step).</summary>
 class Palette
 {
-    // Hl mirrors --hl for completeness; the hover layer draws its own brighter highlighter (TextLayer).
+    // Hl is --hl (the ★ common badge); the hover layer draws its own highlighter (TextLayer).
     public Color Page, Ink, Ink2, Muted, Line, Hair, Red, Hl, Ok, ToastBg, ToastFg, Shadow;
     /// <summary>--on-hl (text on the highlighter) and --hl-soft (an example sentence's keyword).</summary>
     public Color OnHl, HlSoft;
@@ -25,10 +25,10 @@ class Palette
     /// <summary>Cocoa: latte paper and cocoa ink (a light theme; --* tokens under [data-theme="cocoa"]).</summary>
     public static readonly Palette Cocoa = new Palette
     {
-        Page = Color.FromArgb(247, 239, 225), Ink = Color.FromArgb(58, 40, 30), Ink2 = Color.FromArgb(92, 69, 53), Muted = Color.FromArgb(125, 102, 83),
-        Line = Color.FromArgb(58, 40, 30), Hair = Color.FromArgb(217, 200, 174), Red = Color.FromArgb(168, 57, 43), Hl = Color.FromArgb(240, 195, 106),
-        Ok = Color.FromArgb(74, 122, 53), ToastBg = Color.FromArgb(58, 40, 30), ToastFg = Color.FromArgb(247, 239, 225), Shadow = Color.FromArgb(46, 58, 40, 30),
-        OnHl = Color.FromArgb(58, 40, 30), HlSoft = Color.FromArgb(153, 240, 195, 106),
+        Page = Color.FromArgb(0xf7, 0xef, 0xe1), Ink = Color.FromArgb(0x3a, 0x28, 0x1e), Ink2 = Color.FromArgb(0x5c, 0x45, 0x35), Muted = Color.FromArgb(0x6b, 0x54, 0x44),
+        Line = Color.FromArgb(0x3a, 0x28, 0x1e), Hair = Color.FromArgb(0xd9, 0xc8, 0xae), Red = Color.FromArgb(0xa8, 0x39, 0x2b), Hl = Color.FromArgb(0xf0, 0xc3, 0x6a),
+        Ok = Color.FromArgb(0x3f, 0x6a, 0x2b), ToastBg = Color.FromArgb(0x3a, 0x28, 0x1e), ToastFg = Color.FromArgb(0xf7, 0xef, 0xe1), Shadow = Color.FromArgb(46, 0x3a, 0x28, 0x1e),
+        OnHl = Color.FromArgb(0x3a, 0x28, 0x1e), HlSoft = Color.FromArgb(153, 0xf0, 0xc3, 0x6a),
         BoxInfo = Color.FromArgb(0x3f, 0x6a, 0x2b), BoxNote = Color.FromArgb(0x86, 0x56, 0x0a), BoxOrigin = Color.FromArgb(0x7a, 0x3a, 0x78),
         BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
     };
@@ -49,19 +49,19 @@ class Palette
     {
         Page = Color.FromArgb(0xfd, 0xf0, 0xf2), Ink = Color.FromArgb(0x3d, 0x22, 0x30), Ink2 = Color.FromArgb(0x5e, 0x3a, 0x4b), Muted = Color.FromArgb(0x72, 0x50, 0x5f),
         Line = Color.FromArgb(0x3d, 0x22, 0x30), Hair = Color.FromArgb(0xeb, 0xc6, 0xd1), Red = Color.FromArgb(0xb0, 0x2a, 0x47), Hl = Color.FromArgb(0xf5, 0xa8, 0xbe),
-        Ok = Color.FromArgb(74, 122, 53), ToastBg = Color.FromArgb(0x3d, 0x22, 0x30), ToastFg = Color.FromArgb(0xfd, 0xf0, 0xf2), Shadow = Color.FromArgb(46, 0x3d, 0x22, 0x30),
+        Ok = Color.FromArgb(0x3f, 0x6a, 0x2b), ToastBg = Color.FromArgb(0x3d, 0x22, 0x30), ToastFg = Color.FromArgb(0xfd, 0xf0, 0xf2), Shadow = Color.FromArgb(46, 0x3d, 0x22, 0x30),
         OnHl = Color.FromArgb(0x3d, 0x22, 0x30), HlSoft = Color.FromArgb(153, 0xf5, 0xa8, 0xbe),
         BoxInfo = Color.FromArgb(0x3f, 0x6a, 0x2b), BoxNote = Color.FromArgb(0x86, 0x56, 0x0a), BoxOrigin = Color.FromArgb(0x7a, 0x3a, 0x78),
         BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
     };
 
-    /// <summary>Ink at night: near-black, warm grey and cream, no orange.</summary>
+    /// <summary>Dark, ink at night: near-black, warm grey and cream, no orange (--* tokens under [data-theme="dark"]).</summary>
     public static readonly Palette Dark = new Palette
     {
-        Page = Color.FromArgb(23, 21, 20), Ink = Color.FromArgb(236, 230, 221), Ink2 = Color.FromArgb(200, 192, 180), Muted = Color.FromArgb(150, 141, 130),
-        Line = Color.FromArgb(107, 100, 92), Hair = Color.FromArgb(42, 38, 35), Red = Color.FromArgb(224, 128, 111), Hl = Color.FromArgb(214, 196, 143),
-        Ok = Color.FromArgb(155, 194, 122), ToastBg = Color.FromArgb(36, 33, 30), ToastFg = Color.FromArgb(236, 230, 221), Shadow = Color.FromArgb(153, 0, 0, 0),
-        OnHl = Color.FromArgb(23, 21, 20), HlSoft = Color.FromArgb(71, 214, 196, 143),
+        Page = Color.FromArgb(0x17, 0x15, 0x14), Ink = Color.FromArgb(0xec, 0xe6, 0xdd), Ink2 = Color.FromArgb(0xc8, 0xc0, 0xb4), Muted = Color.FromArgb(0x96, 0x8d, 0x82),
+        Line = Color.FromArgb(0x6b, 0x64, 0x5c), Hair = Color.FromArgb(0x2a, 0x26, 0x23), Red = Color.FromArgb(0xe0, 0x80, 0x6f), Hl = Color.FromArgb(0xd6, 0xc4, 0x8f),
+        Ok = Color.FromArgb(0x9b, 0xc2, 0x7a), ToastBg = Color.FromArgb(0x24, 0x21, 0x1e), ToastFg = Color.FromArgb(0xec, 0xe6, 0xdd), Shadow = Color.FromArgb(153, 0x00, 0x00, 0x00),
+        OnHl = Color.FromArgb(0x17, 0x15, 0x14), HlSoft = Color.FromArgb(71, 0xd6, 0xc4, 0x8f),
         BoxInfo = Color.FromArgb(0x9b, 0xc2, 0x7a), BoxNote = Color.FromArgb(0xd9, 0xb2, 0x5a), BoxOrigin = Color.FromArgb(0xc9, 0x9b, 0xd0),
         BoxSee = Color.FromArgb(0x8f, 0xa6, 0xe0), BoxAntonym = Color.FromArgb(0xe0, 0xa3, 0x9a)
     };
@@ -99,7 +99,10 @@ class Palette
     }
 }
 
-/// <summary>Light or dark, as chosen in the page (light / dark / auto). Auto follows Windows' "app mode" setting, read when a popup is shown.</summary>
+/// <summary>
+/// The palette chosen in the page (auto / light / cocoa / dark / hanami). Auto follows Windows' "app mode" setting, read when a
+/// popup is shown: Light or Dark.
+/// </summary>
 static class Theme
 {
     public static string Mode = "auto";
