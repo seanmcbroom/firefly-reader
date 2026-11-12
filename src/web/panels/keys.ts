@@ -11,11 +11,11 @@ import { registerSheet, toggleSheet } from './sheets.ts';
 export type Action = keyof Hotkeys;
 
 const LABELS: Record<Action, string> = {
-  ocr: 'Read text (capture card)',
-  describe: 'Describe scene',
   toggleOverlay: 'Hold to read and look up words',
   selectRegion: 'Pick text region (capture card)',
+  ocr: 'Read text (capture card)',
   autoOcr: 'Auto-read on/off (capture card)',
+  describe: 'Describe scene',
 };
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;
