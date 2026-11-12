@@ -6,7 +6,19 @@ import { checkApiKey, describeScene } from './describe.ts';
 
 export const describeRoutes: Routes = {
   'POST /api/describe': async ({ config, apiKey }, req, res) => {
-    const body = await readJson<DescribeRequest>(req);
+    const b =
+      await readJson<Partial<Record<keyof DescribeRequest, unknown>>>(req);
+    if (typeof b.image !== 'string' || !b.image)
+      return json(res, 400, { error: 'image (base64) is required' });
+    if (b.mediaType !== 'image/jpeg' && b.mediaType !== 'image/png')
+      return json(res, 400, {
+        error: 'mediaType must be "image/jpeg" or "image/png"',
+      });
+    const body: DescribeRequest = {
+      image: b.image,
+      mediaType: b.mediaType,
+      context: typeof b.context === 'string' ? b.context : '',
+    };
     try {
       json(res, 200, await describeScene(body, config.describe, apiKey));
     } catch (e) {
