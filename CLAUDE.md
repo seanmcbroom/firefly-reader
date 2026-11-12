@@ -43,7 +43,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 **OCR** (`src/server/ocr/`; `config.json` `ocrEngine`, switched live through `OcrManager`; both engines implement `OcrEngine`)
 - The page crops the region from `<video>` (upscaled to ≥240 px tall) and `POST /api/ocr`s a PNG.
 - **windows** (default): base64 over stdin to `native/ocr.ps1` (WinRT `Windows.Media.Ocr`, PowerShell 5.1); one result line per request, matched FIFO. The server strips spaces between CJK characters (`cleanLine`) and makes per-character boxes (`lineChars`). Can't be stopped part way.
-- **meiki**: line detector + character recognizer trained on game text, ONNX Runtime; horizontal text only, lines over 40 chars are read in overlapping pieces. Models (~31 MB, LGPL-3.0, not in git) download into `models/meiki/` via `POST /api/ocr/models`. Device is `config.json` `ocrDevice`:
+- **meiki**: line detector + character recognizer trained on game text, ONNX Runtime; horizontal text only, lines over 40 chars are read in overlapping pieces. Models (~31 MB, LGPL-3.0) are committed in `models/meiki/` and packaged; if they are missing, `POST /api/ocr/models` downloads them from Hugging Face. Device is `config.json` `ocrDevice`:
   - `cpu` (default): ~4 threads.
   - `gpu`: the **WebGPU** provider (Dawn on D3D12, needs `dxcompiler.dll`). **Not DirectML**: with these models it finds no lines and misreads characters. A GPU that can't start falls back to the CPU (`gpuFallback`). A GPU read over 15 s is taken as stuck: it fails and MeikiOCR moves to the CPU.
   - A read is one detection pass plus recognition of every line in batches (8 CPU, 32 GPU), checking its `AbortSignal` between batches and answering `CANCELLED`.
