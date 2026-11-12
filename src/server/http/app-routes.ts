@@ -1,8 +1,9 @@
 // App-wide routes: the status summary, the event stream, and settings shared by the page and the overlay helper.
-import type {
-  AboutResponse,
-  Hotkeys,
-  StatusResponse,
+import {
+  THEME_MODES,
+  type AboutResponse,
+  type Hotkeys,
+  type StatusResponse,
 } from '../../shared/api.ts';
 import { ankiConfigured } from '../anki/anki.ts';
 import { updateConfig } from '../config.ts';
@@ -61,19 +62,14 @@ export const appRoutes: Routes = {
 
   'POST /api/theme': async ({ config, dataDir, overlay }, req, res) => {
     const b = await readJson<{ theme?: unknown }>(req);
-    if (
-      b.theme !== 'auto' &&
-      b.theme !== 'light' &&
-      b.theme !== 'cocoa' &&
-      b.theme !== 'dark' &&
-      b.theme !== 'hanami'
-    )
+    const theme = THEME_MODES.find(t => t === b.theme);
+    if (!theme)
       return json(res, 400, {
-        error: 'theme must be "auto", "light", "cocoa", "dark" or "hanami"',
+        error: `theme must be one of ${THEME_MODES.join(', ')}`,
       });
-    updateConfig(config, dataDir, { theme: b.theme });
-    overlay.setTheme(b.theme);
-    json(res, 200, { theme: b.theme });
+    updateConfig(config, dataDir, { theme });
+    overlay.setTheme(theme);
+    json(res, 200, { theme });
   },
 
   'GET /api/startup': ({ startup }, _req, res) =>

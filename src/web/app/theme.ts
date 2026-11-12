@@ -1,16 +1,9 @@
 // Auto / Light / Cocoa / Dark / Hanami. Auto leaves `data-theme` off so the stylesheet follows the system (prefers-color-scheme). The choice is
 // remembered in localStorage (an inline script in index.html applies it before first paint) and sent to the server, so the
 // native overlay popup can follow it too.
-import type { ThemeMode } from '../../shared/api.ts';
+import { THEME_MODES, type ThemeMode } from '../../shared/api.ts';
 import { postJson, store } from '../lib/util.ts';
 
-const NEXT: Record<ThemeMode, ThemeMode> = {
-  auto: 'light',
-  light: 'cocoa',
-  cocoa: 'dark',
-  dark: 'hanami',
-  hanami: 'auto',
-};
 const LABEL: Record<ThemeMode, string> = {
   auto: 'Auto',
   light: 'Light',
@@ -42,15 +35,11 @@ export class ThemeSwitch {
     this.#icon = icon;
     this.#label = label;
     const saved = store.get<string>('theme', 'auto');
-    this.#mode =
-      saved === 'light' ||
-      saved === 'cocoa' ||
-      saved === 'dark' ||
-      saved === 'hanami'
-        ? saved
-        : 'auto';
+    this.#mode = THEME_MODES.find(t => t === saved) ?? 'auto';
     button.addEventListener('click', () => {
-      this.#mode = NEXT[this.#mode];
+      // the next theme in THEME_MODES' order, back to Auto after the last
+      const i = THEME_MODES.indexOf(this.#mode);
+      this.#mode = THEME_MODES[(i + 1) % THEME_MODES.length] ?? 'auto';
       this.#apply();
     });
     this.#apply(); // show the saved choice and tell the server (the overlay popup follows it)
