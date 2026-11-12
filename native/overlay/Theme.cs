@@ -32,6 +32,17 @@ class Palette
         BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
     };
 
+    /// <summary>Hanami: cherry blossom pink and plum ink (a light theme; --* tokens under [data-theme="hanami"]).</summary>
+    public static readonly Palette Hanami = new Palette
+    {
+        Page = Color.FromArgb(0xfd, 0xf0, 0xf2), Ink = Color.FromArgb(0x3d, 0x22, 0x30), Ink2 = Color.FromArgb(0x5e, 0x3a, 0x4b), Muted = Color.FromArgb(0x72, 0x50, 0x5f),
+        Line = Color.FromArgb(0x3d, 0x22, 0x30), Hair = Color.FromArgb(0xeb, 0xc6, 0xd1), Red = Color.FromArgb(0xb0, 0x2a, 0x47), Hl = Color.FromArgb(0xf5, 0xa8, 0xbe),
+        Ok = Color.FromArgb(74, 122, 53), ToastBg = Color.FromArgb(0x3d, 0x22, 0x30), ToastFg = Color.FromArgb(0xfd, 0xf0, 0xf2), Shadow = Color.FromArgb(46, 0x3d, 0x22, 0x30),
+        OnHl = Color.FromArgb(0x3d, 0x22, 0x30), HlSoft = Color.FromArgb(153, 0xf5, 0xa8, 0xbe),
+        BoxInfo = Color.FromArgb(0x3f, 0x6a, 0x2b), BoxNote = Color.FromArgb(0x86, 0x56, 0x0a), BoxOrigin = Color.FromArgb(0x7a, 0x3a, 0x78),
+        BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
+    };
+
     /// <summary>Ink at night: near-black, warm grey and cream, no orange.</summary>
     public static readonly Palette Dark = new Palette
     {
@@ -81,7 +92,11 @@ static class Theme
 {
     public static string Mode = "auto";
 
-    public static Palette Current() { return IsLight() ? Palette.Light : Palette.Dark; }
+    public static Palette Current()
+    {
+        if (Mode == "hanami") return Palette.Hanami;
+        return IsLight() ? Palette.Light : Palette.Dark;
+    }
 
     static bool IsLight()
     {

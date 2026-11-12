@@ -280,6 +280,7 @@ sealed class AppWindow : Form
             if (m.Success) theme = m.Groups[1].Value;
         }
         catch (Exception) { }
+        if (theme == "hanami") return Color.FromArgb(0xfd, 0xf0, 0xf2);
         bool dark = theme == "dark";
         if (theme != "dark" && theme != "light")
         {

@@ -65,13 +65,18 @@ partial class PopupWindow : LayeredForm
         this.mouse = mouse;
         mouse.OnPress = delegate (Point p) { if (up && !pinned.Contains(p)) HideWindow(); };
         toastTimer.Tick += delegate { toastTimer.Stop(); HideWindow(); };
-        MouseMove += delegate (object s, MouseEventArgs e) { HoverAt(e.X - shadow, e.Y - shadow + scrollY); };
+        MouseMove += delegate (object s, MouseEventArgs e)
+        {
+            if (selecting) DragSelect(e.X - shadow, e.Y - shadow + scrollY);
+            else HoverAt(e.X - shadow, e.Y - shadow + scrollY);
+        };
+        MouseUp += delegate { EndSelect(); };
         MouseLeave += delegate { if (hover != null) { hover = null; Cursor = Cursors.Default; Compose(); } };
         MouseDown += delegate (object s, MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left) return;
             Hit h = HitAt(e.X - shadow, e.Y - shadow + scrollY);
-            if (h == null) return;
+            if (h == null) { BeginSelect(e.X - shadow, e.Y - shadow + scrollY); return; }
             if (h.Kind == HitAdd && h.Entry < addState.Length && addState[h.Entry] == CanAdd && OnAdd != null) OnAdd(h.Entry);
             else if (h.Kind == HitRef && OnRef != null) OnRef(h.Term, h.Reading ?? "");
             else if (h.Kind == HitBack && OnBack != null) OnBack();
@@ -160,6 +165,7 @@ partial class PopupWindow : LayeredForm
         MakeFonts();
         addState = new int[entries.Count]; // a fresh lookup: every button starts as CanAdd
         addError = new string[entries.Count];
+        ClearSelection();
         contentH = MeasureContent();
         int maxH = (int)(screen.Height * maxHeightK);
         string capH = Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
@@ -201,6 +207,7 @@ partial class PopupWindow : LayeredForm
     void Relayout()
     {
         if (!Showing) return;
+        ClearSelection();
         contentH = MeasureContent();
         Place();
     }
@@ -283,7 +290,7 @@ partial class PopupWindow : LayeredForm
     {
         Hit h = HitAt(cx, cy);
         bool clickable = h != null && (h.Kind != HitAdd || (h.Entry < addState.Length && addState[h.Entry] == CanAdd));
-        Cursor = clickable ? Cursors.Hand : Cursors.Default;
+        Cursor = clickable ? Cursors.Hand : h == null && OverText(new PointF(cx, cy)) ? Cursors.IBeam : Cursors.Default;
         if (h == null ? hover == null : h.Same(hover)) return;
         hover = h;
         Compose();
@@ -326,6 +333,8 @@ partial class PopupWindow : LayeredForm
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 7 * u;
         hits.Clear();
+        recording = draw;
+        if (draw) textRuns.Clear();
         using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
         using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1)) using (var penPitch = new Pen(pal.Red, 1.5f * u))        {
             if (BackTo != null)
@@ -375,8 +384,8 @@ partial class PopupWindow : LayeredForm
                     if (runs != null) DrawFurigana(g, runs, pad, y, termY, ink, ink2);
                     else
                     {
-                        if (hasReading) g.DrawString(reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
-                        g.DrawString(term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
+                        if (hasReading) Txt(g, reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
+                        Txt(g, term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
                     }
                 }
                 float right = cardW - pad;
@@ -397,7 +406,7 @@ partial class PopupWindow : LayeredForm
                     if (pad + headW + 16 * u + ds.Width < right)
                     {
                         dictLeft = right - ds.Width;
-                        if (draw) g.DrawString(dict, fSmall, muted, dictLeft, y + 4 * u, sfLine);
+                        if (draw) Txt(g, dict, fSmall, muted, dictLeft, y + 4 * u, sfLine);
                     }
                 }
 
@@ -425,7 +434,7 @@ partial class PopupWindow : LayeredForm
                 if (e < addState.Length && addState[e] == AddFailed && !string.IsNullOrEmpty(addError[e]))
                 {
                     var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
-                    if (draw) g.DrawString(addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
+                    if (draw) Txt(g, addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
                     y += es.Height + 4 * u;
                 }
                 y += 2 * u;
@@ -471,7 +480,7 @@ partial class PopupWindow : LayeredForm
         {
             using (var band = new SolidBrush(Color.FromArgb(pal == Palette.Dark ? 24 : 16, pal.Ink))) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
             using (var bar = new SolidBrush(pal.Line)) g.FillRectangle(bar, pad - 6 * u, y, 2 * u, h);
-            using (var text = new SolidBrush(pal.Ink2)) g.DrawString(name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
+            using (var text = new SolidBrush(pal.Ink2)) Txt(g, name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
         }
         return y + h + 4 * u;
     }
@@ -515,7 +524,7 @@ partial class PopupWindow : LayeredForm
             if (draw)
             {
                 g.DrawString(SenseNumber(n), fNum, muted, pad, y + Ascent(fBody) - Ascent(fNum), sfLine); // on the gloss's first baseline
-                g.DrawString(text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
+                Txt(g, text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
             }
             y += size.Height + 3 * u;
         }

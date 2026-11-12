@@ -38,8 +38,8 @@ partial class PopupWindow
             float w = RunWidth(g, run);
             float tw = TextW(g, run[0], fTerm);
             if (run[1].Length > 0)
-                g.DrawString(run[1], fReading, ink2, x + (w - TextW(g, run[1], fReading)) / 2, y, sfLine);
-            g.DrawString(run[0], fTerm, ink, x + (w - tw) / 2, termY, sfLine);
+                Txt(g, run[1], fReading, ink2, x + (w - TextW(g, run[1], fReading)) / 2, y, sfLine);
+            Txt(g, run[0], fTerm, ink, x + (w - tw) / 2, termY, sfLine);
             x += w;
         }
     }

@@ -168,7 +168,7 @@ partial class PopupWindow
         if (draw)
         {
             if (run.Mark) using (var hl = new SolidBrush(pal.HlSoft)) g.FillRectangle(hl, x, cy + lineH * 0.58f, w, lineH * 0.34f);
-            using (var b = new SolidBrush(run.Color)) g.DrawString(text, run.Font, b, x, cy + baseline - Ascent(run.Font), sfLine);
+            using (var b = new SolidBrush(run.Color)) Txt(g, text, run.Font, b, x, cy + baseline - Ascent(run.Font), sfLine);
             if (run.Link)
             {
                 bool hot = hover != null && hover.Kind == HitRef && hover.Term == run.Term;
@@ -401,7 +401,7 @@ partial class PopupWindow
                 for (int i = 0; i < kanji.Length; i++)
                 {
                     string k = kanji[i] == null ? "" : kanji[i].ToString();
-                    g.DrawString(k, fHead, ink, cx + (colW[i] - TextW(g, k, fHead)) / 2, y + (rowH - fHead.GetHeight(g)) / 2, sfLine);
+                    Txt(g, k, fHead, ink, cx + (colW[i] - TextW(g, k, fHead)) / 2, y + (rowH - fHead.GetHeight(g)) / 2, sfLine);
                     cx += colW[i];
                 }
                 for (int ri = 0; ri < rows.Count; ri++)
@@ -409,8 +409,8 @@ partial class PopupWindow
                     var r = rows[ri];
                     float ry = y + rowH * (ri + 1);
                     string sn = Dict.Str(r, "senses"), reading = Dict.Str(r, "reading");
-                    if (hasSenses) g.DrawString(sn, fJpSmall, muted, x0 + (sensesW - TextW(g, sn, fJpSmall)) / 2, ry + (rowH - fJpSmall.GetHeight(g)) / 2, sfLine);
-                    g.DrawString(reading, fBody, ink2, x0 + sensesW + cellPad, ry + (rowH - fBody.GetHeight(g)) / 2, sfLine);
+                    if (hasSenses) Txt(g, sn, fJpSmall, muted, x0 + (sensesW - TextW(g, sn, fJpSmall)) / 2, ry + (rowH - fJpSmall.GetHeight(g)) / 2, sfLine);
+                    Txt(g, reading, fBody, ink2, x0 + sensesW + cellPad, ry + (rowH - fBody.GetHeight(g)) / 2, sfLine);
                     object[] cells = Dict.Arr(r, "cells");
                     cx = x0 + sensesW + readW;
                     for (int i = 0; i < kanji.Length; i++)
@@ -499,9 +499,9 @@ partial class PopupWindow
                         var r = new RectangleF(cx, y + 1 * u, p.W, 16 * u);
                         if (p.Kind == 1) Gfx.FillRounded(g, pal.Hl, r, 2 * u);
                         else Gfx.DrawRounded(g, pal.Line, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 2 * u);
-                        using (var b = new SolidBrush(p.Kind == 1 ? pal.OnHl : pal.Ink2)) g.DrawString(p.Text, fBadge, b, cx + 5 * u, y + 2 * u, sfLine);
+                        using (var b = new SolidBrush(p.Kind == 1 ? pal.OnHl : pal.Ink2)) Txt(g, p.Text, fBadge, b, cx + 5 * u, y + 2 * u, sfLine);
                     }
-                    else g.DrawString(p.Text, fSmallItalic, muted, cx, y + 2 * u, sfLine);
+                    else Txt(g, p.Text, fSmallItalic, muted, cx, y + 2 * u, sfLine);
                 }
                 cx += p.W;
             }

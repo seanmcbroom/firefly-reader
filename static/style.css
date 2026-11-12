@@ -115,6 +115,42 @@
   --box-see: #8fa6e0;
   --box-antonym: #e0a39a;
 }
+/* ---------- hanami: cherry blossom pink, plum ink (a light theme; Palette.Hanami in Theme.cs mirrors it) ---------- */
+:root[data-theme="hanami"] {
+  color-scheme: light;
+  --paper: #f1cdd7;
+  --page: #fdf0f2;
+  --hover: #f8dde4;
+  --ink: #3d2230;
+  --ink-2: #5e3a4b;
+  --muted: #72505f;
+  --line: #3d2230;
+  --hair: #ebc6d1;
+  --red: #b02a47;
+  --red-ink: #8f2038;
+  --red-wash: rgba(176, 42, 71, .09);
+  --hl: #f5a8be;
+  --hl-soft: rgba(245, 168, 190, .6);
+  --on-hl: #3d2230;
+  --ok: #3f6a2b;
+  --warn: #86560a;
+  --primary: #6b2a46;
+  --primary-hover: #843757;
+  --on-primary: #fdf0f2;
+  --focus: #b02a47;
+  --toast-bg: #3d2230;
+  --toast-fg: #fdf0f2;
+  --shadow: 3px 3px 0 rgba(61, 34, 48, .18);
+  --berry: #97aef0;
+  --berry-core: #6b81c4;
+  --calyx: #1c2440;
+  --mark-shadow: rgba(61, 34, 48, .28);
+  --box-info: #3f6a2b;
+  --box-note: #86560a;
+  --box-origin: #7a3a78;
+  --box-see: #3f5794;
+  --box-antonym: #8a4420;
+}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;

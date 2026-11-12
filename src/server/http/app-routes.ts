@@ -61,9 +61,14 @@ export const appRoutes: Routes = {
 
   'POST /api/theme': async ({ config, dataDir, overlay }, req, res) => {
     const b = await readJson<{ theme?: unknown }>(req);
-    if (b.theme !== 'auto' && b.theme !== 'light' && b.theme !== 'dark')
+    if (
+      b.theme !== 'auto' &&
+      b.theme !== 'light' &&
+      b.theme !== 'dark' &&
+      b.theme !== 'hanami'
+    )
       return json(res, 400, {
-        error: 'theme must be "auto", "light" or "dark"',
+        error: 'theme must be "auto", "light", "dark" or "hanami"',
       });
     updateConfig(config, dataDir, { theme: b.theme });
     overlay.setTheme(b.theme);
