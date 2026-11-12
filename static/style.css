@@ -36,7 +36,8 @@
   --stage-rule: #8e949e;
   --hint-bg: rgba(11, 13, 16, .88);
   --hint-fg: #f0efe9;
-  /* the highlighter on video text: a bright yellow that reads on any picture (region.ts outlines the region in it too) */
+  /* the highlighter on video text: a bright yellow that reads on any picture (region.ts outlines the region in it too; the
+     desktop hover layer draws it as Palette.VtHl / VtHlWash in Theme.cs) */
   --vt-hl: #ffe14d;
   --vt-hl-wash: rgba(255, 225, 77, .4);
 }
