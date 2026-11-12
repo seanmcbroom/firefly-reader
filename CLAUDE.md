@@ -95,10 +95,10 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 **Start with Windows** (`src/server/startup.ts`): per-user Run value `Yomiberry` via `reg.exe`, only when started by the tray launcher (`--managed`).
 
 **Look and feel ("study desk")** (`static/style.css`, `app/theme.ts`)
-- Light is latte paper and cocoa ink; dark is "ink at night" (near-black, warm grey, cream; no orange or brown). Brick red marks errors and the Lines margin rule; a highlighter marks the hovered word and newest line.
+- Light is white paper and graphite ink (`Palette.Light`); **Cocoa** is the old light theme, latte paper and cocoa ink (`:root[data-theme="cocoa"]`, `Palette.Cocoa`, `AppWindow.PageColor`); dark is "ink at night" (near-black, warm grey, cream; no orange or brown). Brick red marks errors and the Lines margin rule; a highlighter marks the hovered word and newest line.
 - Corners ≤2px (`--r`), no pills, no blurred shadows (hard offset shadows only). **All colours are tokens**; the dark set exists twice (`:root[data-theme="dark"]` and the Auto copy under `prefers-color-scheme`). Re-run a contrast audit (AA text, 3:1 borders) after touching them.
 - **Hanami** is a fourth, light theme (cherry blossom pink, plum ink; `:root[data-theme="hanami"]`, `Palette.Hanami`, `AppWindow.PageColor`).
-- The theme (Auto/Light/Dark/Hanami) is kept in `localStorage` and `config.json` `theme`, so the native popup follows; its palettes in `Theme.cs` **mirror the CSS tokens**.
+- The theme (Auto/Light/Cocoa/Dark/Hanami; Auto's light side is Light) is kept in `localStorage` and `config.json` `theme`, so the native popup follows; its palettes in `Theme.cs` **mirror the CSS tokens**.
 - Fonts: Noto Serif JP (OFL, `static/fonts/NotoSerifJP-subset.woff2`) for headings, Japanese text and popup entries; Segoe UI for UI text and popup labels. GDI+ can't load woff2 or variable fonts, so the native popup loads `NotoSerifJP-Regular/Bold.ttf` (made by `scripts/make-popup-fonts.py`, needs fonttools; rerun if the woff2 changes) via `Gfx.PrivateFamily`, falling back to Yu Mincho/Segoe UI.
 - App-bar mark: a blueberry seen from above (five-pointed crown; inline SVG in `index.html`, tokens `--berry`, `--berry-core`, `--calyx`, `--mark-shadow`), alone (no wordmark). The berry is the same bright `#97aef0` (core `#6b81c4`) in every theme, with the ink outline. `static/icon.ico` and `docs/mark.svg` are the same drawing, made by `scripts/make-icon.ps1`; change them together.
 

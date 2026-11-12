@@ -86,7 +86,7 @@ export const DEFAULT_DICT_SETTINGS: DictSettings = {
 };
 
 /** Light, dark, or follow Windows. */
-export type ThemeMode = 'auto' | 'light' | 'dark' | 'hanami';
+export type ThemeMode = 'auto' | 'light' | 'cocoa' | 'dark' | 'hanami';
 
 /** Free cursor for games that capture the mouse: only when the game hides it, always while reading, or never. */
 export type FreeCursorMode = 'auto' | 'always' | 'off';

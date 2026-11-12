@@ -22,12 +22,24 @@ class Palette
     public static readonly Color TagOld = Color.FromArgb(0x2c, 0x4f, 0xa8), TagWasei = Color.FromArgb(0xf0, 0xa0, 0x20),
         OnTagWasei = Color.FromArgb(0x1c, 0x1c, 0x1c);
 
-    public static readonly Palette Light = new Palette
+    /// <summary>Cocoa: latte paper and cocoa ink (a light theme; --* tokens under [data-theme="cocoa"]).</summary>
+    public static readonly Palette Cocoa = new Palette
     {
         Page = Color.FromArgb(247, 239, 225), Ink = Color.FromArgb(58, 40, 30), Ink2 = Color.FromArgb(92, 69, 53), Muted = Color.FromArgb(125, 102, 83),
         Line = Color.FromArgb(58, 40, 30), Hair = Color.FromArgb(217, 200, 174), Red = Color.FromArgb(168, 57, 43), Hl = Color.FromArgb(240, 195, 106),
         Ok = Color.FromArgb(74, 122, 53), ToastBg = Color.FromArgb(58, 40, 30), ToastFg = Color.FromArgb(247, 239, 225), Shadow = Color.FromArgb(46, 58, 40, 30),
         OnHl = Color.FromArgb(58, 40, 30), HlSoft = Color.FromArgb(153, 240, 195, 106),
+        BoxInfo = Color.FromArgb(0x3f, 0x6a, 0x2b), BoxNote = Color.FromArgb(0x86, 0x56, 0x0a), BoxOrigin = Color.FromArgb(0x7a, 0x3a, 0x78),
+        BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
+    };
+
+    /// <summary>Light: white paper and graphite ink (--* tokens under :root / [data-theme="light"]).</summary>
+    public static readonly Palette Light = new Palette
+    {
+        Page = Color.FromArgb(0xff, 0xff, 0xff), Ink = Color.FromArgb(0x1c, 0x1e, 0x21), Ink2 = Color.FromArgb(0x43, 0x47, 0x4d), Muted = Color.FromArgb(0x5b, 0x60, 0x68),
+        Line = Color.FromArgb(0x1c, 0x1e, 0x21), Hair = Color.FromArgb(0xdc, 0xdf, 0xe4), Red = Color.FromArgb(0xb3, 0x26, 0x1e), Hl = Color.FromArgb(0xfb, 0xd7, 0x5b),
+        Ok = Color.FromArgb(0x2f, 0x6b, 0x2f), ToastBg = Color.FromArgb(0x1c, 0x1e, 0x21), ToastFg = Color.FromArgb(0xff, 0xff, 0xff), Shadow = Color.FromArgb(36, 0x1c, 0x1e, 0x21),
+        OnHl = Color.FromArgb(0x1c, 0x1e, 0x21), HlSoft = Color.FromArgb(140, 0xfb, 0xd7, 0x5b),
         BoxInfo = Color.FromArgb(0x3f, 0x6a, 0x2b), BoxNote = Color.FromArgb(0x86, 0x56, 0x0a), BoxOrigin = Color.FromArgb(0x7a, 0x3a, 0x78),
         BoxSee = Color.FromArgb(0x3f, 0x57, 0x94), BoxAntonym = Color.FromArgb(0x8a, 0x44, 0x20)
     };
@@ -95,6 +107,7 @@ static class Theme
     public static Palette Current()
     {
         if (Mode == "hanami") return Palette.Hanami;
+        if (Mode == "cocoa") return Palette.Cocoa;
         return IsLight() ? Palette.Light : Palette.Dark;
     }
 

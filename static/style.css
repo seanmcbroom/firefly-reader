@@ -41,8 +41,46 @@
   --vt-hl-wash: rgba(255, 225, 77, .4);
 }
 
-/* ---------- light: latte and cocoa ---------- */
+/* ---------- light: white paper, graphite ink (the default light; Palette.Light in Theme.cs mirrors it) ---------- */
 :root, :root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #eceef1; /* the desk */
+  --page: #ffffff; /* a sheet of paper */
+  --hover: #f2f4f7;
+  --ink: #1c1e21;
+  --ink-2: #43474d;
+  --muted: #5b6068;
+  --line: #1c1e21; /* the outline of a sheet */
+  --hair: #dcdfe4; /* ruled lines inside it */
+  --red: #b3261e; /* the red pen */
+  --red-ink: #8f1d16;
+  --red-wash: rgba(179, 38, 30, .08);
+  --hl: #fbd75b; /* the highlighter */
+  --hl-soft: rgba(251, 215, 91, .55);
+  --on-hl: #1c1e21;
+  --ok: #2f6b2f;
+  --warn: #8a5a00;
+  --primary: #1c1e21;
+  --primary-hover: #33363b;
+  --on-primary: #ffffff;
+  --focus: #2f5fd0;
+  --toast-bg: #1c1e21;
+  --toast-fg: #ffffff;
+  --shadow: 3px 3px 0 rgba(28, 30, 33, .14);
+  --berry: #97aef0; /* the mark: a blueberry seen from above (the same in every theme, like the icon) */
+  --berry-core: #6b81c4;
+  --calyx: #1c2440;
+  --mark-shadow: rgba(28, 30, 33, .25);
+  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs) */
+  --box-info: #3f6a2b; /* Explanation, Literally */
+  --box-note: #86560a; /* Note */
+  --box-origin: #7a3a78; /* language of origin */
+  --box-see: #3f5794; /* See also */
+  --box-antonym: #8a4420; /* Antonym */
+}
+
+/* ---------- cocoa: latte paper and cocoa ink (a light theme; Palette.Cocoa in Theme.cs mirrors it) ---------- */
+:root[data-theme="cocoa"] {
   color-scheme: light;
   --paper: #e8dac4; /* the desk */
   --page: #f7efe1; /* a sheet of paper */

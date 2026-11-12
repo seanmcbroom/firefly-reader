@@ -281,13 +281,14 @@ sealed class AppWindow : Form
         }
         catch (Exception) { }
         if (theme == "hanami") return Color.FromArgb(0xfd, 0xf0, 0xf2);
+        if (theme == "cocoa") return Color.FromArgb(0xf7, 0xef, 0xe1);
         bool dark = theme == "dark";
         if (theme != "dark" && theme != "light")
         {
             object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1);
             dark = v is int && (int)v == 0;
         }
-        return dark ? Color.FromArgb(0x17, 0x15, 0x14) : Color.FromArgb(0xf7, 0xef, 0xe1);
+        return dark ? Color.FromArgb(0x17, 0x15, 0x14) : Color.White;
     }
 
     [StructLayout(LayoutKind.Sequential)]

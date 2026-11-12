@@ -1,4 +1,4 @@
-// Light / Dark / Auto. Auto leaves `data-theme` off so the stylesheet follows the system (prefers-color-scheme). The choice is
+// Auto / Light / Cocoa / Dark / Hanami. Auto leaves `data-theme` off so the stylesheet follows the system (prefers-color-scheme). The choice is
 // remembered in localStorage (an inline script in index.html applies it before first paint) and sent to the server, so the
 // native overlay popup can follow it too.
 import type { ThemeMode } from '../../shared/api.ts';
@@ -6,13 +6,15 @@ import { postJson, store } from '../lib/util.ts';
 
 const NEXT: Record<ThemeMode, ThemeMode> = {
   auto: 'light',
-  light: 'dark',
+  light: 'cocoa',
+  cocoa: 'dark',
   dark: 'hanami',
   hanami: 'auto',
 };
 const LABEL: Record<ThemeMode, string> = {
   auto: 'Auto',
   light: 'Light',
+  cocoa: 'Cocoa',
   dark: 'Dark',
   hanami: 'Hanami',
 };
@@ -20,6 +22,9 @@ const ICON: Record<ThemeMode, string> = {
   auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
   light:
     '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  // a mug with steam
+  cocoa:
+    '<path d="M5 10h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 12h2a2 2 0 0 1 0 4h-2"/><path d="M8 3v3M12 3v3"/>',
   dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   // a five-petal blossom
   hanami:
@@ -38,7 +43,10 @@ export class ThemeSwitch {
     this.#label = label;
     const saved = store.get<string>('theme', 'auto');
     this.#mode =
-      saved === 'light' || saved === 'dark' || saved === 'hanami'
+      saved === 'light' ||
+      saved === 'cocoa' ||
+      saved === 'dark' ||
+      saved === 'hanami'
         ? saved
         : 'auto';
     button.addEventListener('click', () => {

@@ -64,11 +64,12 @@ export const appRoutes: Routes = {
     if (
       b.theme !== 'auto' &&
       b.theme !== 'light' &&
+      b.theme !== 'cocoa' &&
       b.theme !== 'dark' &&
       b.theme !== 'hanami'
     )
       return json(res, 400, {
-        error: 'theme must be "auto", "light", "dark" or "hanami"',
+        error: 'theme must be "auto", "light", "cocoa", "dark" or "hanami"',
       });
     updateConfig(config, dataDir, { theme: b.theme });
     overlay.setTheme(b.theme);
