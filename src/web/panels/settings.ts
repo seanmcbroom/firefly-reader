@@ -491,8 +491,8 @@ export class SettingsPanel {
       setChip(
         this.#claudeChip,
         'ok',
-        'From ANTHROPIC_API_KEY',
-        `Using ANTHROPIC_API_KEY from Windows${k.hint ? ` (${k.hint})` : ''}. A key saved here takes its place.`,
+        'From Windows',
+        `Using ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from Windows${k.hint ? ` (${k.hint})` : ''}. A key saved here takes its place.`,
       );
     } else
       setChip(
