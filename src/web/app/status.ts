@@ -21,6 +21,8 @@ export class StatusBar {
   readonly #dicts: DictPanel;
   #status: StatusResponse | null = null;
   #dictPromptShown = false;
+  /** The pending re-check while the text reader starts: one, however many times refresh() is called meanwhile. */
+  #recheck = 0;
 
   constructor(el: HTMLElement, popup: DictionaryPopup, dicts: DictPanel) {
     this.#el = el;
@@ -35,6 +37,8 @@ export class StatusBar {
 
   /** Fetch /api/status and redraw the chips (again shortly while the text reader is starting). */
   async refresh(): Promise<void> {
+    clearTimeout(this.#recheck);
+    this.#recheck = 0;
     let status: StatusResponse;
     try {
       status = await getJson<StatusResponse>('/api/status');
@@ -74,8 +78,8 @@ export class StatusBar {
     ].join('');
     // Scene descriptions need a Claude API key; without one nothing about them is shown (see body.no-ai in style.css).
     document.body.classList.toggle('no-ai', !describe.available);
-    if (!ocr.ready && !ocr.error)
-      setTimeout(() => {
+    if (!ocr.ready && !ocr.error && !this.#recheck)
+      this.#recheck = window.setTimeout(() => {
         void this.refresh();
       }, STARTING_POLL_MS);
   }
