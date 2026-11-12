@@ -82,6 +82,7 @@ new EventSource('/api/events').addEventListener(
       if (ev.type === 'lookup') popup.refresh();
     } else if (ev.type === 'scene') scene.show(ev.text);
     else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
+    else if (ev.type === 'anki-backfill') settings.apply(ev);
     else if (ev.type === 'dict-settings') {
       settings.apply(ev);
       popup.setStyle(ev);

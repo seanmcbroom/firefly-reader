@@ -3,6 +3,8 @@
 // Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
 // dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
 import type {
+  AnkiBackfillPreview,
+  AnkiBackfillProgress,
   AnkiCardRequest,
   AnkiConfig,
   AnkiStatusResponse,
@@ -158,6 +160,53 @@ function renderTemplate(
   });
 }
 
+/** The text of a note field: tags dropped, entities undone (a field made from {expression} is HTML-escaped). */
+function fieldText(html: string | undefined): string {
+  return (html ?? '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+/** Escapes what Anki's search treats specially inside a quoted value. */
+const searchValue = (s: string): string => s.replace(/[\\"*_]/g, '\\$&');
+
+const GLOSSARY_TOKEN = /\{glossary(-brief|-first)?\}/;
+
+interface NoteInfo {
+  noteId: number;
+  tags: string[];
+  fields: Record<string, { value: string }>;
+}
+
+/** The note fields a backfill reads (expression, reading) and rewrites (glossary), from the card field templates. */
+function backfillFields(c: AnkiConfig): {
+  expression?: string;
+  reading?: string;
+  glossary: string[];
+} {
+  const named = (token: string): string | undefined =>
+    Object.entries(c.fields).find(([, t]) => t.trim() === token)?.[0];
+  return {
+    expression: named('{expression}'),
+    reading: named('{reading}'),
+    glossary: Object.entries(c.fields)
+      .filter(([, t]) => GLOSSARY_TOKEN.test(t))
+      .map(([name]) => name),
+  };
+}
+
+/** One note a backfill will rewrite, with the entry that gives it a glossary. */
+interface BackfillJob {
+  noteId: number;
+  entry: Omit<DictEntry, 'seen'>;
+}
+
 interface Note {
   deckName: string;
   modelName: string;
@@ -169,6 +218,7 @@ interface Note {
 export class Anki {
   readonly #config: () => AnkiConfig;
   readonly #dict: Dictionary;
+  #backfilling = false;
 
   constructor(config: () => AnkiConfig, dict: Dictionary) {
     this.#config = config;
@@ -286,5 +336,150 @@ export class Anki {
       );
     await Promise.all(uploads);
     return this.#invoke<number>('addNote', { note });
+  }
+  get backfilling(): boolean {
+    return this.#backfilling;
+  }
+
+  /**
+   * The notes a backfill may touch: those with every card tag and the card note type, matched by expression and reading to a
+   * loaded dictionary entry. Nothing else in the collection is looked at.
+   */
+  async #scan(): Promise<{
+    preview: AnkiBackfillPreview;
+    jobs: BackfillJob[];
+  }> {
+    const c = this.#config();
+    const preview: AnkiBackfillPreview = {
+      notes: 0,
+      matched: 0,
+      notFound: 0,
+      readingMismatch: 0,
+      unreadable: 0,
+      tags: c.tags,
+      model: c.model,
+    };
+    const f = backfillFields(c);
+    const problem = !c.model
+      ? 'Choose a note type first.'
+      : !c.tags.length
+        ? 'Set a tag first: only notes with it are changed.'
+        : !f.glossary.length
+          ? 'No field uses {glossary}.'
+          : !f.expression || !f.reading
+            ? 'Notes are matched by two fields: one set to {expression} and one set to {reading}.'
+            : '';
+    if (problem || !f.expression || !f.reading)
+      return { preview: { ...preview, problem }, jobs: [] };
+    const query = [
+      `note:"${searchValue(c.model)}"`,
+      ...c.tags.map(t => `tag:"${searchValue(t)}"`),
+    ].join(' ');
+    const ids = await this.#invoke<number[]>('findNotes', { query });
+    preview.notes = ids.length;
+    const jobs: BackfillJob[] = [];
+    const wanted = c.tags.map(t => t.toLowerCase());
+    for (let i = 0; i < ids.length; i += 200) {
+      const infos = await this.#invoke<NoteInfo[]>('notesInfo', {
+        notes: ids.slice(i, i + 200),
+      });
+      for (const n of infos) {
+        const have = n.tags.map(t => t.toLowerCase());
+        if (!wanted.every(t => have.includes(t))) continue; // the search said so; checked again before writing
+        const term = fieldText(n.fields[f.expression]?.value);
+        const reading = fieldText(n.fields[f.reading]?.value);
+        if (!term) {
+          preview.unreadable++;
+          continue;
+        }
+        const spelled = this.#dict
+          .lookupExact(term, reading)
+          .entries.filter(e => e.term === term);
+        if (!spelled.length) {
+          preview.notFound++;
+          continue;
+        }
+        // A reading-less dictionary entry (or note) stands for the headword itself.
+        const same = spelled.filter(
+          e => (e.reading || e.term) === (reading || term),
+        );
+        const first = same[0];
+        if (!first) {
+          preview.readingMismatch++;
+          continue;
+        }
+        const src = same.flatMap(e => e.src ?? []);
+        const { seen: _seen, ...entry } = first;
+        jobs.push({
+          noteId: n.noteId,
+          entry: { ...entry, ...(src.length ? { src } : {}) },
+        });
+        preview.matched++;
+      }
+    }
+    return { preview, jobs };
+  }
+
+  /** Counts for the confirmation: what a backfill would change, without changing anything. */
+  async backfillPreview(): Promise<AnkiBackfillPreview> {
+    return (await this.#scan()).preview;
+  }
+
+  /**
+   * Rebuilds the glossary fields of the notes `backfillPreview` counts as matched, from the dictionaries loaded now, replacing
+   * what they hold. Other fields are left alone, and a note whose glossary would come out empty is skipped, not blanked.
+   */
+  async backfill(
+    progress: (p: AnkiBackfillProgress) => void,
+  ): Promise<AnkiBackfillProgress> {
+    if (this.#backfilling) throw new Error('A backfill is already running.');
+    this.#backfilling = true;
+    const p: AnkiBackfillProgress = {
+      done: 0,
+      total: 0,
+      updated: 0,
+      skipped: 0,
+    };
+    try {
+      const { jobs } = await this.#scan();
+      p.total = jobs.length;
+      const glossary = backfillFields(this.#config()).glossary;
+      const stored = new Set<string>();
+      progress({ ...p });
+      for (const job of jobs) {
+        const media: GlossaryMedia = new Map();
+        const { note } = this.#note({ entry: job.entry }, null, media);
+        const fields = Object.fromEntries(
+          glossary.map(name => [name, note.fields[name] ?? '']),
+        );
+        if (
+          Object.values(fields).some(v => !fieldText(v) && !v.includes('<img'))
+        ) {
+          p.skipped++;
+        } else {
+          for (const [filename, data] of media) {
+            if (stored.has(filename)) continue;
+            await this.#invoke('storeMediaFile', {
+              filename,
+              data: data.toString('base64'),
+            });
+            stored.add(filename);
+          }
+          await this.#invoke('updateNoteFields', {
+            note: { id: job.noteId, fields },
+          });
+          p.updated++;
+        }
+        p.done++;
+        if (p.done % 5 === 0) progress({ ...p });
+      }
+      p.finished = true;
+      return p;
+    } catch (e) {
+      p.error = (e as Error).message;
+      throw Object.assign(new Error(p.error), { progress: p });
+    } finally {
+      this.#backfilling = false;
+    }
   }
 }

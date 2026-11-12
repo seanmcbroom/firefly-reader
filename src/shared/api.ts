@@ -118,6 +118,7 @@ export type ServerEvent =
   | { type: 'lookup'; item: LookupItem }
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
+  | ({ type: 'anki-backfill' } & AnkiBackfillProgress)
   | ({ type: 'dict'; error?: string } & DictsResponse)
   /** What the popups show or how big they are changed: cached lookups are out of date. */
   | ({ type: 'dict-settings' } & DictSettings);
@@ -153,6 +154,33 @@ export interface AnkiStatusResponse {
   models: string[];
   error?: string;
 }
+/** What a glossary backfill would do, counted over the notes that carry the card tags and use the card note type. */
+export interface AnkiBackfillPreview {
+  /** Notes with all the tags and the note type. */
+  notes: number;
+  /** Their expression and reading match a loaded dictionary entry: these get a new glossary. */
+  matched: number;
+  /** The word is in no loaded dictionary. */
+  notFound: number;
+  /** The word is there, but with other readings. */
+  readingMismatch: number;
+  /** An expression or reading field is empty, so the note can't be matched. */
+  unreadable: number;
+  tags: string[];
+  model: string;
+  /** Why nothing can be backfilled (a field template is missing, no tag set…). */
+  problem?: string;
+}
+/** A running backfill, pushed as the `anki-backfill` event. */
+export interface AnkiBackfillProgress {
+  done: number;
+  total: number;
+  updated: number;
+  skipped: number;
+  finished?: boolean;
+  error?: string;
+}
+
 /** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
 export interface AnkiCardRequest {
   entry: Omit<DictEntry, 'seen'>;

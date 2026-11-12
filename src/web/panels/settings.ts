@@ -3,6 +3,8 @@
 // with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
   isError,
+  type AnkiBackfillPreview,
+  type AnkiBackfillProgress,
   type AnkiConfig,
   type AnkiSettingsResponse,
   type AnkiStatusResponse,
@@ -83,6 +85,11 @@ export class SettingsPanel {
   readonly #fields = $('#anki-fields');
   readonly #tags = $<HTMLInputElement>('#anki-tags');
   readonly #dupes = $<HTMLInputElement>('#anki-dupes');
+  readonly #backfillBtn = $<HTMLButtonElement>('#anki-backfill');
+  readonly #backfillBox = $('#anki-backfill-box');
+  readonly #backfillText = $('#anki-backfill-text');
+  readonly #backfillGo = $<HTMLButtonElement>('#anki-backfill-go');
+  readonly #backfillCancel = $<HTMLButtonElement>('#anki-backfill-cancel');
   #config: AnkiConfig | null = null;
   readonly #ocrEngine = $<HTMLSelectElement>('#ocr-engine');
   readonly #ocrDevice = $<HTMLSelectElement>('#ocr-device');
@@ -123,6 +130,15 @@ export class SettingsPanel {
     });
     this.#model.addEventListener('change', () => {
       void this.#loadFields(this.#model.value, true);
+    });
+    this.#backfillBtn.addEventListener('click', () => {
+      void this.#backfillPreview();
+    });
+    this.#backfillCancel.addEventListener('click', () => {
+      this.#backfillBox.hidden = true;
+    });
+    this.#backfillGo.addEventListener('click', () => {
+      void this.#backfillStart();
     });
     this.#ocrEngine.addEventListener('change', () => {
       void this.#setOcr({ engine: this.#ocrEngine.value });
@@ -188,6 +204,7 @@ export class SettingsPanel {
   /** Server events: a text reader download's progress, the engine changing, or what the dictionary popup shows. */
   apply(ev: ServerEvent): void {
     if (ev.type === 'dict-settings') this.#renderDict(ev);
+    else if (ev.type === 'anki-backfill') this.#backfillProgress(ev);
     else if (ev.type === 'ocr-models') {
       if (ev.error) this.#ocrProgress.textContent = ev.error;
       else if (ev.downloading) {
@@ -200,6 +217,69 @@ export class SettingsPanel {
         );
       } else void this.#refreshOcr();
     } else if (ev.type === 'ocr-engine') void this.#refreshOcr();
+  }
+
+  /** Count what a backfill would change and ask for confirmation: it replaces the glossary of every matching tagged note. */
+  async #backfillPreview(): Promise<void> {
+    this.#backfillBtn.disabled = true;
+    try {
+      const p = ok(
+        await postJson<AnkiBackfillPreview | ErrorResponse>(
+          '/api/anki/backfill/preview',
+          {},
+        ),
+      );
+      const tags = p.tags.map(t => `<b>${esc(t)}</b>`).join(', ');
+      if (p.problem) {
+        this.#backfillText.innerHTML = `<span class="warn">${esc(p.problem)}</span>`;
+        this.#backfillGo.hidden = true;
+      } else {
+        const skipped = p.notFound + p.readingMismatch + p.unreadable;
+        this.#backfillText.innerHTML =
+          `<b>${p.matched}</b> of ${p.notes} notes tagged ${tags} (note type <b>${esc(p.model)}</b>) will get a new glossary` +
+          (skipped
+            ? `; ${skipped} are left alone (${p.notFound} not in your dictionaries, ${p.readingMismatch} with another reading, ${p.unreadable} with no expression).`
+            : '.') +
+          `<br><span class="warn">This replaces what is in the glossary fields of those notes, including anything you edited there. ` +
+          `Close Anki's card browser and make a backup first (File > Export, or copy the collection).</span>`;
+        this.#backfillGo.hidden = p.matched === 0;
+        this.#backfillGo.textContent = `Replace ${p.matched} glossaries`;
+      }
+      this.#backfillGo.disabled = false;
+      this.#backfillCancel.disabled = false;
+      this.#backfillCancel.textContent = 'Cancel';
+      this.#backfillBox.hidden = false;
+    } catch (e) {
+      flash(`Backfill: ${errorMessage(e)}`, true);
+    } finally {
+      this.#backfillBtn.disabled = false;
+    }
+  }
+
+  async #backfillStart(): Promise<void> {
+    this.#backfillGo.disabled = true;
+    this.#backfillCancel.disabled = true;
+    this.#backfillText.textContent = 'Starting…';
+    try {
+      ok(await postJson<object | ErrorResponse>('/api/anki/backfill', {}));
+    } catch (e) {
+      this.#backfillCancel.disabled = false;
+      flash(`Backfill: ${errorMessage(e)}`, true);
+    }
+  }
+
+  #backfillProgress(p: AnkiBackfillProgress): void {
+    if (p.finished || p.error) {
+      this.#backfillCancel.disabled = false;
+      this.#backfillCancel.textContent = 'Close';
+      this.#backfillGo.hidden = true;
+    }
+    this.#backfillBox.hidden = false;
+    this.#backfillText.textContent = p.error
+      ? `Stopped after ${p.updated} updated: ${p.error}`
+      : p.finished
+        ? `Done: ${p.updated} glossaries replaced${p.skipped ? `, ${p.skipped} skipped (no definition found)` : ''}.`
+        : `Replacing glossaries… ${p.done} of ${p.total}`;
   }
 
   #renderDict(s: DictSettings): void {

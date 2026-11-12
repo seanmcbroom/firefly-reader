@@ -422,7 +422,11 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #anki-fields { display: grid; gap: 6px; }
 .subhead:has(+ #anki-fields:empty) { display: none; } /* no note type picked yet: no fields to fill */
 .formfoot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-.formfoot > a { margin-right: auto; }
+.formfoot > a, #anki-backfill { margin-right: auto; }
+.backfill { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--red); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.backfill p { margin: 0 0 6px; }
+.backfill p b { color: var(--ink); }
+.backfill .warn { color: var(--red); }
 /* a step still to take, such as downloading MeikiOCR's models */
 .callout {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px;

@@ -277,8 +277,16 @@
         </datalist>
       </div>
       <div class="formfoot">
+        <button id="anki-backfill" class="btn secondary small" title="Rebuild the {glossary} of cards you already made, from the dictionaries you have now">Backfill glossaries…</button>
         <button id="anki-refresh" class="btn secondary small" title="Check Anki again and reload its decks and note types">Refresh</button>
         <button id="anki-save" class="btn primary small">Save</button>
+      </div>
+      <div id="anki-backfill-box" class="backfill" hidden>
+        <p id="anki-backfill-text"></p>
+        <div class="formfoot">
+          <button id="anki-backfill-cancel" class="btn secondary small">Cancel</button>
+          <button id="anki-backfill-go" class="btn primary small">Replace glossaries</button>
+        </div>
       </div>
     </section>
     <section class="setting">
