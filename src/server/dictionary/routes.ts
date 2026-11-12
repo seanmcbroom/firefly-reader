@@ -169,6 +169,11 @@ export const dictionaryRoutes: Routes = {
     const id = path.basename(url.searchParams.get('id') ?? '');
     if (!dict.items().some(d => d.id === id))
       return json(res, 404, { error: 'not installed' });
+    // Like turning it on or off: a download or load in progress would bring it back, or fail half way.
+    if (dict.isBuilding(id))
+      return json(res, 409, {
+        error: `${id} is still loading. Try again when it is done.`,
+      });
     dict.remove(id);
     json(res, 200, dict.list());
   },
