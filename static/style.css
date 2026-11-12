@@ -42,6 +42,7 @@
      desktop hover layer draws it as Palette.VtHl / VtHlWash in Theme.cs) */
   --vt-hl: #ffe14d;
   --vt-hl-wash: rgba(255, 225, 77, .4);
+  --region-dim: rgba(0, 0, 0, .45); /* the video outside the marked text region (region.ts) */
 }
 
 /* ---------- light: white paper, graphite ink (the default light; Palette.Light in Theme.cs mirrors it) ---------- */

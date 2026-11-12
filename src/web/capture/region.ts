@@ -11,6 +11,10 @@ interface Drag {
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
+/** A colour token from style.css (a canvas can't use var(), but it can take the value). */
+const token = (name: string): string =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
 function normalize({ x0, y0, x1, y1 }: Drag): Region {
   return {
     x: Math.min(x0, x1),
@@ -67,12 +71,12 @@ export class RegionSelector {
       y = r.y * H,
       w = r.w * W,
       h = r.h * H;
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; // dim everything outside the region
+    ctx.fillStyle = token('--region-dim'); // dim everything outside the region
     ctx.fillRect(0, 0, W, y);
     ctx.fillRect(0, y + h, W, H - y - h);
     ctx.fillRect(0, y, x, h);
     ctx.fillRect(x + w, y, W - x - w, h);
-    ctx.strokeStyle = '#ffe14d'; // --vt-hl in style.css (a canvas can't read the token), so it reads on any video
+    ctx.strokeStyle = token('--vt-hl'); // the video highlighter, so it reads on any picture
     ctx.lineWidth = 2 * devicePixelRatio;
     ctx.strokeRect(x, y, w, h);
   }
