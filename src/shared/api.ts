@@ -85,8 +85,18 @@ export const DEFAULT_DICT_SETTINGS: DictSettings = {
   entries: 10,
 };
 
-/** Light, dark, or follow Windows. */
-export type ThemeMode = 'auto' | 'light' | 'cocoa' | 'dark' | 'hanami';
+/**
+ * The themes, in the order the theme button steps through them: Auto (Light or Dark, following Windows), Light, Cocoa, Dark,
+ * Hanami. index.html's pre-paint script and the native palettes (Theme.cs, AppWindow.PageColor) list them too.
+ */
+export const THEME_MODES = [
+  'auto',
+  'light',
+  'cocoa',
+  'dark',
+  'hanami',
+] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
 
 /** Free cursor for games that capture the mouse: only when the game hides it, always while reading, or never. */
 export type FreeCursorMode = 'auto' | 'always' | 'off';

@@ -121,7 +121,7 @@ export class Overlay {
     this.#send({ type: 'hotkeys', hotkeys });
   }
 
-  /** The popup follows the page's theme (light, dark, or auto = Windows' setting). */
+  /** The popup follows the page's theme (auto follows Windows' setting: Light or Dark). */
   setTheme(mode: ThemeMode): void {
     this.#send({ type: 'theme', mode });
   }
