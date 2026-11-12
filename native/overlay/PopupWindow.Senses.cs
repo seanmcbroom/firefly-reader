@@ -10,7 +10,7 @@ using System.Text;
 
 partial class PopupWindow
 {
-    /// <summary>Something clickable, in content coordinates: an add-to-Anki button, a cross-reference, or the back row.</summary>
+    /// <summary>Something clickable, in content coordinates: an add-to-Anki button, a cross-reference, the back row, or a drop-down's title (Entry is its number).</summary>
     class Hit
     {
         public RectangleF R;
@@ -23,7 +23,7 @@ partial class PopupWindow
         }
     }
 
-    const int HitAdd = 0, HitRef = 1, HitBack = 2;
+    const int HitAdd = 0, HitRef = 1, HitBack = 2, HitToggle = 3;
 
     /// <summary>A piece of a flowed paragraph: text in one style, a chip (Fill set), a keyword under the highlighter, or a link.</summary>
     class Run

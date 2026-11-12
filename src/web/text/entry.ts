@@ -4,6 +4,7 @@
 // The native popup (native/overlay/PopupWindow.Senses.cs) draws the same parts; keep the two in step.
 import type {
   DictBadge,
+  DictBlock,
   DictEntry,
   DictExample,
   DictForms,
@@ -136,16 +137,22 @@ function badge(b: DictBadge): string {
   return `<span class="badge${b.cat === 'popular' ? ' pop' : ''}"${b.title ? ` title="${esc(b.title)}"` : ''}>${esc(label)}</span>`;
 }
 
+/** A drop-down (Bunpro's grammar cards): closed until its title is clicked. */
+const block = (b: DictBlock): string =>
+  `<details class="blk"><summary>${esc(b.summary)}</summary><div class="blk-body">${b.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div></details>`;
+
 /** The senses (and forms) of an entry or of one dictionary's section of it. */
 function body(part: {
   glosses: string[];
   senses?: DictSense[];
+  blocks?: DictBlock[];
   forms?: DictForms;
 }): string {
   const senses = part.senses
     ? part.senses.map((s, i) => richSense(s, i + 1))
     : part.glosses.map((g, i) => plainSense(g, i + 1));
-  return `<ol class="senses">${senses.join('')}</ol>${part.forms ? forms(part.forms) : ''}`;
+  const blocks = (part.blocks ?? []).map(block).join('');
+  return `<ol class="senses">${senses.join('')}</ol>${blocks}${part.forms ? forms(part.forms) : ''}`;
 }
 
 /** The headword with its reading above it: over each kanji run when the server split it, else over the whole word. */

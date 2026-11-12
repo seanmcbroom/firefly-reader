@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
-import type { DictForms } from '../../shared/api.ts';
+import type { DictBlock, DictForms } from '../../shared/api.ts';
 import {
   isNode,
+  kids,
   parseStructured,
   tidy,
   type ContentNode,
@@ -62,6 +63,8 @@ export interface CachedEntry {
   q?: number;
   b?: string[];
   k?: [number, number];
+  /** Drop-downs (`<details>`) taken out of the gloss lines, for a dictionary without Jitendex's structure (Bunpro). */
+  d?: DictBlock[];
 }
 
 const BLOCK_TAGS = new Set([
@@ -87,8 +90,8 @@ const SKIP_CONTENT = new Set([
 ]);
 // 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
 // 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/;
-// 8: each line's place in the zip (`k`); 9: pitch accent banks (term_meta_bank, pitch.json)
-export const CACHE_VERSION = 9;
+// 8: each line's place in the zip (`k`); 9: pitch accent banks (term_meta_bank, pitch.json); 10: drop-downs (`d`)
+export const CACHE_VERSION = 10;
 
 /** Pitch accent rows of a dictionary (pitch.json): term -> [reading, downstep positions] for each reading. */
 export type PitchTable = Record<string, [string, number[]][]>;
@@ -111,6 +114,31 @@ function flattenGloss(g: Gloss): string[] {
   if (g.type === 'text') return [g.text];
   if (g.type === 'structured-content') return [tidy(flattenContent(g.content))];
   return [];
+}
+
+/**
+ * Takes the `<details>` out of structured content into `blocks` (its `<summary>` is the title, the rest its lines) and returns
+ * what is left. A `<details>` inside one is flattened into the body.
+ */
+function takeBlocks(
+  node: ContentNode | undefined,
+  blocks: DictBlock[],
+): ContentNode {
+  if (node == null || typeof node === 'string') return node ?? '';
+  if (Array.isArray(node)) return node.map(n => takeBlocks(n, blocks));
+  if (node.tag !== 'details') {
+    if (node.content === undefined) return node;
+    return { ...node, content: takeBlocks(node.content, blocks) };
+  }
+  const parts = kids(node);
+  const head = parts.find(p => isNode(p) && p.tag === 'summary');
+  const summary = tidy(flattenContent(head)).replace(/\s+/g, ' ').trim();
+  const lines = tidy(flattenContent(parts.filter(p => p !== head)))
+    .split('\n')
+    .map(tidy)
+    .filter(Boolean);
+  if (lines.length) blocks.push({ summary: summary || 'Details', lines });
+  return '';
 }
 
 /** The first link's href in structured content, e.g. "?query=悪どい&primary_reading=あくどい". */
@@ -303,20 +331,26 @@ export function buildCache(
       else {
         const sn: StoredSense[] = [];
         const lines: string[] = [];
+        const blocks: DictBlock[] = [];
         let fm: DictForms | undefined;
         for (const g of glosses) {
-          const parsed =
+          const structured =
             typeof g === 'object' &&
             !Array.isArray(g) &&
-            g.type === 'structured-content'
-              ? parseStructured(g.content, ctx)
-              : null;
+            g.type === 'structured-content';
+          const parsed = structured ? parseStructured(g.content, ctx) : null;
           if (parsed) {
             sn.push(...parsed.sn);
             fm ??= parsed.fm;
-          } else lines.push(...flattenGloss(g).map(tidy).filter(Boolean));
+          } else {
+            const rest: Gloss = structured
+              ? { ...g, content: takeBlocks(g.content, blocks) }
+              : g;
+            lines.push(...flattenGloss(rest).map(tidy).filter(Boolean));
+          }
         }
         if (lines.length) entry.g = lines;
+        if (blocks.length) entry.d = blocks;
         if (sn.length) {
           entry.x = fm ? { sn, fm } : { sn };
           if (seq) entry.q = seq;

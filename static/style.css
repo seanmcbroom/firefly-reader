@@ -533,6 +533,13 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .sense .n { color: var(--muted); }
 #popup .sense .body { min-width: 0; }
 #popup .sense .gloss { white-space: pre-wrap; }
+#popup .blk { margin: 5px 0 2px; border: 1px solid var(--hair); border-left: 2px solid var(--box-info); }
+#popup .blk > summary { cursor: pointer; padding: 3px 8px; font: 500 12.5px/1.5 var(--ui); color: var(--box-info); list-style: none; }
+#popup .blk > summary::-webkit-details-marker { display: none; }
+#popup .blk > summary::before { content: "\25B8"; display: inline-block; width: 1em; }
+#popup .blk[open] > summary::before { content: "\25BE"; }
+#popup .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+#popup .blk-body p { margin: 3px 0; white-space: pre-wrap; }
 #popup .gloss .tag { margin-right: 6px; vertical-align: 1px; }
 #popup .x { margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box-info); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
 #popup .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box-info); }

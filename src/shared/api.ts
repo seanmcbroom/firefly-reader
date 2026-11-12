@@ -279,6 +279,8 @@ export interface DictEntry {
   sections?: DictSection[];
   /** Jitendex's structure: what the popups draw instead of `glosses` when present. */
   senses?: DictSense[];
+  /** Drop-downs (`<details>`) of a dictionary without Jitendex's structure, e.g. Bunpro; `glosses` holds the rest of the row. */
+  blocks?: DictBlock[];
   /** Spelling and reading variants (Jitendex's "forms"). */
   forms?: DictForms;
   /** The JMdict entry number, for a link to its page. */
@@ -298,11 +300,18 @@ export interface DictEntry {
   src?: string[];
 }
 
+/** A drop-down: a title that opens to some lines of text. Shown closed. */
+export interface DictBlock {
+  summary: string;
+  lines: string[];
+}
+
 /** One dictionary's part of a merged entry. */
 export interface DictSection {
   dict: string;
   glosses: string[];
   senses?: DictSense[];
+  blocks?: DictBlock[];
   forms?: DictForms;
   src?: string[];
 }

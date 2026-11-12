@@ -52,6 +52,8 @@ partial class PopupWindow : LayeredForm
     /// <summary>Show an add-to-Anki button on each entry.</summary>
     public bool AddEnabled;
     int[] addState = new int[0];
+    HashSet<int> openBlocks = new HashSet<int>(); // the drop-downs that are open, by their order in the content
+    int blockSeq; // numbers the drop-downs as a pass paints them
     string[] addError = new string[0];
     int popupMaxH;
     // Settings > Dictionary popup: the whole popup scaled (text size), its width, and how much of the screen it may take.
@@ -80,6 +82,7 @@ partial class PopupWindow : LayeredForm
             if (h.Kind == HitAdd && h.Entry < addState.Length && addState[h.Entry] == CanAdd && OnAdd != null) OnAdd(h.Entry);
             else if (h.Kind == HitRef && OnRef != null) OnRef(h.Term, h.Reading ?? "");
             else if (h.Kind == HitBack && OnBack != null) OnBack();
+            else if (h.Kind == HitToggle) { if (!openBlocks.Remove(h.Entry)) openBlocks.Add(h.Entry); Relayout(); }
         };
         MouseWheel += delegate (object s, MouseEventArgs e) { ScrollBy(-e.Delta / 120.0f * 48 * u); };
     }
@@ -164,6 +167,7 @@ partial class PopupWindow : LayeredForm
         cardW = (int)Math.Min(screen.Width - 16, Math.Max(400, Math.Min(560, screen.Width / u * 0.28)) * u * widthK);
         MakeFonts();
         addState = new int[entries.Count]; // a fresh lookup: every button starts as CanAdd
+        openBlocks.Clear();
         addError = new string[entries.Count];
         ClearSelection();
         contentH = MeasureContent();
@@ -333,6 +337,7 @@ partial class PopupWindow : LayeredForm
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 7 * u;
         hits.Clear();
+        blockSeq = 0;
         recording = draw;
         if (draw) textRuns.Clear();
         using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
@@ -468,7 +473,62 @@ partial class PopupWindow : LayeredForm
             return PaintRichSenses(g, senses, forms as Dictionary<string, object>, y, pad, inner, draw);
         }
         object[] gl = Dict.Arr(part, "glosses");
-        return gl != null ? PaintSenses(g, gl, y, pad, inner, draw, muted, ink2) : y;
+        if (gl != null) y = PaintSenses(g, gl, y, pad, inner, draw, muted, ink2);
+        object[] blocks = Dict.Arr(part, "blocks");
+        return blocks != null ? PaintBlocks(g, blocks, y, pad, inner, draw, ink2) : y;
+    }
+
+    /// <summary>Drop-downs (a dictionary's collapsible cards, e.g. Bunpro): a titled row that opens to its lines when clicked.</summary>
+    float PaintBlocks(Graphics g, object[] blocks, float y, float pad, float inner, bool draw, Brush ink2)
+    {
+        foreach (object bo in blocks)
+        {
+            var b = bo as Dictionary<string, object>;
+            if (b == null) continue;
+            int id = blockSeq++;
+            bool open = openBlocks.Contains(id);
+            bool hot = hover != null && hover.Kind == HitToggle && hover.Entry == id;
+            float rowH = 22 * u;
+            y += 5 * u;
+            var row = new RectangleF(pad, y, inner, rowH);
+            hits.Add(new Hit { R = row, Kind = HitToggle, Entry = id });
+            float bodyH = 0;
+            var lines = new List<string>();
+            var heights = new List<float>();
+            if (open)
+            {
+                object[] ls = Dict.Arr(b, "lines");
+                if (ls != null)
+                    foreach (object lo in ls)
+                    {
+                        string line = lo == null ? "" : lo.ToString();
+                        float h = g.MeasureString(line, fSmall, (int)(inner - 16 * u), sfWrap).Height + 3 * u;
+                        lines.Add(line);
+                        heights.Add(h);
+                        bodyH += h;
+                    }
+                bodyH += 6 * u;
+            }
+            if (draw)
+            {
+                using (var edge = new Pen(pal.Hair, 1)) g.DrawRectangle(edge, row.X, row.Y, row.Width, rowH + bodyH);
+                using (var bar = new SolidBrush(pal.BoxInfo)) g.FillRectangle(bar, row.X, row.Y, 2 * u, rowH + bodyH);
+                if (hot) using (var tint = new SolidBrush(pal.HlSoft)) g.FillRectangle(tint, row.X + 2 * u, row.Y + 1, row.Width - 2 * u - 1, rowH - 1);
+                using (var label = new SolidBrush(pal.BoxInfo))
+                {
+                    g.DrawString(open ? "▾" : "▸", fSmall, label, row.X + 8 * u, row.Y + 3 * u, sfLine);
+                    Txt(g, Dict.Str(b, "summary"), fSmallBold, label, row.X + 24 * u, row.Y + 3 * u, sfLine);
+                }
+            }
+            float by = row.Y + rowH + 3 * u;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (draw) Txt(g, lines[i], fSmall, ink2, new RectangleF(pad + 8 * u, by, inner - 16 * u, heights[i]), sfWrap);
+                by += heights[i];
+            }
+            y += rowH + bodyH;
+        }
+        return y + 2 * u;
     }
 
     /// <summary>The band that opens one dictionary's part of a merged entry: a tinted strip with an ink bar and the dictionary's name.</summary>

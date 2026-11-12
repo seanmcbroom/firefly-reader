@@ -564,6 +564,7 @@ function toEntry(
     dict: src.title,
     ...(reasons.length ? { reasons } : {}),
     ...(senses ? { senses } : {}),
+    ...(e.d ? { blocks: e.d } : {}),
     ...(e.x?.fm ? { forms: e.x.fm } : {}),
     ...(e.q ? { seq: e.q } : {}),
     ...(badges.length ? { badges } : {}),

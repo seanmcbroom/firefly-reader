@@ -11,6 +11,7 @@ const sectionOf = (e: DictEntry | DictSection): DictSection => ({
   dict: e.dict,
   glosses: e.glosses,
   ...(e.senses ? { senses: e.senses } : {}),
+  ...(e.blocks ? { blocks: e.blocks } : {}),
   ...(e.forms ? { forms: e.forms } : {}),
   ...(e.src ? { src: e.src } : {}),
 });
@@ -28,6 +29,7 @@ function addSection(group: Group, part: DictSection, seq?: number): void {
     ...part.glosses.filter(g => !same.glosses.includes(g)),
   ];
   if (part.senses) same.senses = [...(same.senses ?? []), ...part.senses];
+  if (part.blocks) same.blocks = [...(same.blocks ?? []), ...part.blocks];
   same.forms ??= part.forms;
   if (part.src) same.src = [...(same.src ?? []), ...part.src];
 }
@@ -90,6 +92,7 @@ export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
       ...rest,
       glosses,
       ...(only?.senses ? { senses: only.senses } : {}),
+      ...(only?.blocks ? { blocks: only.blocks } : {}),
       ...(only?.forms ? { forms: only.forms } : {}),
       ...src,
     };
