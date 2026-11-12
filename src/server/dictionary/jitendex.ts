@@ -416,7 +416,7 @@ export function plainGlosses(senses: DictSense[]): string[] {
   });
 }
 
-/** Leave out what the popups are set not to show: example sentences, the forms section. */
+/** Leave out what the popups are set not to show: example sentences, the forms section, furigana, pitch accent. */
 export function trimForDisplay(
   entries: DictEntry[],
   show: DictSettings,

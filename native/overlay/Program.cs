@@ -8,17 +8,19 @@
 // hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
-// Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs and PopupWindow.Senses.cs).
+// Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs, PopupWindow.Senses.cs,
+// PopupWindow.Pitch.cs and PopupWindow.Select.cs).
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
-//   -> server: {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
+//   -> server: {type:"ready"} (at start; the server ignores it)
+//              {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
 //              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
 //              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
-//              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
 using System;
 using System.Collections.Generic;

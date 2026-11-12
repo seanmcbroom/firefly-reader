@@ -101,7 +101,10 @@ export type ThemeMode = (typeof THEME_MODES)[number];
 /** Free cursor for games that capture the mouse: only when the game hides it, always while reading, or never. */
 export type FreeCursorMode = 'auto' | 'always' | 'off';
 
-/** Key combos like "F8" or "Ctrl+Shift+F8": modifiers (Ctrl, Alt, Shift) first, then a KeyboardEvent.code name. */
+/**
+ * Key combos like "Alt+Q" or "Ctrl+Shift+F8": modifiers (Ctrl, Alt, Shift) first, then the key's KeyboardEvent.code with "Key"
+ * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo).
+ */
 export interface Hotkeys {
   ocr: string;
   describe: string;

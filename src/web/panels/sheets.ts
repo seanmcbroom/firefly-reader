@@ -1,4 +1,4 @@
-// The app bar's sheets (Dictionaries, Settings, Hotkeys): one open at a time, closed by a click outside or Esc.
+// The app bar's sheets (Dictionaries, Settings, Hotkeys, Credits): one open at a time, closed by a click outside or Esc.
 
 interface Sheet {
   opener: HTMLElement;
