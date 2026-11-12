@@ -1,6 +1,6 @@
-// Minimal PNG and BMP decoders (no dependencies; zlib is built in). Enough for what the app produces itself:
-// the page sends canvas PNGs (8-bit RGB/RGBA); the Desktop helper hands over raw 8-bit grayscale pixels (grayRaster), and
-// older helpers send 8-bit grayscale or 24-bit BMPs.
+// Images for the OCR engines, with no dependencies (zlib is built in). Enough for what the app produces itself: the page
+// sends canvas PNGs (8-bit RGB/RGBA, decodePng); the Desktop helper hands over raw 8-bit grayscale pixels (grayRaster). The
+// Windows OCR worker is given a gray BMP (encodeGrayBmp).
 import zlib from 'node:zlib';
 
 /** Pixels row by row from the top: RGBA (`channels` 4) or one gray byte per pixel (`channels` 1). */
@@ -65,49 +65,7 @@ export function encodeGrayBmp(img: Raster): Buffer {
 export function decodeImage(buf: Buffer): Raster {
   if (buf.length > 8 && buf.readUInt32BE(0) === 0x89504e47)
     return decodePng(buf);
-  if (buf[0] === 0x42 && buf[1] === 0x4d) return decodeBmp(buf);
-  throw new Error('Unsupported image format (expected PNG or BMP)');
-}
-
-function decodeBmp(buf: Buffer): Raster {
-  const offset = buf.readUInt32LE(10);
-  const dib = buf.readUInt32LE(14);
-  const width = buf.readInt32LE(18);
-  const rawHeight = buf.readInt32LE(22);
-  const height = Math.abs(rawHeight);
-  const topDown = rawHeight < 0;
-  const bpp = buf.readUInt16LE(28);
-  if (buf.readUInt32LE(30) !== 0)
-    throw new Error('Compressed BMP is not supported');
-  if (bpp !== 8 && bpp !== 24 && bpp !== 32)
-    throw new Error(`Unsupported BMP depth (${bpp} bit)`);
-  const palette: number[] = [];
-  if (bpp === 8) {
-    const colors = buf.readUInt32LE(46) || 256;
-    for (let i = 0; i < colors; i++)
-      palette.push(buf.readUInt32LE(14 + dib + i * 4)); // 0x00RRGGBB (little endian BGRA)
-  }
-  const stride = ((width * bpp + 31) >> 5) << 2;
-  const data = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    const row = offset + (topDown ? y : height - 1 - y) * stride;
-    for (let x = 0; x < width; x++) {
-      const o = (y * width + x) * 4;
-      if (bpp === 8) {
-        const c = palette[buf[row + x] ?? 0] ?? 0;
-        data[o] = (c >> 16) & 255;
-        data[o + 1] = (c >> 8) & 255;
-        data[o + 2] = c & 255;
-      } else {
-        const i = row + x * (bpp / 8);
-        data[o] = buf[i + 2] ?? 0;
-        data[o + 1] = buf[i + 1] ?? 0;
-        data[o + 2] = buf[i] ?? 0;
-      }
-      data[o + 3] = 255;
-    }
-  }
-  return { width, height, data, channels: 4 };
+  throw new Error('Unsupported image format (expected PNG)');
 }
 
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };

@@ -14,7 +14,7 @@ export interface OcrEngine {
   start(): void;
   stop(): void;
   /**
-   * `image` is the file bytes (PNG or BMP), the same bytes base64-encoded, or pixels already decoded (the Desktop helper's
+   * `image` is the file bytes (a PNG from the page), the same bytes base64-encoded, or pixels already decoded (the Desktop helper's
    * grayscale frame). An engine that can stop part way (MeikiOCR, between batches) answers CANCELLED once `signal` aborts.
    */
   recognize(

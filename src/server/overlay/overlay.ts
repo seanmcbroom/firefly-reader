@@ -179,12 +179,9 @@ export class Overlay {
     const { ocr, dict, events, config, lookups, anki, apiKey } = this.#deps;
     switch (m.type) {
       case 'ocr': {
-        let image: string | Raster;
+        let image: Raster;
         try {
-          image =
-            typeof m.raw === 'string'
-              ? await readFrame(m.raw, Number(m.w), Number(m.h))
-              : String(m.img); // `img`: an older helper's BMP
+          image = await readFrame(String(m.raw), Number(m.w), Number(m.h));
         } catch (e) {
           this.#send({
             type: 'toast',
