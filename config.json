@@ -38,16 +38,16 @@
     ],
     "allowDuplicates": true
   },
-  "theme": "auto",
+  "theme": "dark",
   "freeCursor": "auto",
   "readHeight": 0,
   "ocrDevice": "gpu",
   "dictionary": {
-    "examples": false,
-    "forms": false,
+    "examples": true,
+    "forms": true,
     "furigana": true,
     "pitch": true,
-    "textSize": 130,
+    "textSize": 115,
     "width": "normal",
     "maxHeight": 40,
     "entries": 10
@@ -58,11 +58,19 @@
       "enabled": true
     },
     {
-      "id": "gg5.zip",
+      "id": "gg5-examples-dropdown.zip",
       "enabled": true
     },
     {
       "id": "[JA-JA] sankoku8.zip",
+      "enabled": true
+    },
+    {
+      "id": "Pitch__三省堂国語辞典第八版.zip",
+      "enabled": true
+    },
+    {
+      "id": "bunpro-grammar-reference.zip",
       "enabled": true
     }
   ]
