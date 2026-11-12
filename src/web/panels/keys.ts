@@ -1,11 +1,17 @@
 // Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
 import {
   DEFAULT_HOTKEYS,
-  isError,
   type ErrorResponse,
   type Hotkeys,
 } from '../../shared/api.ts';
-import { errorMessage, esc, flash, getJson, postJson } from '../lib/util.ts';
+import {
+  errorMessage,
+  esc,
+  flash,
+  getJson,
+  ok,
+  postJson,
+} from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
@@ -127,9 +133,13 @@ export class Keybinds {
   }
 
   async #save(next: Hotkeys): Promise<void> {
-    const out = await postJson<Hotkeys | ErrorResponse>('/api/hotkeys', next);
-    if (isError(out)) flash(out.error, true);
-    else this.binds = out;
+    try {
+      this.binds = ok(
+        await postJson<Hotkeys | ErrorResponse>('/api/hotkeys', next),
+      );
+    } catch (e) {
+      flash(errorMessage(e), true); // e.g. "Each action needs a different key."
+    }
     this.#render();
     this.onChange?.();
   }
