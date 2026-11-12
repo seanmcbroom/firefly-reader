@@ -20,7 +20,6 @@
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"light|dark|auto"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
-//              {type:"seenCount",term,reading,count} (a "seen" was counted: the open popup updates its count)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -142,7 +141,6 @@ static partial class Program
             case "ankiConfig": ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn; break;
             case "ankiChecked": OnAnkiChecked(m); break;
             case "ankiResult": OnAnkiResult(m); break;
-            case "seenCount": OnSeenCount(m); break;
         }
     }
 

@@ -221,12 +221,6 @@ static partial class Program
     // ---- lookup history ----
     static void StopSeen() { seenTimer.Stop(); seenEntry = null; }
 
-    /// <summary>The server counted a lookup: update the open popup's "Looked up" count for that word.</summary>
-    static void OnSeenCount(Dictionary<string, object> m)
-    {
-        popup.SetSeen(Dict.Str(m, "term"), Dict.Str(m, "reading"), I(m["count"]));
-    }
-
     /// <summary>
     /// The popup for this word stayed up for the dwell time: count it. Releasing the key does not cancel it (the popup is pinned
     /// and you are reading it); a new hover, a new read or dismissing the popup does (StopSeen).

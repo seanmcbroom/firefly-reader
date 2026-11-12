@@ -1,4 +1,4 @@
-// How a looked-up word is shown in lists and popups: its count ("3×") and the headword with its reading above it.
+// How a looked-up word is shown: its count in the Lookups tab ("3×") and the headword with its reading above it.
 import { esc } from './util.ts';
 
 export function lookupCount(n: number): string {

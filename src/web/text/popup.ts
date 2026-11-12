@@ -115,11 +115,6 @@ export class DictionaryPopup {
     this.hide();
   }
 
-  /** Drop cached lookups without closing the popup (their "looked up N times" is out of date). */
-  refresh(): void {
-    this.#cache.clear();
-  }
-
   hide(): void {
     clearTimeout(this.#seenTimer);
     this.#popup.hidden = true;
