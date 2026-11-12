@@ -4,8 +4,9 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is an optional dependency, loaded only when this engine is used. The two models (LGPL-3.0) live in
-// models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them if missing.
+// onnxruntime-node is loaded only when this engine is used (and the server still runs without it). The two models (LGPL-3.0)
+// live in models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them
+// if missing.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -23,7 +24,7 @@ export const MEIKI_FILES = {
   recognize: 'recognize.onnx',
 } as const;
 
-// The slice of onnxruntime-node's API this file uses (typed locally so the package stays optional).
+// The slice of onnxruntime-node's API this file uses (typed locally: it is imported by name, at run time, only when needed).
 interface OrtTensor {
   data: ArrayLike<number | bigint>;
   dims: readonly number[];
@@ -156,7 +157,7 @@ function infer(
 }
 
 let runtime: Promise<OrtModule | null> | null = null;
-/** Is onnxruntime-node installed? (It is an optional dependency.) Only a success is remembered, so installing it later is noticed. */
+/** Is onnxruntime-node installed? (A checkout may lack it.) Only a success is remembered, so installing it later is noticed. */
 export async function meikiRuntime(): Promise<OrtModule | null> {
   const name = 'onnxruntime-node';
   runtime ??= import(name)
@@ -345,7 +346,7 @@ export class MeikiOcr implements OcrEngine {
     const ort = await meikiRuntime();
     if (!ort)
       throw new Error(
-        'onnxruntime-node is not installed. Run "npm install" to add the optional MeikiOCR runtime.',
+        'onnxruntime-node is not installed. Run "npm install" to add the MeikiOCR runtime.',
       );
     if (device === 'gpu') {
       try {
