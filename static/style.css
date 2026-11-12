@@ -1,6 +1,8 @@
-/* Yomiberry: a study desk. Warm paper and cocoa ink, a brick-red pen for marks, a honey highlighter for the word you are on.
-   Noto Serif JP for headings and Japanese text. Square-ish (2px) corners, hairline ink borders, no blurred shadows. Every colour is a token; light and dark are two sets.
-   The dark set is written twice (explicit and for Auto under prefers-color-scheme): keep them identical. */
+/* Yomiberry: a study desk. Paper and ink, a red pen for marks, a highlighter for the word you are on.
+   Noto Serif JP for headings and Japanese text. Square-ish (2px) corners, hairline ink borders, no blurred shadows.
+   Every colour is a token, one set per theme: Light (the default and Auto's light side), Cocoa, Dark and Hanami. The native
+   popup's palettes (native/overlay/Theme.cs) mirror them. The dark set is written twice (explicit and for Auto under
+   prefers-color-scheme): keep them identical. */
 
 @font-face {
   font-family: "Noto Serif JP";
@@ -106,7 +108,7 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
-  --berry: #97aef0; /* the mark: a blueberry seen from above (the same in both themes, like the icon) */
+  --berry: #97aef0; /* the mark: a blueberry seen from above (the same in every theme, like the icon) */
   --berry-core: #6b81c4;
   --calyx: #1c2440;
   --mark-shadow: rgba(58, 40, 30, .28);
@@ -220,11 +222,11 @@
     --berry-core: #6b81c4;
     --calyx: #141a30;
     --mark-shadow: rgba(236, 230, 221, .14);
-  --box-info: #9bc27a;
-  --box-note: #d9b25a;
-  --box-origin: #c99bd0;
-  --box-see: #8fa6e0;
-  --box-antonym: #e0a39a;
+    --box-info: #9bc27a;
+    --box-note: #d9b25a;
+    --box-origin: #c99bd0;
+    --box-see: #8fa6e0;
+    --box-antonym: #e0a39a;
   }
 }
 
