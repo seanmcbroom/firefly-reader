@@ -62,6 +62,8 @@ export class DictionaryPopup {
   ankiEnabled = false;
   /** Screenshot for a card (base64 JPEG), given the block the word was in; undefined for text with no picture (old lines). */
   screenshot: ((block: HTMLElement) => string | undefined) | null = null;
+  /** The game's audio for a card ({sentence-audio}, base64 WAV), given the block; undefined when there is none. */
+  clip: ((block: HTMLElement) => Promise<string | undefined>) | null = null;
 
   readonly #popup: HTMLElement;
   readonly #cache = new Map<string, Promise<LookupResponse>>();
@@ -344,6 +346,8 @@ export class DictionaryPopup {
     };
     const image = ctx && this.screenshot?.(ctx.block);
     if (image) card.image = image;
+    const audio = ctx ? await this.clip?.(ctx.block) : undefined; // a read by hand: up to 3 s, for the end of its line
+    if (audio) card.audio = audio;
     const say = (text: string, warn: boolean): void => {
       if (!err) return;
       err.textContent = text;

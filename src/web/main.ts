@@ -1,5 +1,5 @@
 // Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
-import type { ServerEvent } from '../shared/api.ts';
+import type { AnkiState, ServerEvent } from '../shared/api.ts';
 import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
@@ -7,6 +7,8 @@ import { Tabs } from './app/tabs.ts';
 import { ThemeSwitch } from './app/theme.ts';
 import { windowButtons } from './app/window.ts';
 import { Capture, DESKTOP_SOURCE } from './capture/capture.ts';
+import { CardClips } from './capture/clips.ts';
+import { GameAudio } from './capture/game-audio.ts';
 import { RegionSelector } from './capture/region.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
 import { initTips } from './lib/tip.ts';
@@ -28,6 +30,8 @@ const btnAuto = $<HTMLButtonElement>('#btn-auto');
 const btnFs = $<HTMLButtonElement>('#btn-fs');
 
 const capture = new Capture(video);
+const gameAudio = new GameAudio();
+const clips = new CardClips(gameAudio);
 const regions = new RegionSelector(
   $<HTMLCanvasElement>('#overlay'),
   $('#stage-hint'),
@@ -44,9 +48,6 @@ windowButtons($('#caption'));
 initTips();
 const settings = new SettingsPanel();
 new AboutPanel();
-settings.onSaved = configured => {
-  popup.ankiEnabled = configured;
-};
 const status = new StatusBar($('#status'), popup, dicts);
 settings.onApiKeyChanged = () => {
   void status.refresh();
@@ -61,8 +62,21 @@ const reader = new Reader({
   videoText,
   popup,
   status,
+  gameAudio,
+  clips,
   buttons: { ocr: btnOcr, describe: btnDescribe, auto: btnAuto },
 });
+/** The Anki state (status, a server event, Settings saved): add buttons, and recording for card clips. */
+const applyAnki = (s: AnkiState): void => {
+  popup.ankiEnabled = s.configured;
+  reader.clipOn = s.clip;
+};
+settings.onSaved = applyAnki;
+status.onAnki = applyAnki;
+gameAudio.onProblem = problem => {
+  settings.setAudioProblem(problem);
+  if (problem) flash(problem, true);
+};
 const sources = new Sources({
   select: $<HTMLSelectElement>('#source'),
   capture,
@@ -80,7 +94,7 @@ new EventSource('/api/events').addEventListener(
     const ev = JSON.parse(m.data) as ServerEvent;
     if (lookups.apply(ev)) return;
     if (ev.type === 'scene') scene.show(ev.text);
-    else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
+    else if (ev.type === 'anki') applyAnki(ev);
     else if (ev.type === 'anki-backfill') settings.apply(ev);
     else if (ev.type === 'dict-settings') {
       settings.apply(ev);

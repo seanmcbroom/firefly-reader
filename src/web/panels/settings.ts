@@ -7,6 +7,7 @@ import {
   type AnkiBackfillProgress,
   type AnkiConfig,
   type AnkiSettingsResponse,
+  type AnkiState,
   type AnkiStatusResponse,
   type ApiKeyResponse,
   type DictSettings,
@@ -74,8 +75,8 @@ function suggest(field: string): string {
 }
 
 export class SettingsPanel {
-  /** Called after Anki settings are saved, with whether add buttons should now show. */
-  onSaved: ((configured: boolean) => void) | null = null;
+  /** Called after Anki settings are saved, with whether add buttons should now show and card clips be recorded. */
+  onSaved: ((state: AnkiState) => void) | null = null;
   /** Called after the Claude API key is saved or removed (the scene description UI shows or hides with it). */
   onApiKeyChanged: (() => void) | null = null;
 
@@ -98,6 +99,8 @@ export class SettingsPanel {
   #ankiStatus: AnkiStatusResponse | null = null;
   /** A Claude API key is saved or set in Windows (card translations need one). */
   #hasKey = false;
+  /** Why the capture card's audio isn't recorded for {sentence-audio}, or ''. */
+  #audioProblem = '';
   readonly #ocrEngine = $<HTMLSelectElement>('#ocr-engine');
   readonly #ocrDevice = $<HTMLSelectElement>('#ocr-device');
   readonly #ocrDeviceRow = $('#ocr-device-row');
@@ -565,7 +568,16 @@ export class SettingsPanel {
     this.#ankiForm.hidden = this.#ankiSave.hidden = !s.connected;
   }
 
-  /** The Anki note: why Anki can't be reached, or a saved field that can't be filled (a translation without a Claude key). */
+  /** The capture card's audio can't be recorded for card clips (why), or can again (''). */
+  setAudioProblem(problem: string): void {
+    this.#audioProblem = problem;
+    this.#renderAnkiNote();
+  }
+
+  /**
+   * The Anki note: why Anki can't be reached, or what a saved field won't get (a translation without a Claude key, the game
+   * audio of a capture card whose audio input wasn't found).
+   */
   #renderAnkiNote(): void {
     const s = this.#ankiStatus;
     if (!s) return;
@@ -576,13 +588,13 @@ export class SettingsPanel {
     const translates = Object.values(this.#config?.fields ?? {}).some(t =>
       t.includes('{sentence-translation}'),
     );
-    setNote(
-      this.#state,
+    const notes = [
       translates && !this.#hasKey
         ? '{sentence-translation} stays empty until you add a Claude API key (below).'
         : '',
-      'warn',
-    );
+      this.#audioProblem,
+    ];
+    setNote(this.#state, notes.filter(Boolean).join(' '), 'warn');
   }
 
   #fill(
@@ -656,7 +668,7 @@ export class SettingsPanel {
           ? 'Anki settings saved. Entries now have a + button.'
           : 'Anki settings saved. Pick a deck, a note type and at least one field to turn on the + button.',
       );
-      this.onSaved?.(out.configured);
+      this.onSaved?.(out);
     } catch (e) {
       flash(`Could not save: ${errorMessage(e)}`, true);
     }

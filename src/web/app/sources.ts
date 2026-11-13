@@ -81,6 +81,7 @@ export class Sources {
       document.body.classList.toggle('desktop-mode', !camera); // swaps the stage for the Desktop hint, hides camera-only controls
       if (!camera && document.fullscreenElement) void document.exitFullscreen();
       reader.syncAuto();
+      reader.syncAudio(); // a capture card's audio is recorded for card clips; Desktop mode's helper records its own
       tabs.show(camera ? tabs.cameraTab : 'lookups'); // Desktop reads whole screens, so Lines would only collect noise
     } catch (e) {
       flash(`Could not open source: ${errorMessage(e)}`, true);

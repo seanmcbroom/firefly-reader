@@ -1,4 +1,5 @@
-// Capture-card actions: read the text region (by hand or auto-read) and describe the scene.
+// Capture-card actions: read the text region (by hand or auto-read) and describe the scene. Also starts and stops the
+// recording of the capture card's audio for card clips, and marks each read's clip.
 import type {
   DescribeRequest,
   DescribeResponse,
@@ -10,6 +11,8 @@ import {
   canvasToBlob,
   type Capture,
 } from '../capture/capture.ts';
+import type { CardClips } from '../capture/clips.ts';
+import type { GameAudio } from '../capture/game-audio.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
 import {
@@ -53,6 +56,9 @@ export interface ReaderDeps {
   videoText: VideoTextLayer;
   popup: DictionaryPopup;
   status: StatusBar;
+  /** The capture card's audio, and the clip of each read a card gets ({sentence-audio}). */
+  gameAudio: GameAudio;
+  clips: CardClips;
   buttons: {
     ocr: HTMLButtonElement;
     describe: HTMLButtonElement;
@@ -67,32 +73,54 @@ export class Reader {
   #busyDescribe = false;
   #lastFrame: HTMLCanvasElement | null = null;
   #autoPref = store.get<boolean>(AUTO_KEY, false);
+  /** A card field uses {sentence-audio}: record the capture card's audio while one is open. */
+  #clipOn = false;
 
   constructor(deps: ReaderDeps) {
     this.#d = deps;
-    const { video, capture, regions, videoText, popup } = deps;
+    const { video, capture, regions, videoText, popup, clips } = deps;
     this.auto = new AutoOcr(video, {
       region: () => regions.region,
       thumbnail: r => capture.thumbnail(r),
       onChanging: () => {
         videoText.clear();
         popup.hide();
+        clips.lineChanging();
       },
       onSettled: () => this.read(true),
     });
-    // Card screenshots exist for text read from the video (not for old lines in the Lines pane).
+    // Card screenshots and clips exist for text read from the video (not for old lines in the Lines pane).
     popup.screenshot = block =>
       block.closest('#video-text') && this.#lastFrame
         ? this.#lastFrame
             .toDataURL('image/jpeg', CARD_JPEG_QUALITY)
             .split(',')[1]
         : undefined;
+    popup.clip = block =>
+      block.closest('#video-text') ? clips.wav() : Promise.resolve(undefined);
+  }
+
+  /** Whether a card field uses {sentence-audio} (the server's Anki state). */
+  set clipOn(on: boolean) {
+    this.#clipOn = on;
+    this.syncAudio();
+  }
+
+  /** Record the capture card's audio only while one is open and a card can use it. */
+  syncAudio(): void {
+    const { capture, gameAudio } = this.#d;
+    const camera =
+      capture.source !== null && capture.source !== DESKTOP_SOURCE
+        ? capture.source
+        : null;
+    void gameAudio.set(this.#clipOn ? camera : null);
   }
 
   /** Read the saved region. `quiet` (auto OCR) skips the "no text" / "same text" messages and the busy button state. */
   async read(quiet = false): Promise<void> {
     if (this.#busyOcr) return;
-    const { capture, regions, videoText, history, status, buttons } = this.#d;
+    const { capture, regions, videoText, history, status, buttons, clips } =
+      this.#d;
     const region = regions.region;
     if (!region) {
       if (!quiet)
@@ -108,6 +136,7 @@ export class Reader {
     const generation = this.auto.generation;
     try {
       const t0 = performance.now();
+      const at = clips.now(); // the card clip is fitted around this moment
       const canvas = capture.grab({
         crop: region,
         minHeight: quiet ? AUTO_MIN_HEIGHT : MANUAL_MIN_HEIGHT,
@@ -131,7 +160,10 @@ export class Reader {
         (generation !== this.auto.generation || regions.region !== region)
       )
         return;
-      if (capture.source !== DESKTOP_SOURCE) videoText.show(out, region); // hover the text right on the video
+      if (capture.source !== DESKTOP_SOURCE) {
+        videoText.show(out, region); // hover the text right on the video
+        clips.read(at, quiet, out.text === history.lastText);
+      }
       const timing = `${Math.round(t1 - t0)} ms capture · ${out.engineMs ?? '?'} ms OCR · ${Math.round(t2 - t0)} ms total`;
       if (!out.text) {
         if (!quiet) flash('No text found');

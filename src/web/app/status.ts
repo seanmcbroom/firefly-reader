@@ -1,6 +1,10 @@
 // The status chips in the app bar (text reader, dictionary), refreshed from /api/status; also shows or hides the scene
 // description UI according to whether a Claude API key is set.
-import { DEFAULT_MAX_DIM, type StatusResponse } from '../../shared/api.ts';
+import {
+  DEFAULT_MAX_DIM,
+  type AnkiState,
+  type StatusResponse,
+} from '../../shared/api.ts';
 import { ENGINE_LABEL, esc, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
@@ -16,6 +20,8 @@ const chip = (
   `<span class="chip ${state}" title="${esc(title)}"><span class="text">${esc(text)}</span></span>`;
 
 export class StatusBar {
+  /** Called with the Anki state of each status: whether entries get a + and whether card clips are recorded. */
+  onAnki: ((s: AnkiState) => void) | null = null;
   readonly #el: HTMLElement;
   readonly #popup: DictionaryPopup;
   readonly #dicts: DictPanel;
@@ -53,7 +59,7 @@ export class StatusBar {
     this.#status = status;
     const { ocr, dict, describe } = status;
     this.#popup.enabled = dict.loaded;
-    this.#popup.ankiEnabled = status.anki.configured;
+    this.onAnki?.(status.anki);
     this.#dicts.set(dict);
     if (this.#dicts.empty && !this.#dictPromptShown) {
       this.#dictPromptShown = true;
