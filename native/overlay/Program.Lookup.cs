@@ -1,7 +1,8 @@
-// Program, part 3: hover boxes, lookups and their popup, Anki cards, and the lookup history.
+// Program, part 3: hover boxes, lookups and their popup, Anki cards and their clips, and the lookup history.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Text;
 using System.Windows.Forms;
 
@@ -204,7 +205,48 @@ static partial class Program
         popup.SetAddState(i, PopupWindow.Adding, null);
         int id = ++ankiId;
         AnkiPending[id] = new int[] { i, popupLookupId };
+        if (clipOn && popupShot && clipTimer.Enabled) { ClipWaiting[id] = card; return; } // the read's clip is cut within 3 s of it
+        SendCard(id, card, popupShot);
+    }
+
+    /// <summary>Send a card, with the read's clip when it gets one (like the screenshot: not for a cross-reference's target).</summary>
+    static void SendCard(int id, Dictionary<string, object> card, bool withClip)
+    {
+        if (withClip && clipOn && lastClip != null && lastClip.Length > 0)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "yomiberry-" + Pid + "-" + (++clipFileSeq) + ".pcm");
+            var bytes = new byte[lastClip.Length * 2];
+            Buffer.BlockCopy(lastClip, 0, bytes, 0, bytes.Length); // little-endian, as the server reads it
+            try
+            {
+                File.WriteAllBytes(file, bytes);
+                Send("anki", "id", id, "card", card, "clip", new Dictionary<string, object> { { "raw", file }, { "rate", GameAudio.Rate } });
+                return;
+            }
+            catch (IOException e) { Send("log", "msg", "clip not saved: " + e.Message); }
+        }
         Send("anki", "id", id, "card", card);
+    }
+
+    // ---- card clips ----
+    const int ClipBeforeSeconds = 10, ClipAfterSeconds = 3;
+
+    /// <summary>A read: mark the moment its clip is cut around. Cards of the previous read still waiting get what there is first.</summary>
+    static void MarkClip()
+    {
+        if (!clipOn) return;
+        if (clipTimer.Enabled) { clipTimer.Stop(); CutClip(); }
+        clipMark = gameAudio.Now();
+        lastClip = null;
+        clipTimer.Start();
+    }
+
+    /// <summary>Cut the latest read's clip (the 10 s before it and the 3 s after) and send the cards that waited for it.</summary>
+    static void CutClip()
+    {
+        lastClip = clipOn ? gameAudio.Clip(clipMark - ClipBeforeSeconds * GameAudio.Rate, clipMark + ClipAfterSeconds * GameAudio.Rate) : null;
+        foreach (var kv in ClipWaiting) SendCard(kv.Key, kv.Value, true);
+        ClipWaiting.Clear();
     }
 
     static void OnAnkiResult(Dictionary<string, object> m)

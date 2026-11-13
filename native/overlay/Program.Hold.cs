@@ -121,6 +121,7 @@ static partial class Program
             area = new Rectangle(scr.Left, top, scr.Width, readHeight);
         }
         var shot = CaptureScreen(scr);
+        MarkClip(); // the card clip is cut around this moment
         long captured = sw.ElapsedMilliseconds;
         if (lastShot != null) lastShot.Dispose();
         lastShot = shot; // the card screenshot: the whole screen as it was when the key was pressed
@@ -132,13 +133,14 @@ static partial class Program
         Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "scale", 1, "seq", seq);
     }
 
-    /// <summary>Remove frames a server never picked up (it deletes each one it reads), from this or an earlier run.</summary>
+    /// <summary>Remove frames and clips a server never picked up (it deletes each one it reads), from this or an earlier run.</summary>
     static void CleanReadFiles()
     {
         try
         {
-            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "yomiberry-*.gray"))
-                if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddMinutes(-1)) File.Delete(f);
+            foreach (string pattern in new[] { "yomiberry-*.gray", "yomiberry-*.pcm" })
+                foreach (var f in Directory.GetFiles(Path.GetTempPath(), pattern))
+                    if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddMinutes(-1)) File.Delete(f);
         }
         catch (Exception) { /* best effort */ }
     }

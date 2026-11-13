@@ -3,9 +3,11 @@
 // Hold the overlay key: the screen under the cursor is read, and a transparent, click-through, always-on-top window gets
 // invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
 // and shows a popup, which stays until you click outside it. Also owns the global hotkeys and screen capture. Event driven:
-// the only timers are a short poll for the key release (while held) and a one-shot dwell timer (while hovering a word);
-// the mouse is watched with raw input (RawMouse) only while held (hover) or while a popup is up (click-off). No low-level
-// hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
+// the only timers are a short poll for the key release (while held), a one-shot dwell timer (while hovering a word) and a
+// one-shot timer that cuts a read's game audio clip; the mouse is watched with raw input (RawMouse) only while held (hover) or
+// while a popup is up (click-off). No low-level hooks: Windows waits for those before it moves the pointer, so whenever this
+// thread was busy the cursor stuttered. While a card field uses {sentence-audio}, GameAudio records what you hear on its own
+// thread (60 s, in memory).
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
 // Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs, PopupWindow.Senses.cs,
@@ -17,10 +19,11 @@
 //              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
 //              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
-//              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
+//              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image},clip?:{raw,rate}}
+//              (clip.raw: a temp file of 16-bit mono samples at clip.rate, the game audio of the read; the server reads and deletes it)
 //   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
-//              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error,warning?}
+//              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled,clip} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error,warning?}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
 using System;
 using System.Collections.Generic;
@@ -57,6 +60,16 @@ static partial class Program
     static string sentenceText = "";
     static int sentenceStart, sentenceLen;
     static Bitmap lastShot;
+
+    // Card clips ({sentence-audio}): what you hear, recorded only while clipOn. Each read marks a point; 3 s later its clip is
+    // cut (the 10 s before the read and the 3 s after), and cards added before then wait for it.
+    static bool clipOn;
+    static GameAudio gameAudio;
+    static Timer clipTimer;
+    static long clipMark;
+    static short[] lastClip; // null until the read's clip is cut
+    static readonly Dictionary<int, Dictionary<string, object>> ClipWaiting = new Dictionary<int, Dictionary<string, object>>(); // id -> card
+    static int clipFileSeq;
 
     // Free cursor for games that capture the mouse: "auto" (only when the cursor is hidden or clipped), "always" or "off".
     static InputShield shield;
@@ -98,6 +111,9 @@ static partial class Program
         };
         seenTimer = new Timer { Interval = 700 };
         seenTimer.Tick += delegate { seenTimer.Stop(); ReportSeen(); };
+        gameAudio = new GameAudio { OnLog = delegate (string msg) { Send("log", "msg", msg); } };
+        clipTimer = new Timer { Interval = ClipAfterSeconds * 1000 };
+        clipTimer.Tick += delegate { clipTimer.Stop(); CutClip(); };
         CleanReadFiles();
         Send("ready");
 
@@ -140,7 +156,12 @@ static partial class Program
             case "freeCursor": freeCursor = (string)m["mode"]; break;
             case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
             case "popupStyle": popup.SetStyle(I(m["size"]), (string)m["width"], I(m["maxHeight"])); break;
-            case "ankiConfig": ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn; break;
+            case "ankiConfig":
+                ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn;
+                clipOn = m.ContainsKey("clip") && m["clip"] is bool && (bool)m["clip"];
+                gameAudio.SetEnabled(clipOn);
+                if (!clipOn) { clipTimer.Stop(); CutClip(); } // cards waiting for a clip go without one
+                break;
             case "ankiChecked": OnAnkiChecked(m); break;
             case "ankiResult": OnAnkiResult(m); break;
         }
