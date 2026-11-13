@@ -9,11 +9,11 @@ import type {
 import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
-import { ankiConfigured } from './anki.ts';
+import { ankiState } from './anki.ts';
 
 const ankiSettings = (config: AnkiConfig): AnkiSettingsResponse => ({
   config,
-  configured: ankiConfigured(config),
+  ...ankiState(config),
 });
 
 /** Answer with what the AnkiConnect call returned, or a 502 with its error. */
@@ -58,7 +58,7 @@ export const ankiRoutes: Routes = {
     }
     updateConfig(config, dataDir, { anki: next });
     overlay.refreshAnki();
-    events.emit({ type: 'anki', configured: ankiConfigured(next) });
+    events.emit({ type: 'anki', ...ankiState(next) });
     json(res, 200, ankiSettings(next));
   },
 

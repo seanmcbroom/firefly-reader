@@ -5,7 +5,7 @@ import {
   type Hotkeys,
   type StatusResponse,
 } from '../../shared/api.ts';
-import { ankiConfigured } from '../anki/anki.ts';
+import { ankiState } from '../anki/anki.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from './context.ts';
 import { json, readJson } from './server.ts';
@@ -27,7 +27,7 @@ export const appRoutes: Routes = {
       },
       describe: { available: apiKey.available, model: config.describe.model },
       overlay: { running: overlay.running },
-      anki: { configured: ankiConfigured(config.anki) },
+      anki: ankiState(config.anki),
     };
     json(res, 200, status);
   },

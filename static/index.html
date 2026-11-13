@@ -252,7 +252,7 @@
       <div id="anki-form" class="form">
         <div class="row"><label class="lbl" for="anki-deck">Deck</label><select id="anki-deck"></select></div>
         <div class="row"><label class="lbl" for="anki-model">Note type</label><select id="anki-model"></select></div>
-        <div class="subhead">Card fields<button type="button" class="tip" aria-label="About card fields" data-tip="What each field of the card gets: text and {tokens} such as {expression}, {reading}, {glossary}, {sentence} or {screenshot}. {sentence-translation} asks Claude to translate the sentence when the card is added. The list under a field offers them all. Leave a field empty to skip it.">?</button></div>
+        <div class="subhead">Card fields<button type="button" class="tip" aria-label="About card fields" data-tip="What each field of the card gets: text and {tokens} such as {expression}, {reading}, {glossary}, {sentence} or {screenshot}. {sentence-translation} asks Claude to translate the sentence when the card is added. {sentence-audio} is the game's audio for the line: while a field uses it, the last minute of what you hear (or of the capture card) is kept in memory, never saved. The list under a field offers them all. Leave a field empty to skip it.">?</button></div>
         <div id="anki-fields"></div>
         <div class="row">
           <span class="lbl"><label for="anki-tags">Tags</label><button type="button" class="tip" aria-label="About tags" data-tip="Added to every card. Separate them with commas.">?</button></span>
@@ -274,6 +274,7 @@
           <option value="{sentence-plain}" label="The sentence"></option>
           <option value="{sentence-translation}" label="The sentence in English, by Claude (needs an API key)"></option>
           <option value="{screenshot}" label="A screenshot"></option>
+          <option value="{sentence-audio}" label="The game's audio for the line (WAV)"></option>
           <option value="{dictionary}" label="Dictionary name"></option>
         </datalist>
       </div>

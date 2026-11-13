@@ -12,7 +12,7 @@ import {
   type Hotkeys,
   type ThemeMode,
 } from '../../shared/api.ts';
-import { ankiConfigured, type Anki } from '../anki/anki.ts';
+import { ankiState, type Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
 import { describeScene } from '../describe/describe.ts';
@@ -22,24 +22,11 @@ import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import { CANCELLED, type OcrEngine } from '../ocr/engine.ts';
-import { grayRaster, type Raster } from '../ocr/image.ts';
+import type { Raster } from '../ocr/image.ts';
 import { compileOverlay, csSources } from './compile.ts';
+import { readClip, readFrame } from './helper-files.ts';
 
 type Msg = Record<string, unknown> & { type: string };
-
-/** The helper's frames: %TEMP%\yomiberry-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
-const FRAME_FILE = /^yomiberry-\d+-\d+\.gray$/;
-
-/** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
-async function readFrame(file: string, w: number, h: number): Promise<Raster> {
-  if (!path.isAbsolute(file) || !FRAME_FILE.test(path.basename(file)))
-    throw new Error('unexpected frame file');
-  try {
-    return grayRaster(w, h, await fs.promises.readFile(file));
-  } finally {
-    await fs.promises.rm(file, { force: true });
-  }
-}
 
 /** How often, at most, a read reminds you that no dictionary is installed. */
 const DICT_WARN_MS = 60_000;
@@ -144,12 +131,10 @@ export class Overlay {
     });
   }
 
-  /** Tell the helper whether its popup should show add-to-Anki buttons. */
+  /** Tell the helper whether its popup should show add-to-Anki buttons, and whether to keep what you hear for clips. */
   refreshAnki(): void {
-    this.#send({
-      type: 'ankiConfig',
-      enabled: ankiConfigured(this.#deps.config.anki),
-    });
+    const { configured, clip } = ankiState(this.#deps.config.anki);
+    this.#send({ type: 'ankiConfig', enabled: configured, clip });
   }
 
   #build(): string {
@@ -288,7 +273,16 @@ export class Overlay {
       }
       case 'anki': {
         try {
-          const { warning } = await anki.add(m.card as AnkiCardRequest);
+          const card = m.card as AnkiCardRequest;
+          // The game's audio for the line, when a field uses {sentence-audio}: {raw} is a temp file of samples.
+          const clip = m.clip as { raw?: unknown } | undefined;
+          if (typeof clip?.raw === 'string')
+            try {
+              card.audio = await readClip(clip.raw);
+            } catch (e) {
+              console.error('[overlay] clip:', (e as Error).message);
+            }
+          const { warning } = await anki.add(card);
           this.#send({
             type: 'ankiResult',
             id: m.id,

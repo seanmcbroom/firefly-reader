@@ -10,7 +10,13 @@ export interface StatusResponse {
   dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
   describe: { available: boolean; model: string };
   overlay: { running: boolean };
-  anki: { configured: boolean };
+  anki: AnkiState;
+}
+
+/** Add buttons show (`configured`); a card field uses {sentence-audio}, so game audio is kept for clips (`clip`). */
+export interface AnkiState {
+  configured: boolean;
+  clip: boolean;
 }
 
 /**
@@ -125,7 +131,7 @@ export const DEFAULT_HOTKEYS: Hotkeys = {
 export type ServerEvent =
   | { type: 'scene'; text: string }
   | { type: 'overlay'; running: boolean }
-  | { type: 'anki'; configured: boolean }
+  | ({ type: 'anki' } & AnkiState)
   | { type: 'ocr-engine'; engine: OcrEngineName }
   | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
   | { type: 'lookup'; item: LookupItem }
@@ -156,9 +162,8 @@ export interface AnkiConfig {
   tags: string[];
   allowDuplicates: boolean;
 }
-export interface AnkiSettingsResponse {
+export interface AnkiSettingsResponse extends AnkiState {
   config: AnkiConfig;
-  configured: boolean;
 }
 export interface AnkiStatusResponse {
   connected: boolean;
@@ -194,7 +199,7 @@ export interface AnkiBackfillProgress {
   error?: string;
 }
 
-/** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
+/** One card to add: the looked-up entry, the sentence it appeared in (with where the match is), a screenshot and a clip. */
 export interface AnkiCardRequest {
   entry: Omit<DictEntry, 'seen'>;
   sentence?: string;
@@ -202,6 +207,8 @@ export interface AnkiCardRequest {
   len?: number;
   /** base64 JPEG, no data: prefix */
   image?: string;
+  /** The game's audio for the line ({sentence-audio}): base64 WAV (src/shared/wav.ts), no data: prefix. */
+  audio?: string;
 }
 /** A card was added. `warning`: what it is missing (the translation failed), when something is. */
 export interface AnkiAddResponse {

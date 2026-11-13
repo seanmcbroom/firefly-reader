@@ -8,6 +8,7 @@ import type {
   AnkiBackfillProgress,
   AnkiCardRequest,
   AnkiConfig,
+  AnkiState,
   AnkiStatusResponse,
   DictEntry,
 } from '../../shared/api.ts';
@@ -42,6 +43,20 @@ export function ankiConfigured(c: AnkiConfig): boolean {
   return Boolean(
     c.deck && c.model && Object.values(c.fields).some(t => t.trim()),
   );
+}
+
+/**
+ * Add buttons show (`configured`), and a field uses {sentence-audio} (`clip`): only then do the helper and the page keep
+ * game audio for clips, since recording is work done all the time.
+ */
+export function ankiState(c: AnkiConfig): AnkiState {
+  const configured = ankiConfigured(c);
+  return {
+    configured,
+    clip:
+      configured &&
+      Object.values(c.fields).some(t => t.includes('{sentence-audio}')),
+  };
 }
 
 const escapeHtml = (s: string): string =>
@@ -96,12 +111,16 @@ function usedTokens(c: AnkiConfig): Set<string> {
   );
 }
 
-/** What a card has that is worked out before its fields: the screenshot's name in Anki's media, and the sentence's translation. */
+/**
+ * What a card has that is worked out before its fields: the names of its screenshot and its game audio clip in Anki's media,
+ * and the sentence's translation.
+ */
 interface Prepared {
   shot: string | null;
+  sound: string | null;
   translation: string;
 }
-const NOTHING_PREPARED: Prepared = { shot: null, translation: '' };
+const NOTHING_PREPARED: Prepared = { shot: null, sound: null, translation: '' };
 
 /**
  * Values for the {tokens}. `originals` reads the entry's rows back from the dictionary zips (only called for a glossary token);
@@ -109,7 +128,7 @@ const NOTHING_PREPARED: Prepared = { shot: null, translation: '' };
  */
 function tokens(
   card: AnkiCardRequest,
-  { shot, translation }: Prepared,
+  { shot, sound, translation }: Prepared,
   originals: () => OriginalRow[],
   media: GlossaryMedia,
 ): Tokens {
@@ -157,6 +176,7 @@ function tokens(
         : '',
     'sentence-plain': () => escapeHtml(s),
     'sentence-translation': () => escapeHtml(translation),
+    'sentence-audio': () => (sound ? `[sound:${sound}]` : ''),
     screenshot: () => (shot ? `<img src="${escapeHtml(shot)}">` : ''),
     dictionary: () => escapeHtml(entry.dict),
   };
@@ -353,9 +373,9 @@ export class Anki {
   }
 
   async add(card: AnkiCardRequest): Promise<AnkiAddResponse> {
-    const shot = card.image
-      ? `yomiberry_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
-      : null;
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const shot = card.image ? `yomiberry_${id}.jpg` : null;
+    const sound = card.audio ? `yomiberry_${id}.wav` : null;
     // The translation is asked for only when a field shows it. If Claude fails, the card is still added, without it.
     let translation = '';
     let warning: string | undefined;
@@ -366,8 +386,12 @@ export class Anki {
         warning = `Added without a translation: ${(e as Error).message}.`;
       }
     const media: GlossaryMedia = new Map();
-    const { note, used } = this.#note(card, { shot, translation }, media);
-    // Pictures go in first, so the card never shows a missing one: the screenshot only when a field shows it.
+    const { note, used } = this.#note(
+      card,
+      { shot, sound, translation },
+      media,
+    );
+    // Media goes in first, so the card never shows a missing file: the screenshot and the clip only when a field uses them.
     const uploads = [...media].map(([filename, data]) =>
       this.#invoke('storeMediaFile', {
         filename,
@@ -378,10 +402,15 @@ export class Anki {
       uploads.push(
         this.#invoke('storeMediaFile', { filename: shot, data: card.image }),
       );
+    if (sound && card.audio && used.has('sentence-audio'))
+      uploads.push(
+        this.#invoke('storeMediaFile', { filename: sound, data: card.audio }),
+      );
     await Promise.all(uploads);
     const noteId = await this.#invoke<number>('addNote', { note });
     return warning ? { noteId, warning } : { noteId };
   }
+
   get backfilling(): boolean {
     return this.#backfilling;
   }

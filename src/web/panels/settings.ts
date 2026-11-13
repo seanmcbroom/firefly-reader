@@ -57,6 +57,9 @@ function setNote(
 function suggest(field: string): string {
   const n = field.toLowerCase();
   if (/translat/.test(n)) return '{sentence-translation}';
+  // "SentenceAudio" (Lapis and others): before the word audio rule below, and before "sentence" further down.
+  if (/sentence.*(audio|sound)|(audio|sound).*sentence/.test(n))
+    return '{sentence-audio}';
   // Not filled yet (word audio, pitch accent) or by another add-on (AnkiMorphs' am-score): left empty.
   if (/audio|sound|pitch|score|freq/.test(n)) return '';
   if (/^(expression|word|vocab|front|term|japanese)$/.test(n))
