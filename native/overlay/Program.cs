@@ -9,6 +9,9 @@
 // thread was busy the cursor stuttered. While a card field uses {sentence-audio}, GameAudio records what you hear on its own
 // thread (60 s, in memory).
 //
+// The tutor key (tutor mode, opt-in) asks Claude about the screen; the answer streams into TutorWindow at the screen's right edge
+// until the key is pressed again.
+//
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
 // Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs, PopupWindow.Senses.cs,
 // PopupWindow.Pitch.cs and PopupWindow.Select.cs).
@@ -17,7 +20,8 @@
 //   -> server: {type:"ready"} (at start; the server ignores it)
 //              {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
 //              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
-//              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
+//              {type:"tutor",seq,jpeg?} (a question; jpeg only when it sends the screen) {type:"tutorClose",seq} (closed before it was finished)
+//              {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image},clip?:{raw,rate}}
 //              (clip.raw: a temp file of 16-bit mono samples at clip.rate, the game audio of the read; the server reads and deletes it)
@@ -25,6 +29,7 @@
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled,clip} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error,warning?}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
+//              {type:"tutorConfig",enabled,screenshot} {type:"tutorText",seq,title,text,done,error?} (the answer so far, at most every 150 ms)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -51,6 +56,13 @@ static partial class Program
     static readonly string[] Actions = { "describe", "toggleOverlay" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
+
+    // Tutor mode: the panel, the question it shows (a later answer is ignored), whether that answer is finished, whether a question
+    // sends the screen, and the key (named on the panel as the way to close it).
+    static TutorWindow tutorWin;
+    static int tutorSeq;
+    static bool tutorDone = true, tutorScreenshot = true;
+    static string tutorKey = "";
 
     // Anki: the popup's entries and the sentence they came from, so a click can build a card; the last screen read is the screenshot.
     static bool ankiOn;
@@ -97,6 +109,7 @@ static partial class Program
         popup.OnRef = OnRef;
         popup.OnBack = OnBack;
         shield = new InputShield();
+        tutorWin = new TutorWindow { OnClose = CloseTutor };
         popup.OnDismissed = delegate
         {
             StopSeen(); // dismissed before the dwell time: not a lookup
@@ -155,7 +168,12 @@ static partial class Program
             case "theme": Theme.Mode = (string)m["mode"]; break;
             case "freeCursor": freeCursor = (string)m["mode"]; break;
             case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
-            case "popupStyle": popup.SetStyle(I(m["size"]), (string)m["width"], I(m["maxHeight"])); break;
+            case "popupStyle": popup.SetStyle(I(m["size"]), (string)m["width"], I(m["maxHeight"])); tutorWin.SetTextSize(I(m["size"])); break;
+            case "tutorConfig":
+                tutorScreenshot = !m.ContainsKey("screenshot") || !(m["screenshot"] is bool) || (bool)m["screenshot"];
+                if (!(m.ContainsKey("enabled") && m["enabled"] is bool && (bool)m["enabled"])) CloseTutor(); // turned off: its key is unregistered too
+                break;
+            case "tutorText": OnTutorText(m); break;
             case "ankiConfig":
                 ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn;
                 clipOn = m.ContainsKey("clip") && m["clip"] is bool && (bool)m["clip"];
@@ -177,7 +195,9 @@ static partial class Program
             Native.UnregisterHotKey(hotkeys.Handle, i + 1);
             object combo;
             // "" leaves the action unregistered: the tutor key while tutor mode is off, so games keep it.
+            if (Actions[i] == "describe") tutorKey = "";
             if (!map.TryGetValue(Actions[i], out combo) || string.IsNullOrEmpty(combo as string)) continue;
+            if (Actions[i] == "describe") tutorKey = (string)combo;
             uint mods, vk;
             if (!ParseCombo((string)combo, out mods, out vk) || !Native.RegisterHotKey(hotkeys.Handle, i + 1, mods | 0x4000, vk)) // MOD_NOREPEAT
             {
@@ -221,7 +241,7 @@ static partial class Program
     {
         switch (Actions[id - 1])
         {
-            case "describe": DoDescribe(); break;
+            case "describe": ToggleTutor(); break; // the tutor key keeps the scene description's name
             case "toggleOverlay": BeginHold(); break; // the action keeps its old name; it is a hold key now
         }
     }

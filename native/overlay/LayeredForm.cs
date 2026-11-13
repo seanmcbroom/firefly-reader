@@ -10,7 +10,8 @@ class LayeredForm : Form
     readonly bool clickThrough;
     public bool Excluded; // hidden from screen capture when Windows allows it (best effort; not required)
 
-    public LayeredForm(bool clickThrough)
+    /// <summary>`excludeFromCapture`: try to keep it out of screenshots (the tutor's panel stays in them, to be read).</summary>
+    public LayeredForm(bool clickThrough, bool excludeFromCapture = true)
     {
         this.clickThrough = clickThrough;
         FormBorderStyle = FormBorderStyle.None;
@@ -18,7 +19,7 @@ class LayeredForm : Form
         StartPosition = FormStartPosition.Manual;
         var unused = Handle; // force handle creation now
         // YOMIBERRY_DEBUG_CAPTURE=1 keeps the overlay visible to screenshots (for testing it).
-        Excluded = Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_CAPTURE") == null
+        Excluded = excludeFromCapture && Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_CAPTURE") == null
             && Native.SetWindowDisplayAffinity(Handle, 0x11); // WDA_EXCLUDEFROMCAPTURE
         using (var blank = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) Present(blank, -32000, -32000, false);
     }

@@ -1,5 +1,6 @@
-// Program, part 2: hold to read, the free cursor, and the actions (read the screen, describe).
+// Program, part 2: hold to read, the free cursor, and the actions (read the screen, ask the tutor).
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -50,6 +51,7 @@ static partial class Program
         gameWindow = Native.GetForegroundWindow();
         shield.Bounds = ScreenUnderCursor();
         shield.Show();
+        tutorWin.Raise(); // the tutor's panel stays above the shield, so its × and wheel still reach it
         Native.ClipCursor(IntPtr.Zero);
         FocusWindow(shield.Handle);
     }
@@ -181,11 +183,40 @@ static partial class Program
         return gray;
     }
 
-    static void DoDescribe()
+    // ---- tutor ----
+    /// <summary>
+    /// The tutor key: ask about the screen under the cursor (sent only when the setting says so) and open the panel there, or,
+    /// with the panel up, close it (an unfinished answer is stopped, so no more is spent on it).
+    /// </summary>
+    static void ToggleTutor()
     {
+        if (tutorWin.Showing) { CloseTutor(); return; }
         var scr = ScreenUnderCursor();
-        HideForCapture();
-        using (var shot = CaptureScreen(scr)) Send("describe", "jpeg", JpegBase64(shot, 1568, 85));
-        Toast("Asking Claude…");
+        tutorSeq++;
+        tutorDone = false;
+        if (tutorScreenshot)
+        {
+            HideForCapture();
+            using (var shot = CaptureScreen(scr)) Send("tutor", "seq", tutorSeq, "jpeg", JpegBase64(shot, 1568, 85));
+        }
+        else Send("tutor", "seq", tutorSeq);
+        tutorWin.Open(scr, tutorKey);
+    }
+
+    static void CloseTutor()
+    {
+        if (!tutorWin.Showing) return;
+        tutorWin.Dismiss();
+        if (!tutorDone) Send("tutorClose", "seq", tutorSeq);
+        tutorDone = true;
+    }
+
+    /// <summary>The answer so far, for the question the panel shows.</summary>
+    static void OnTutorText(Dictionary<string, object> m)
+    {
+        if (I(m["seq"]) != tutorSeq || !tutorWin.Showing) return;
+        bool done = m.ContainsKey("done") && m["done"] is bool && (bool)m["done"];
+        if (done) tutorDone = true;
+        tutorWin.Update(Dict.Str(m, "title"), Dict.Str(m, "text"), Dict.Str(m, "error"), done);
     }
 }

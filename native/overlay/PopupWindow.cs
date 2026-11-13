@@ -17,11 +17,12 @@ using Timer = System.Windows.Forms.Timer;
 /// </summary>
 partial class PopupWindow : LayeredForm
 {
-    static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial"),
+    // The faces are shared with the tutor's panel (TutorWindow): the private one is loaded once, for the process.
+    internal static readonly string JpFont = Gfx.Family("Yu Mincho", "MS Mincho", "Yu Gothic UI"), UiFont = Gfx.Family("Segoe UI", "Yu Gothic UI", "Arial"),
         MarkFont = Gfx.Family("Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic");
     // The entry itself (headword, reading, glosses) is in the page's reading face, Noto Serif JP, from static TTFs next to the
     // page's woff2 (scripts/make-popup-fonts.py; the exe is in bin/, beside static/). Labels and chips stay Segoe UI.
-    static readonly FontFamily ReadFont = Gfx.PrivateFamily(
+    internal static readonly FontFamily ReadFont = Gfx.PrivateFamily(
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "static", "fonts"), "NotoSerifJP-Regular.ttf", "NotoSerifJP-Bold.ttf");
 
     Palette pal = Palette.Light;

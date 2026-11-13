@@ -49,6 +49,8 @@ export class Overlay {
   /** What the latest reads found, oldest first, each text once: the lines a tutor question sends. */
   #recent: string[] = [];
   #lastDictWarn = 0;
+  /** The helper's latest tutor question (its seq) and the answer it got. */
+  #tutorAsked: { seq: unknown; id: number } | null = null;
   /** The read in flight: released before its boxes came back (ocrCancel), or replaced by a new read, it stops between batches. */
   #reading: { seq: unknown; stop: AbortController } | null = null;
 
@@ -247,23 +249,37 @@ export class Overlay {
         });
         return;
       }
-      case 'describe': {
-        // The tutor hotkey: the answer goes to the Yomiberry window's Tutor tab.
-        tutor.ask(
+      case 'tutor': {
+        // The tutor key: the answer streams to the helper's panel (and, as for every answer, to the page's Tutor tab).
+        const seq = m.seq;
+        const answer = tutor.ask(
           {
             image: typeof m.jpeg === 'string' ? m.jpeg : undefined,
             lines: this.#recent,
           },
           a => {
-            if (a.done && !a.stopped)
-              this.#send({
-                type: 'toast',
-                msg: a.error
-                  ? `Tutor: ${a.error}`
-                  : "The tutor's answer is in the Yomiberry window",
-              });
+            const error =
+              a.error ??
+              (a.stopped
+                ? 'Stopped: another question was asked meanwhile.'
+                : '');
+            this.#send({
+              type: 'tutorText',
+              seq,
+              title: a.prompt,
+              text: a.text,
+              done: a.done,
+              ...(error ? { error } : {}),
+            });
           },
         );
+        this.#tutorAsked = { seq, id: answer.id };
+        return;
+      }
+      case 'tutorClose': {
+        // The panel was closed before the answer was finished: stop it.
+        const asked = this.#tutorAsked;
+        if (asked && asked.seq === m.seq) tutor.cancel(asked.id);
         return;
       }
       case 'ankiCheck': {
