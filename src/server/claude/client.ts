@@ -1,4 +1,4 @@
-// The Claude API client, shared by scene descriptions and card translations, with the key check and short error reasons.
+// The Claude API client, shared by the tutor and card translations, with the key check and short error reasons.
 import Anthropic from '@anthropic-ai/sdk';
 
 let client: Anthropic | null = null;

@@ -1,4 +1,4 @@
-// The Claude API key for scene descriptions and card translations: one saved from Settings, else ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the
+// The Claude API key for the tutor and card translations: one saved from Settings, else ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the
 // environment. The saved key lives in its own file under data/ (gitignored), never in config.json, which a dev checkout commits.
 import fs from 'node:fs';
 import path from 'node:path';

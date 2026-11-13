@@ -170,7 +170,7 @@ export class WindowsOcr implements OcrEngine {
           resolve({ error: msg.error });
           return;
         }
-        // Boxes drive the overlay; `lines` keeps the cleaned text (and its Latin spacing) for display/Describe.
+        // Boxes drive the overlay; `lines` keeps the cleaned text (and its Latin spacing) for display and the tutor.
         const read = (msg.lines ?? [])
           .map(l => ({ l, text: cleanLine(l.text) }))
           .filter(r => r.text);

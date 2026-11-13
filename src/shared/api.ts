@@ -122,6 +122,7 @@ export type FreeCursorMode = 'auto' | 'always' | 'off';
  */
 export interface Hotkeys {
   ocr: string;
+  /** The tutor key (it kept the scene description's name, so saved hotkeys still apply). */
   describe: string;
   toggleOverlay: string;
   selectRegion: string;

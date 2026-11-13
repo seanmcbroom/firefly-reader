@@ -29,8 +29,8 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Yom
 - **Light on your PC:** nothing runs until you press the key. There's no Electron: the window uses the Edge engine already built into Windows.
 - **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
 - **Games and consoles too:** MeikiOCR was trained on game text, Yomiberry can free the mouse in games that lock it, and a capture-card mode reads console games.
-- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
-- **Sentence translations** (optional): with the same key, a card field set to `{sentence-translation}` gets the sentence in English.
+- **Sentence translations** (optional): with your own Claude API key, a card field set to `{sentence-translation}` gets the sentence in English.
+- **Tutor mode** (optional, off until you turn it on in Settings): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude explains what's on screen in a panel beside the game, following a prompt you can edit. Press it again to close the answer.
 - Light and dark themes.
 
 ## Light on your PC
@@ -72,7 +72,7 @@ On first start, click **Download Jitendex** (about 40 MB). Yomiberry lives in th
 | Hotkey                      | Does                                      |
 | --------------------------- | ----------------------------------------- |
 | <kbd>Alt</kbd>+<kbd>E</kbd> | Hold to read the screen and look up words |
-| <kbd>Alt</kbd>+<kbd>W</kbd> | Describe the scene                        |
+| <kbd>Alt</kbd>+<kbd>W</kbd> | Ask the tutor (tutor mode)                |
 | <kbd>Alt</kbd>+<kbd>Q</kbd> | Read text (capture card)                  |
 | <kbd>Alt</kbd>+<kbd>A</kbd> | Auto-read on/off (capture card)           |
 | <kbd>Alt</kbd>+<kbd>R</kbd> | Pick the text region (capture card)       |
