@@ -13,9 +13,9 @@ import {
   type ThemeMode,
 } from '../../shared/api.ts';
 import { ankiState, type Anki } from '../anki/anki.ts';
+import type { ApiKeyStore } from '../claude/api-key.ts';
+import { describeScene } from '../claude/describe.ts';
 import type { Config } from '../config.ts';
-import type { ApiKeyStore } from '../describe/api-key.ts';
-import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import { trimForDisplay } from '../dictionary/jitendex.ts';
 import { mergeByHeadword } from '../dictionary/merge.ts';

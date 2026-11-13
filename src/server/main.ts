@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
+import { ApiKeyStore } from './claude/api-key.ts';
+import { claudeRoutes } from './claude/routes.ts';
+import { Translator } from './claude/translate.ts';
 import { loadConfig, updateConfig } from './config.ts';
-import { ApiKeyStore } from './describe/api-key.ts';
-import { describeRoutes } from './describe/routes.ts';
-import { Translator } from './describe/translate.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
 import { dictionaryRoutes } from './dictionary/routes.ts';
 import { Events } from './events.ts';
@@ -108,7 +108,7 @@ const server = createServer(
   lookupRoutes,
   ankiRoutes,
   overlayRoutes,
-  describeRoutes,
+  claudeRoutes,
 );
 
 server.on('error', (e: NodeJS.ErrnoException) => {

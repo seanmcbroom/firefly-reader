@@ -1,10 +1,11 @@
-// Scene description of a video frame, and the Claude API key it uses.
+// The Claude API key (shared by scene descriptions and card translations), and scene description of a video frame.
 import type { DescribeRequest } from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
-import { checkApiKey, describeScene } from './describe.ts';
+import { checkApiKey } from './client.ts';
+import { describeScene } from './describe.ts';
 
-export const describeRoutes: Routes = {
+export const claudeRoutes: Routes = {
   'POST /api/describe': async ({ config, apiKey }, req, res) => {
     const b =
       await readJson<Partial<Record<keyof DescribeRequest, unknown>>>(req);
@@ -28,11 +29,11 @@ export const describeRoutes: Routes = {
     }
   },
 
-  'GET /api/describe/key': ({ apiKey }, _req, res) =>
+  'GET /api/claude/key': ({ apiKey }, _req, res) =>
     json(res, 200, apiKey.status()),
 
   /** `{ apiKey: "sk-ant-…" }` checks and saves a key; `{ apiKey: null }` forgets the saved one. */
-  'POST /api/describe/key': async ({ config, apiKey }, req, res) => {
+  'POST /api/claude/key': async ({ config, apiKey }, req, res) => {
     const b = await readJson<{ apiKey?: unknown }>(req);
     if (b.apiKey === null) {
       apiKey.save(null);
@@ -49,7 +50,7 @@ export const describeRoutes: Routes = {
       return json(res, 400, { error: (e as Error).message });
     }
     apiKey.save(key);
-    console.log('[describe] API key saved');
+    console.log('[claude] API key saved');
     json(res, 200, apiKey.status());
   },
 };

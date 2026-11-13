@@ -455,7 +455,7 @@ export class SettingsPanel {
 
   async #refreshKey(): Promise<void> {
     try {
-      this.#renderKey(await getJson<ApiKeyResponse>('/api/describe/key'));
+      this.#renderKey(await getJson<ApiKeyResponse>('/api/claude/key'));
     } catch {
       /* server unreachable: leave as is */
     }
@@ -472,7 +472,7 @@ export class SettingsPanel {
     try {
       this.#renderKey(
         ok(
-          await postJson<ApiKeyResponse | ErrorResponse>('/api/describe/key', {
+          await postJson<ApiKeyResponse | ErrorResponse>('/api/claude/key', {
             apiKey: key,
           }),
         ),

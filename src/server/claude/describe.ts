@@ -1,37 +1,8 @@
 // AI scene description via the Claude API.
-import Anthropic from '@anthropic-ai/sdk';
 import type { DescribeRequest, DescribeResult } from '../../shared/api.ts';
 import type { DescribeConfig } from '../config.ts';
 import type { ApiKeyStore } from './api-key.ts';
-import { clientFor } from './client.ts';
-
-/**
- * Check a key before it is saved by asking for the configured model's details: the Models API costs nothing, and it proves both
- * that Claude accepts the key and that the key can use the model. Throws a readable error otherwise.
- */
-export async function checkApiKey(key: string, model: string): Promise<void> {
-  try {
-    await new Anthropic({ apiKey: key, maxRetries: 1 }).models.retrieve(model);
-  } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError)
-      throw new Error(
-        'Claude did not accept this key. Check that it was copied whole.',
-        { cause: e },
-      );
-    if (e instanceof Anthropic.PermissionDeniedError)
-      throw new Error('This key is not allowed to use the Claude API.', {
-        cause: e,
-      });
-    if (e instanceof Anthropic.NotFoundError)
-      throw new Error(`This key has no access to ${model}.`, { cause: e });
-    if (e instanceof Anthropic.APIConnectionError)
-      throw new Error(
-        'Could not reach Claude to check the key. Are you online?',
-        { cause: e },
-      );
-    throw e;
-  }
-}
+import { clientFor, fallbackParams } from './client.ts';
 
 export async function describeScene(
   req: DescribeRequest,
@@ -50,8 +21,7 @@ export async function describeScene(
     model: cfg.model,
     max_tokens: cfg.maxTokens,
     output_config: { effort: cfg.effort },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    ...fallbackParams(cfg.model),
     messages: [
       {
         role: 'user',

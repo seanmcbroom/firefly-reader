@@ -1,8 +1,8 @@
 // What every route handler gets: the app's services, plus the route table type each feature exports.
 import type http from 'node:http';
 import type { Anki } from '../anki/anki.ts';
+import type { ApiKeyStore } from '../claude/api-key.ts';
 import type { Config } from '../config.ts';
-import type { ApiKeyStore } from '../describe/api-key.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
