@@ -41,8 +41,12 @@ export class Translator {
       const asked = this.#ask(s);
       p = asked;
       this.#cache.set(s, asked);
-      // A failure is not remembered: the next card from this sentence asks again.
-      asked.catch(() => {
+      // A failure is logged (the card shows only the short reason) and not remembered: the next card from this sentence asks again.
+      asked.catch((e: unknown) => {
+        const err = e as Error;
+        const detail =
+          err.cause instanceof Error ? `: ${err.cause.message}` : '';
+        console.error(`[translate] failed, ${err.message}${detail}`);
         if (this.#cache.get(s) === asked) this.#cache.delete(s);
       });
       if (this.#cache.size > CACHE_MAX) {
