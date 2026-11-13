@@ -2,7 +2,11 @@
 // The answer streams: everyone watching (the page's panel and Tutor tab through the `tutor` event, the Desktop helper through
 // `onText`) gets the text so far at most every EMIT_MS. One answer at a time; nothing runs between questions.
 import type Anthropic from '@anthropic-ai/sdk';
-import type { TutorAnswer, TutorSettings } from '../../shared/api.ts';
+import type {
+  TutorAnswer,
+  TutorSettings,
+  TutorState,
+} from '../../shared/api.ts';
 import type { ApiKeyStore } from '../claude/api-key.ts';
 import { clientFor, fallbackParams, reason } from '../claude/client.ts';
 import type { Events } from '../events.ts';
@@ -47,6 +51,11 @@ export class Tutor {
   /** Turned on in Settings and a key to ask with: only then is anything about the tutor shown or registered. */
   get on(): boolean {
     return this.#config().enabled && this.#keys.available;
+  }
+
+  /** What the page and the helper are told: on or off, and whether a question sends the screen. */
+  state(): TutorState {
+    return { on: this.on, screenshot: this.#config().screenshot };
   }
 
   /** This session's answers, newest first. */

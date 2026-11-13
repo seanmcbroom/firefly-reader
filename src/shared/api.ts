@@ -519,6 +519,11 @@ export interface TutorAnswer {
 export interface TutorAnswersResponse {
   answers: TutorAnswer[];
 }
+/** Settings > Claude's tutor form: the settings, and the built-in prompts (for Reset). */
+export interface TutorSettingsResponse {
+  settings: TutorSettings;
+  builtIn: TutorPrompt[];
+}
 
 /** True when a response is an error rather than the result. */
 export function isError(r: object): r is ErrorResponse {

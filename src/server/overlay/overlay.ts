@@ -89,7 +89,7 @@ export class Overlay {
       console.log(`[overlay] stopped (${code})`);
       this.#deps.events.emit({ type: 'overlay', running: false });
     });
-    this.setHotkeys(this.#deps.config.hotkeys);
+    this.setTutor(); // and the hotkeys
     this.refreshAnki();
     this.setTheme(this.#deps.config.theme);
     this.setFreeCursor(this.#deps.config.freeCursor);
@@ -106,8 +106,19 @@ export class Overlay {
     setTimeout(() => proc?.kill(), 500).unref();
   }
 
+  /** The global hotkeys. The tutor key is left out ("") while tutor mode is off, so games keep it. */
   setHotkeys(hotkeys: Hotkeys): void {
-    this.#send({ type: 'hotkeys', hotkeys });
+    this.#send({
+      type: 'hotkeys',
+      hotkeys: this.#deps.tutor.on ? hotkeys : { ...hotkeys, describe: '' },
+    });
+  }
+
+  /** Tutor mode on or off (and whether a question sends the screen): the helper's tutor key goes with it. */
+  setTutor(): void {
+    const { on, screenshot } = this.#deps.tutor.state();
+    this.#send({ type: 'tutorConfig', enabled: on, screenshot });
+    this.setHotkeys(this.#deps.config.hotkeys);
   }
 
   /** The popup follows the page's theme (auto follows Windows' setting: Light or Dark). */

@@ -307,6 +307,60 @@
         <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
         <button id="claude-save" class="btn primary small">Save</button>
       </div>
+      <div class="form tutor-switch">
+        <span class="checkline"><label class="check"><input id="tutor-on" type="checkbox"> Tutor mode</label><button type="button" class="tip" aria-label="About tutor mode" data-tip="Press the tutor key (Alt+W unless changed in Hotkeys) and Claude explains what's on screen, in a panel beside the game, following the prompt below. Press it again to close the answer. Each answer is a paid request with your key; nothing is sent until you press it.">?</button></span>
+      </div>
+      <div id="tutor-form" class="form" hidden>
+        <div class="row">
+          <label class="lbl" for="tutor-prompt">Prompt</label>
+          <span class="pair"><select id="tutor-prompt"></select><button id="tutor-new" type="button" class="btn secondary small" title="A new prompt, starting from this one">New</button><button id="tutor-delete" type="button" class="btn secondary small">Delete</button></span>
+        </div>
+        <div class="row"><label class="lbl" for="tutor-name">Name</label><input id="tutor-name" type="text" maxlength="40" spellcheck="false"></div>
+        <div class="row top">
+          <span class="lbl"><label for="tutor-text">Instructions</label><button type="button" class="tip" aria-label="About the instructions" data-tip="The master prompt: what the tutor is told before every question. The screenshot and the lines you read lately come with it. Ask for plain text: the panel beside the game shows no formatting.">?</button></span>
+          <div class="stack"><textarea id="tutor-text" rows="7" maxlength="4000" spellcheck="false"></textarea><button id="tutor-reset" type="button" class="btn ghost small" hidden>Reset to the original</button></div>
+        </div>
+        <div class="row">
+          <span class="lbl"><label for="tutor-model">Model</label><button type="button" class="tip" aria-label="About the models" data-tip="Opus is a good balance. Haiku answers fastest and costs the least; Fable is the most capable and costs the most.">?</button></span>
+          <select id="tutor-model">
+            <option value="claude-opus-5-5">Opus 5.5</option>
+            <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+            <option value="claude-haiku-5-5">Haiku 5.5 (fastest, cheapest)</option>
+            <option value="claude-fable-5-2">Fable 5.2 (most capable)</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="lbl"><label for="tutor-effort">Effort</label><button type="button" class="tip" aria-label="About effort" data-tip="How hard Claude thinks before answering: low answers sooner, high looks closer.">?</button></span>
+          <select id="tutor-effort">
+            <option value="low">Low (fastest)</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="row">
+          <span class="lbl"><label for="tutor-length">Answer length</label><button type="button" class="tip" aria-label="About the answer length" data-tip="The most an answer may take, Claude's thinking included. A longer answer is cut off.">?</button></span>
+          <select id="tutor-length">
+            <option value="2000">Short</option>
+            <option value="4000">Normal</option>
+            <option value="8000">Long</option>
+            <option value="16000">Very long</option>
+          </select>
+        </div>
+        <div class="row top">
+          <span class="lbl">Sends<button type="button" class="tip" aria-label="About what is sent" data-tip="What each question sends with the prompt. Without the screenshot the tutor sees only the lines you read; in Desktop mode, a line is everything one hold-to-read found.">?</button></span>
+          <div class="checks">
+            <label class="check"><input id="tutor-shot" type="checkbox"> A screenshot</label>
+            <select id="tutor-lines" aria-label="Lines read lately">
+              <option value="0">No lines read</option>
+              <option value="1">The last line read</option>
+              <option value="3">The last 3 lines read</option>
+              <option value="5">The last 5 lines read</option>
+              <option value="10">The last 10 lines read</option>
+            </select>
+          </div>
+        </div>
+        <p id="tutor-note" class="note" hidden></p>
+      </div>
     </section>
     <section class="setting">
       <header><h3>Startup</h3></header>

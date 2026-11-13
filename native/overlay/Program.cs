@@ -21,7 +21,7 @@
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image},clip?:{raw,rate}}
 //              (clip.raw: a temp file of 16-bit mono samples at clip.rate, the game audio of the read; the server reads and deletes it)
-//   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
+//   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe, the tutor key, "" while tutor mode is off, and toggleOverlay)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled,clip} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error,warning?}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
@@ -176,7 +176,8 @@ static partial class Program
         {
             Native.UnregisterHotKey(hotkeys.Handle, i + 1);
             object combo;
-            if (!map.TryGetValue(Actions[i], out combo)) continue;
+            // "" leaves the action unregistered: the tutor key while tutor mode is off, so games keep it.
+            if (!map.TryGetValue(Actions[i], out combo) || string.IsNullOrEmpty(combo as string)) continue;
             uint mods, vk;
             if (!ParseCombo((string)combo, out mods, out vk) || !Native.RegisterHotKey(hotkeys.Handle, i + 1, mods | 0x4000, vk)) // MOD_NOREPEAT
             {

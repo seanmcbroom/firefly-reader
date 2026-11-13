@@ -1,6 +1,6 @@
 // Settings sheet: the text reader (engine, where MeikiOCR runs, its models), hold to read in Desktop mode (read area,
-// unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key (scene descriptions, card translations), and starting
-// with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
+// unlocking the cursor), what the dictionary popup shows, Anki, Claude (the API key; tutor mode, in tutor-settings.ts), and
+// starting with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
   isError,
   type AnkiBackfillPreview,
@@ -29,6 +29,7 @@ import {
   postJson,
 } from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
+import { TutorSettingsForm } from './tutor-settings.ts';
 
 /** Show a heading's status chip: its state's colour, a word or two, and the details as its tooltip. */
 function setChip(
@@ -117,6 +118,7 @@ export class SettingsPanel {
   readonly #claudeKey = $<HTMLInputElement>('#claude-key');
   readonly #claudeSave = $<HTMLButtonElement>('#claude-save');
   readonly #claudeRemove = $<HTMLButtonElement>('#claude-remove');
+  readonly #tutor = new TutorSettingsForm();
   readonly #startup = $<HTMLInputElement>('#start-with-windows');
   readonly #startupNote = $('#startup-note');
   readonly #dictExamples = $<HTMLInputElement>('#dict-examples');
@@ -430,6 +432,7 @@ export class SettingsPanel {
     void this.#refreshOcr();
     void this.#refreshOverlay();
     void this.#refreshKey();
+    void this.#tutor.refresh();
     void this.#refreshStartup();
     setChip(this.#ankiChip, 'wait', 'Checking…');
     try {
@@ -507,10 +510,11 @@ export class SettingsPanel {
         this.#claudeChip,
         '',
         'No key',
-        'Scene descriptions and card translations are off until you add a key',
+        'Card translations and tutor mode are off until you add a key',
       );
     setNote(this.#claudeState, '');
     this.#hasKey = k.source !== null;
+    this.#tutor.hasKey = this.#hasKey;
     this.#renderAnkiNote();
     this.#claudeKey.placeholder =
       k.source === 'settings' ? 'Paste a new key to replace it' : 'sk-ant-…';

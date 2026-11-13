@@ -25,7 +25,7 @@ export const appRoutes: Routes = {
         entries: dict.entryCount,
         ...dict.list(),
       },
-      tutor: { on: tutor.on, screenshot: config.tutor.screenshot },
+      tutor: tutor.state(),
       overlay: { running: overlay.running },
       anki: ankiState(config.anki),
     };
