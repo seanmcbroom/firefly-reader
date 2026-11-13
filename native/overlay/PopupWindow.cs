@@ -427,10 +427,11 @@ partial class PopupWindow : LayeredForm
                     if (draw) DrawPitch(g, pitchMorae, pitchPos, pad, y + 3 * u, ink, penPitch);
                     y += PitchHeight(g) + 6 * u;
                 }
-                if (e < addState.Length && addState[e] == AddFailed && !string.IsNullOrEmpty(addError[e]))
+                // Why an add failed (red), or what an added card is missing (muted), as the page's .anki-err / .anki-err.warn.
+                if (e < addState.Length && (addState[e] == AddFailed || addState[e] == InAnki) && !string.IsNullOrEmpty(addError[e]))
                 {
                     var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
-                    if (draw) Txt(g, addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
+                    if (draw) Txt(g, addError[e], fSmall, addState[e] == AddFailed ? red : muted, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
                     y += es.Height + 4 * u;
                 }
                 y += 2 * u;

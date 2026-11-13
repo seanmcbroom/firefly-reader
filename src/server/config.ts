@@ -15,10 +15,19 @@ import {
 } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
 
+type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
 export interface DescribeConfig {
   model: string;
-  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  effort: Effort;
   maxTokens: number;
+  prompt: string;
+}
+
+/** Translating a card's sentence ({sentence-translation}): the model, its effort and the instruction it is given. */
+export interface TranslateConfig {
+  model: string;
+  effort: Effort;
   prompt: string;
 }
 
@@ -28,6 +37,7 @@ export interface Config {
   ocrLanguage: string;
   hotkeys: Hotkeys;
   describe: DescribeConfig;
+  translate: TranslateConfig;
   anki: AnkiConfig;
   /** Which OCR engine reads text. */
   ocrEngine: OcrEngineName;
@@ -65,6 +75,12 @@ const DEFAULTS: Config = {
     prompt:
       'Describe what is happening in this video game scene for a Japanese learner.',
   },
+  translate: {
+    model: 'claude-opus-5-5',
+    effort: 'low',
+    prompt:
+      'Translate the Japanese sentence into natural English. Reply with the translation only.',
+  },
 };
 
 const configFile = (dataDir: string): string =>
@@ -89,6 +105,7 @@ export function loadConfig(dataDir: string): Config {
     ...user,
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
     describe: { ...DEFAULTS.describe, ...user.describe },
+    translate: { ...DEFAULTS.translate, ...user.translate },
     anki: { ...DEFAULTS.anki, ...user.anki },
     dictionary: { ...DEFAULTS.dictionary, ...user.dictionary },
   };

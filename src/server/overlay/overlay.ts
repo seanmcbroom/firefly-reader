@@ -288,8 +288,13 @@ export class Overlay {
       }
       case 'anki': {
         try {
-          await anki.add(m.card as AnkiCardRequest);
-          this.#send({ type: 'ankiResult', id: m.id, ok: true });
+          const { warning } = await anki.add(m.card as AnkiCardRequest);
+          this.#send({
+            type: 'ankiResult',
+            id: m.id,
+            ok: true,
+            ...(warning ? { warning } : {}),
+          });
         } catch (e) {
           this.#send({
             type: 'ankiResult',

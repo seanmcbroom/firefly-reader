@@ -30,6 +30,7 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Yom
 - **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
 - **Games and consoles too:** MeikiOCR was trained on game text, Yomiberry can free the mouse in games that lock it, and a capture-card mode reads console games.
 - **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
+- **Sentence translations** (optional): with the same key, a card field set to `{sentence-translation}` gets the sentence in English.
 - Light and dark themes.
 
 ## Light on your PC

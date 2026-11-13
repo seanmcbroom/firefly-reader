@@ -7,6 +7,7 @@ import { ankiRoutes } from './anki/routes.ts';
 import { loadConfig, updateConfig } from './config.ts';
 import { ApiKeyStore } from './describe/api-key.ts';
 import { describeRoutes } from './describe/routes.ts';
+import { Translator } from './describe/translate.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
 import { dictionaryRoutes } from './dictionary/routes.ts';
 import { Events } from './events.ts';
@@ -64,8 +65,13 @@ void dict.loadDir(config.dicts).then(() => {
     );
 });
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
-const anki = new Anki(() => config.anki, dict);
 const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
+const translator = new Translator(() => config.translate, apiKey);
+const anki = new Anki(
+  () => config.anki,
+  dict,
+  sentence => translator.translate(sentence),
+);
 const startup = new Startup(ROOT, MANAGED);
 const overlay = new Overlay({
   root: ROOT,

@@ -3,6 +3,7 @@
 // Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
 // dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
 import type {
+  AnkiAddResponse,
   AnkiBackfillPreview,
   AnkiBackfillProgress,
   AnkiCardRequest,
@@ -84,13 +85,31 @@ function kanjiOf(entry: Omit<DictEntry, 'seen'>): string {
 /** The tokens a field template can use; each is only worked out if a template uses it. */
 type Tokens = Record<string, () => string>;
 
+const TOKEN = /\{([a-z-]+)\}/g;
+
+/** The {tokens} the card field templates use. */
+function usedTokens(c: AnkiConfig): Set<string> {
+  return new Set(
+    Object.values(c.fields).flatMap(t =>
+      [...t.matchAll(TOKEN)].map(m => m[1] ?? ''),
+    ),
+  );
+}
+
+/** What a card has that is worked out before its fields: the screenshot's name in Anki's media, and the sentence's translation. */
+interface Prepared {
+  shot: string | null;
+  translation: string;
+}
+const NOTHING_PREPARED: Prepared = { shot: null, translation: '' };
+
 /**
- * Values for the {tokens}. `shot` is the screenshot's name in Anki's media; `originals` reads the entry's rows back from the
- * dictionary zips (only called for a glossary token); pictures those rows show are collected in `media`.
+ * Values for the {tokens}. `originals` reads the entry's rows back from the dictionary zips (only called for a glossary token);
+ * pictures those rows show are collected in `media`.
  */
 function tokens(
   card: AnkiCardRequest,
-  shot: string | null,
+  { shot, translation }: Prepared,
   originals: () => OriginalRow[],
   media: GlossaryMedia,
 ): Tokens {
@@ -137,6 +156,7 @@ function tokens(
         ? `${escapeHtml(s.slice(0, start))}${end > start ? `<b>${escapeHtml(s.slice(start, end))}</b>` : ''}${escapeHtml(s.slice(end))}`
         : '',
     'sentence-plain': () => escapeHtml(s),
+    'sentence-translation': () => escapeHtml(translation),
     screenshot: () => (shot ? `<img src="${escapeHtml(shot)}">` : ''),
     dictionary: () => escapeHtml(entry.dict),
   };
@@ -148,7 +168,7 @@ function renderTemplate(
   t: Tokens,
   done: Map<string, string>,
 ): string {
-  return template.replace(/\{([a-z-]+)\}/g, (whole, name: string) => {
+  return template.replace(TOKEN, (whole, name: string) => {
     const get = Object.hasOwn(t, name) ? t[name] : undefined;
     if (!get) return whole;
     let value = done.get(name);
@@ -218,11 +238,18 @@ interface Note {
 export class Anki {
   readonly #config: () => AnkiConfig;
   readonly #dict: Dictionary;
+  /** A sentence in English ({sentence-translation}); '' when there is no Claude key. */
+  readonly #translate: (sentence: string) => Promise<string>;
   #backfilling = false;
 
-  constructor(config: () => AnkiConfig, dict: Dictionary) {
+  constructor(
+    config: () => AnkiConfig,
+    dict: Dictionary,
+    translate: (sentence: string) => Promise<string>,
+  ) {
     this.#config = config;
     this.#dict = dict;
+    this.#translate = translate;
   }
 
   async #invoke<T>(
@@ -284,7 +311,7 @@ export class Anki {
   /** The note for `card`, and which tokens its templates used. */
   #note(
     card: AnkiCardRequest,
-    shot: string | null,
+    prepared: Prepared,
     media: GlossaryMedia,
   ): { note: Note; used: Set<string> } {
     const c = this.#config();
@@ -295,7 +322,7 @@ export class Anki {
         Array.isArray(entry.src) ? entry.src : [],
         entry.term,
       ));
-    const t = tokens(card, shot, originals, media);
+    const t = tokens(card, prepared, originals, media);
     const done = new Map<string, string>();
     const fields: Record<string, string> = {};
     for (const [name, template] of Object.entries(c.fields))
@@ -318,19 +345,28 @@ export class Anki {
           {
             entry: { term: w.term, reading: w.reading, glosses: [], dict: '' },
           },
-          null,
+          NOTHING_PREPARED,
           new Map(),
         ).note,
     );
     return this.#invoke<boolean[]>('canAddNotes', { notes });
   }
 
-  async add(card: AnkiCardRequest): Promise<number> {
+  async add(card: AnkiCardRequest): Promise<AnkiAddResponse> {
     const shot = card.image
       ? `yomiberry_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
       : null;
+    // The translation is asked for only when a field shows it. If Claude fails, the card is still added, without it.
+    let translation = '';
+    let warning: string | undefined;
+    if (usedTokens(this.#config()).has('sentence-translation') && card.sentence)
+      try {
+        translation = await this.#translate(card.sentence);
+      } catch (e) {
+        warning = `Added without a translation: ${(e as Error).message}.`;
+      }
     const media: GlossaryMedia = new Map();
-    const { note, used } = this.#note(card, shot, media);
+    const { note, used } = this.#note(card, { shot, translation }, media);
     // Pictures go in first, so the card never shows a missing one: the screenshot only when a field shows it.
     const uploads = [...media].map(([filename, data]) =>
       this.#invoke('storeMediaFile', {
@@ -343,7 +379,8 @@ export class Anki {
         this.#invoke('storeMediaFile', { filename: shot, data: card.image }),
       );
     await Promise.all(uploads);
-    return this.#invoke<number>('addNote', { note });
+    const noteId = await this.#invoke<number>('addNote', { note });
+    return warning ? { noteId, warning } : { noteId };
   }
   get backfilling(): boolean {
     return this.#backfilling;
@@ -456,7 +493,11 @@ export class Anki {
       progress({ ...p });
       for (const job of jobs) {
         const media: GlossaryMedia = new Map();
-        const { note } = this.#note({ entry: job.entry }, null, media);
+        const { note } = this.#note(
+          { entry: job.entry },
+          NOTHING_PREPARED,
+          media,
+        );
         const fields = Object.fromEntries(
           glossary.map(name => [name, note.fields[name] ?? '']),
         );

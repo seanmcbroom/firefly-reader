@@ -648,6 +648,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 #popup .anki-add[data-state="added"] { border-color: var(--ok); color: var(--ok); cursor: default; }
 #popup .anki-add[data-state="error"] { border-color: var(--red); color: var(--red); background: var(--red-wash); }
 #popup .anki-err { margin-top: 4px; padding-right: 34px; font-family: var(--ui); font-size: 12px; color: var(--red); }
+#popup .anki-err.warn { color: var(--muted); } /* added, but without something (PopupWindow: Muted) */
 
 /* ---------- toast ---------- */
 #flash {

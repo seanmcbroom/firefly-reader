@@ -81,7 +81,7 @@ export const ankiRoutes: Routes = {
 
   'POST /api/anki/add': async ({ anki }, req, res) => {
     const card = await readJson<AnkiCardRequest>(req);
-    await upstream(res, async () => ({ noteId: await anki.add(card) }));
+    await upstream(res, () => anki.add(card));
   },
 
   // Rebuilding the glossary of old cards: first counts (changes nothing), then the run, whose progress is an SSE event.

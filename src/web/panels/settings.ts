@@ -1,5 +1,5 @@
 // Settings sheet: the text reader (engine, where MeikiOCR runs, its models), hold to read in Desktop mode (read area,
-// unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key for scene descriptions, and starting
+// unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key (scene descriptions, card translations), and starting
 // with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
   isError,
@@ -56,8 +56,9 @@ function setNote(
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
   const n = field.toLowerCase();
-  // Not filled yet (audio, pitch accent, a translation) or by another add-on (AnkiMorphs' am-score): left empty.
-  if (/translat|audio|sound|pitch|score|freq/.test(n)) return '';
+  if (/translat/.test(n)) return '{sentence-translation}';
+  // Not filled yet (word audio, pitch accent) or by another add-on (AnkiMorphs' am-score): left empty.
+  if (/audio|sound|pitch|score|freq/.test(n)) return '';
   if (/^(expression|word|vocab|front|term|japanese)$/.test(n))
     return '{expression}';
   if (/kanji/.test(n)) return '{kanji}';
@@ -91,6 +92,9 @@ export class SettingsPanel {
   readonly #backfillGo = $<HTMLButtonElement>('#anki-backfill-go');
   readonly #backfillCancel = $<HTMLButtonElement>('#anki-backfill-cancel');
   #config: AnkiConfig | null = null;
+  #ankiStatus: AnkiStatusResponse | null = null;
+  /** A Claude API key is saved or set in Windows (card translations need one). */
+  #hasKey = false;
   readonly #ocrEngine = $<HTMLSelectElement>('#ocr-engine');
   readonly #ocrDevice = $<HTMLSelectElement>('#ocr-device');
   readonly #ocrDeviceRow = $('#ocr-device-row');
@@ -469,7 +473,9 @@ export class SettingsPanel {
       );
       this.#claudeKey.value = '';
       flash(
-        key ? 'API key saved. Scene descriptions are on.' : 'API key removed.',
+        key
+          ? 'API key saved. Scene descriptions and card translations are on.'
+          : 'API key removed.',
       );
       this.onApiKeyChanged?.();
     } catch (e) {
@@ -499,9 +505,11 @@ export class SettingsPanel {
         this.#claudeChip,
         '',
         'No key',
-        'Scene descriptions are off until you add a key',
+        'Scene descriptions and card translations are off until you add a key',
       );
     setNote(this.#claudeState, '');
+    this.#hasKey = k.source !== null;
+    this.#renderAnkiNote();
     this.#claudeKey.placeholder =
       k.source === 'settings' ? 'Paste a new key to replace it' : 'sk-ant-…';
     this.#claudeRemove.hidden = k.source !== 'settings';
@@ -549,12 +557,29 @@ export class SettingsPanel {
         `AnkiConnect v${s.version ?? '?'}`,
       );
     else setChip(this.#ankiChip, 'bad', 'Not reachable');
+    this.#ankiStatus = s;
+    this.#renderAnkiNote();
+    this.#ankiForm.hidden = this.#ankiSave.hidden = !s.connected;
+  }
+
+  /** The Anki note: why Anki can't be reached, or a saved field that can't be filled (a translation without a Claude key). */
+  #renderAnkiNote(): void {
+    const s = this.#ankiStatus;
+    if (!s) return;
+    if (!s.connected) {
+      setNote(this.#state, s.error ?? "Can't reach Anki.", 'bad');
+      return;
+    }
+    const translates = Object.values(this.#config?.fields ?? {}).some(t =>
+      t.includes('{sentence-translation}'),
+    );
     setNote(
       this.#state,
-      s.connected ? '' : (s.error ?? "Can't reach Anki."),
-      'bad',
+      translates && !this.#hasKey
+        ? '{sentence-translation} stays empty until you add a Claude API key (below).'
+        : '',
+      'warn',
     );
-    this.#ankiForm.hidden = this.#ankiSave.hidden = !s.connected;
   }
 
   #fill(
@@ -622,6 +647,7 @@ export class SettingsPanel {
         ),
       );
       this.#config = out.config;
+      this.#renderAnkiNote();
       flash(
         out.configured
           ? 'Anki settings saved. Entries now have a + button.'

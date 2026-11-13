@@ -22,7 +22,7 @@ export interface AppContext {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
-  /** The Claude API key for scene descriptions. */
+  /** The Claude API key for scene descriptions and card translations. */
   apiKey: ApiKeyStore;
   /** Start with Windows. */
   startup: Startup;

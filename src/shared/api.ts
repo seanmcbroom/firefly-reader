@@ -203,6 +203,11 @@ export interface AnkiCardRequest {
   /** base64 JPEG, no data: prefix */
   image?: string;
 }
+/** A card was added. `warning`: what it is missing (the translation failed), when something is. */
+export interface AnkiAddResponse {
+  noteId: number;
+  warning?: string;
+}
 
 /** Largest image side a text reader accepts unless it says otherwise. */
 export const DEFAULT_MAX_DIM = 10000;
@@ -255,7 +260,7 @@ export interface StartupSettingsResponse {
 }
 
 /**
- * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY (or
+ * Where the Claude API key (scene descriptions, card translations) comes from: saved in Settings, the ANTHROPIC_API_KEY (or
  * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
  * leaves the server).
  */

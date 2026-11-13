@@ -2,6 +2,7 @@
 // A click on a cross-reference (See also, Antonym) shows that word in the popup; a back row returns to the previous one.
 import {
   isError,
+  type AnkiAddResponse,
   type AnkiCardRequest,
   type DictEntry,
   type DictSettings,
@@ -343,20 +344,21 @@ export class DictionaryPopup {
     };
     const image = ctx && this.screenshot?.(ctx.block);
     if (image) card.image = image;
+    const say = (text: string, warn: boolean): void => {
+      if (!err) return;
+      err.textContent = text;
+      err.classList.toggle('warn', warn);
+      err.hidden = false;
+    };
     try {
-      ok(
-        await postJson<{ noteId: number } | ErrorResponse>(
-          '/api/anki/add',
-          card,
-        ),
+      const out = ok(
+        await postJson<AnkiAddResponse | ErrorResponse>('/api/anki/add', card),
       );
       this.#setButton(btn, 'added');
+      if (out.warning) say(out.warning, true); // added, but without something (the translation)
     } catch (e) {
       this.#setButton(btn, 'error');
-      if (err) {
-        err.textContent = `Anki: ${errorMessage(e)}`;
-        err.hidden = false;
-      }
+      say(`Anki: ${errorMessage(e)}`, false);
     }
   }
 

@@ -252,7 +252,7 @@
       <div id="anki-form" class="form">
         <div class="row"><label class="lbl" for="anki-deck">Deck</label><select id="anki-deck"></select></div>
         <div class="row"><label class="lbl" for="anki-model">Note type</label><select id="anki-model"></select></div>
-        <div class="subhead">Card fields<button type="button" class="tip" aria-label="About card fields" data-tip="What each field of the card gets: text and {tokens} such as {expression}, {reading}, {glossary}, {sentence} or {screenshot}. The list under a field offers them all. Leave a field empty to skip it.">?</button></div>
+        <div class="subhead">Card fields<button type="button" class="tip" aria-label="About card fields" data-tip="What each field of the card gets: text and {tokens} such as {expression}, {reading}, {glossary}, {sentence} or {screenshot}. {sentence-translation} asks Claude to translate the sentence when the card is added. The list under a field offers them all. Leave a field empty to skip it.">?</button></div>
         <div id="anki-fields"></div>
         <div class="row">
           <span class="lbl"><label for="anki-tags">Tags</label><button type="button" class="tip" aria-label="About tags" data-tip="Added to every card. Separate them with commas.">?</button></span>
@@ -272,6 +272,7 @@
           <option value="{glossary-first}" label="Definitions from the first dictionary only"></option>
           <option value="{sentence}" label="The sentence, the word in bold"></option>
           <option value="{sentence-plain}" label="The sentence"></option>
+          <option value="{sentence-translation}" label="The sentence in English, by Claude (needs an API key)"></option>
           <option value="{screenshot}" label="A screenshot"></option>
           <option value="{dictionary}" label="Dictionary name"></option>
         </datalist>
@@ -290,11 +291,11 @@
       </div>
     </section>
     <section class="setting">
-      <header><h3>Scene description</h3><span id="claude-chip" class="chip" hidden></span></header>
+      <header><h3>Claude</h3><span id="claude-chip" class="chip" hidden></span></header>
       <p id="claude-state" class="note" hidden></p>
       <div class="form">
         <div class="row">
-          <span class="lbl"><label for="claude-key">Claude API key</label><button type="button" class="tip" aria-label="About the API key" data-tip="Lets Claude describe the scene. The key stays on this PC, in Yomiberry's data folder.">?</button></span>
+          <span class="lbl"><label for="claude-key">Claude API key</label><button type="button" class="tip" aria-label="About the API key" data-tip="Lets Claude describe the scene and translate the sentence of a card that uses {sentence-translation}. The key stays on this PC, in Yomiberry's data folder.">?</button></span>
           <input id="claude-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
         </div>
       </div>
@@ -331,7 +332,7 @@
       <li><a href="https://fonts.google.com/noto/specimen/Noto+Serif+JP" target="_blank" rel="noopener">Noto Serif JP</a>, SIL Open Font License 1.1.</li>
       <li><a href="https://www.nuget.org/packages/Microsoft.Web.WebView2" target="_blank" rel="noopener">Microsoft WebView2</a> SDK, BSD 3-clause. Shows this window.</li>
       <li><a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, MIT. Runs the server.</li>
-      <li><a href="https://github.com/anthropics/anthropic-sdk-typescript" target="_blank" rel="noopener">Anthropic TypeScript SDK</a>, MIT. Scene descriptions.</li>
+      <li><a href="https://github.com/anthropics/anthropic-sdk-typescript" target="_blank" rel="noopener">Anthropic TypeScript SDK</a>, MIT. Scene descriptions and card translations.</li>
     </ul>
     <p class="note">Dictionaries you add keep their own licences; the Dictionaries panel lists their credits.</p>
   </div>

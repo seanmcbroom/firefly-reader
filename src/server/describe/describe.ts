@@ -3,18 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { DescribeRequest, DescribeResult } from '../../shared/api.ts';
 import type { DescribeConfig } from '../config.ts';
 import type { ApiKeyStore } from './api-key.ts';
-
-let client: Anthropic | null = null;
-let clientKey: string | null = null;
-
-/** A client for the saved key, or (no saved key) one that reads ANTHROPIC_API_KEY from the environment. */
-function clientFor(key: string | null): Anthropic {
-  if (!client || clientKey !== key) {
-    client = key ? new Anthropic({ apiKey: key }) : new Anthropic();
-    clientKey = key;
-  }
-  return client;
-}
+import { clientFor } from './client.ts';
 
 /**
  * Check a key before it is saved by asking for the configured model's details: the Models API costs nothing, and it proves both
@@ -50,9 +39,7 @@ export async function describeScene(
   keys: ApiKeyStore,
 ): Promise<DescribeResult> {
   if (!keys.available)
-    throw new Error(
-      'No Claude API key: add one in Settings > Scene description.',
-    );
+    throw new Error('No Claude API key: add one in Settings > Claude.');
   const t0 = Date.now();
 
   let prompt = cfg.prompt;

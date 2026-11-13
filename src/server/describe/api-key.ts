@@ -1,4 +1,4 @@
-// The Claude API key for scene descriptions: one saved from Settings, else ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the
+// The Claude API key for scene descriptions and card translations: one saved from Settings, else ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the
 // environment. The saved key lives in its own file under data/ (gitignored), never in config.json, which a dev checkout commits.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ export class ApiKeyStore {
     return this.#saved;
   }
 
-  /** Is there any key to describe scenes with? */
+  /** Is there any key to ask Claude with? */
   get available(): boolean {
     return Boolean(
       this.#saved ??

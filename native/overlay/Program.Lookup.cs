@@ -214,7 +214,7 @@ static partial class Program
         if (!AnkiPending.TryGetValue(id, out p)) return;
         AnkiPending.Remove(id);
         if (p[1] != popupLookupId) return; // the popup moved on to another word
-        if ((bool)m["ok"]) popup.SetAddState(p[0], PopupWindow.InAnki, null);
+        if ((bool)m["ok"]) popup.SetAddState(p[0], PopupWindow.InAnki, Dict.Str(m, "warning")); // added, maybe without something (the translation)
         else popup.SetAddState(p[0], PopupWindow.AddFailed, "Anki: " + Dict.Str(m, "error"));
     }
 
