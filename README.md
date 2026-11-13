@@ -25,7 +25,7 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Yom
 ## Features
 
 - **A full dictionary:** Jitendex, a free Japanese–English dictionary, with grouped senses, notes, example sentences and other spellings. Conjugated words are found too. You can add more dictionaries, bilingual or Japanese–Japanese, put them in your order and turn them on or off.
-- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence and a screenshot.
+- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence and a screenshot. Set a field to `{sentence-audio}` and it also gets the game's audio for that line (what you hear in Desktop mode, the capture card's sound otherwise), kept in memory only while a field uses it.
 - **Light on your PC:** nothing runs until you press the key. There's no Electron: the window uses the Edge engine already built into Windows.
 - **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
 - **Games and consoles too:** MeikiOCR was trained on game text, Yomiberry can free the mouse in games that lock it, and a capture-card mode reads console games.
