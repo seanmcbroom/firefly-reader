@@ -1,5 +1,5 @@
 // Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
-import type { AnkiState, ServerEvent } from '../shared/api.ts';
+import type { AnkiState, ServerEvent, TutorState } from '../shared/api.ts';
 import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
@@ -10,6 +10,7 @@ import { Capture, DESKTOP_SOURCE } from './capture/capture.ts';
 import { CardClips } from './capture/clips.ts';
 import { GameAudio } from './capture/game-audio.ts';
 import { RegionSelector } from './capture/region.ts';
+import { TutorPanel } from './capture/tutor-panel.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
 import { initTips } from './lib/tip.ts';
 import { $, errorMessage, flash } from './lib/util.ts';
@@ -20,12 +21,12 @@ import { SettingsPanel } from './panels/settings.ts';
 import { closeSheets } from './panels/sheets.ts';
 import { History } from './panes/lines.ts';
 import { LookupList } from './panes/lookups.ts';
-import { ScenePanel } from './panes/scene.ts';
+import { TutorList } from './panes/tutor.ts';
 import { DictionaryPopup } from './text/popup.ts';
 
 const video = $<HTMLVideoElement>('#video');
 const btnOcr = $<HTMLButtonElement>('#btn-ocr');
-const btnDescribe = $<HTMLButtonElement>('#btn-describe');
+const btnTutor = $<HTMLButtonElement>('#btn-tutor');
 const btnAuto = $<HTMLButtonElement>('#btn-auto');
 const btnFs = $<HTMLButtonElement>('#btn-fs');
 
@@ -37,7 +38,8 @@ const regions = new RegionSelector(
   $('#stage-hint'),
 );
 const history = new History($('#history'));
-const scene = new ScenePanel($('#scene'), $('#scene-pane'));
+const tutorPanel = new TutorPanel($('#tutor'));
+const tutorList = new TutorList($('#tutor-list'));
 const popup = new DictionaryPopup($('#popup'));
 const keybinds = new Keybinds($('#keys-panel'), $('#btn-keys'));
 const dicts = new DictPanel();
@@ -58,14 +60,22 @@ const reader = new Reader({
   capture,
   regions,
   history,
-  scene,
+  tutorPanel,
   videoText,
   popup,
   status,
   gameAudio,
   clips,
-  buttons: { ocr: btnOcr, describe: btnDescribe, auto: btnAuto },
+  buttons: { ocr: btnOcr, auto: btnAuto },
 });
+/** Tutor mode on (turned on, with a key) or off: everything about it shows or hides (body.no-tutor in style.css). */
+const applyTutor = (s: TutorState): void => {
+  document.body.classList.toggle('no-tutor', !s.on);
+  reader.tutorScreenshot = s.screenshot;
+  tabs.tutorOn = s.on;
+  if (!s.on) tutorPanel.close();
+};
+status.onTutor = applyTutor;
 /** The Anki state (status, a server event, Settings saved): add buttons, and recording for card clips. */
 const applyAnki = (s: AnkiState): void => {
   popup.ankiEnabled = s.configured;
@@ -93,7 +103,10 @@ new EventSource('/api/events').addEventListener(
   (m: MessageEvent<string>) => {
     const ev = JSON.parse(m.data) as ServerEvent;
     if (lookups.apply(ev)) return;
-    if (ev.type === 'scene') scene.show(ev.text);
+    if (ev.type === 'tutor') {
+      tutorPanel.apply(ev);
+      if (tutorList.apply(ev)) tabs.tutorAnswered();
+    } else if (ev.type === 'tutor-state') applyTutor(ev);
     else if (ev.type === 'anki') applyAnki(ev);
     else if (ev.type === 'anki-backfill') settings.apply(ev);
     else if (ev.type === 'dict-settings') {
@@ -151,6 +164,8 @@ document.addEventListener('keydown', e => {
   )
     return;
   if (e.code === 'Escape') {
+    // The dictionary popup first (it may be over the tutor's answer), then the answer itself.
+    if ($('#popup').hidden) tutorPanel.close();
     popup.hide();
     videoText.clear();
     closeSheets();
@@ -167,7 +182,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (action === 'ocr') void reader.read();
   else if (action === 'describe') {
-    if (!document.body.classList.contains('no-ai')) void reader.describe(); // no API key: nothing to show
+    if (!document.body.classList.contains('no-tutor')) void reader.tutor(); // tutor mode off: the key does nothing
   } else if (action === 'toggleOverlay') {
     if (!e.repeat) holdOverlay(e.code);
   } else if (action === 'selectRegion') regions.clear();
@@ -194,14 +209,15 @@ btnAuto.addEventListener('click', () => reader.toggleAuto());
 btnOcr.addEventListener('click', () => {
   void reader.read();
 });
-btnDescribe.addEventListener('click', () => {
-  void reader.describe();
+btnTutor.addEventListener('click', () => {
+  void reader.tutor();
 });
 $('#btn-clear-region').addEventListener('click', () => regions.clear());
 $('#btn-clear-history').addEventListener('click', () => history.clear());
 
 tabs.show(tabs.cameraTab);
 void lookups.load();
+void tutorList.load();
 void keybinds.load();
 void status.refresh();
 void sources.init();

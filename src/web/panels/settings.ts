@@ -77,7 +77,7 @@ function suggest(field: string): string {
 export class SettingsPanel {
   /** Called after Anki settings are saved, with whether add buttons should now show and card clips be recorded. */
   onSaved: ((state: AnkiState) => void) | null = null;
-  /** Called after the Claude API key is saved or removed (the scene description UI shows or hides with it). */
+  /** Called after the Claude API key is saved or removed (tutor mode needs one, so its UI shows or hides with it). */
   onApiKeyChanged: (() => void) | null = null;
 
   readonly #panel = $('#settings-panel');
@@ -478,11 +478,7 @@ export class SettingsPanel {
         ),
       );
       this.#claudeKey.value = '';
-      flash(
-        key
-          ? 'API key saved. Scene descriptions and card translations are on.'
-          : 'API key removed.',
-      );
+      flash(key ? 'API key saved.' : 'API key removed.');
       this.onApiKeyChanged?.();
     } catch (e) {
       setNote(this.#claudeState, errorMessage(e), 'bad');

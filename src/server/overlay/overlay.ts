@@ -13,8 +13,6 @@ import {
   type ThemeMode,
 } from '../../shared/api.ts';
 import { ankiState, type Anki } from '../anki/anki.ts';
-import type { ApiKeyStore } from '../claude/api-key.ts';
-import { describeScene } from '../claude/describe.ts';
 import type { Config } from '../config.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import { trimForDisplay } from '../dictionary/jitendex.ts';
@@ -23,6 +21,7 @@ import type { Events } from '../events.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import { CANCELLED, type OcrEngine } from '../ocr/engine.ts';
 import type { Raster } from '../ocr/image.ts';
+import type { Tutor } from '../tutor/tutor.ts';
 import { compileOverlay, csSources } from './compile.ts';
 import { readClip, readFrame } from './helper-files.ts';
 
@@ -30,6 +29,8 @@ type Msg = Record<string, unknown> & { type: string };
 
 /** How often, at most, a read reminds you that no dictionary is installed. */
 const DICT_WARN_MS = 60_000;
+/** The texts of the latest reads kept for the tutor's questions (the settings send up to this many). */
+const RECENT_READS = 10;
 
 interface OverlayDeps {
   root: string;
@@ -39,13 +40,14 @@ interface OverlayDeps {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
-  apiKey: ApiKeyStore;
+  tutor: Tutor;
 }
 
 export class Overlay {
   readonly #deps: OverlayDeps;
   #proc: ChildProcessWithoutNullStreams | null = null;
-  #lastText = '';
+  /** What the latest reads found, oldest first, each text once: the lines a tutor question sends. */
+  #recent: string[] = [];
   #lastDictWarn = 0;
   /** The read in flight: released before its boxes came back (ocrCancel), or replaced by a new read, it stops between batches. */
   #reading: { seq: unknown; stop: AbortController } | null = null;
@@ -161,7 +163,7 @@ export class Overlay {
   }
 
   async #onMessage(m: Msg): Promise<void> {
-    const { ocr, dict, events, config, lookups, anki, apiKey } = this.#deps;
+    const { ocr, dict, events, config, lookups, anki, tutor } = this.#deps;
     switch (m.type) {
       case 'ocr': {
         let image: Raster;
@@ -190,7 +192,13 @@ export class Overlay {
         console.log(
           `[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`,
         );
-        if (out.text) this.#lastText = out.text; // context for Describe
+        if (out.text) {
+          // Context for the tutor: the same screen read again moves to the end instead of counting twice.
+          this.#recent = [
+            ...this.#recent.filter(t => t !== out.text),
+            out.text,
+          ].slice(-RECENT_READS);
+        }
         if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
           this.#lastDictWarn = Date.now();
           this.#send({
@@ -229,30 +237,22 @@ export class Overlay {
         return;
       }
       case 'describe': {
-        try {
-          const out = await describeScene(
-            {
-              image: String(m.jpeg),
-              mediaType: 'image/jpeg',
-              context: this.#lastText,
-            },
-            config.describe,
-            apiKey,
-          );
-          events.emit({
-            type: 'scene',
-            text: out.text + (out.truncated ? '\n…(cut off)' : ''),
-          });
-          this.#send({
-            type: 'toast',
-            msg: 'Scene description is in the Yomiberry window',
-          });
-        } catch (e) {
-          this.#send({
-            type: 'toast',
-            msg: `Describe failed: ${(e as Error).message}`,
-          });
-        }
+        // The tutor hotkey: the answer goes to the Yomiberry window's Tutor tab.
+        tutor.ask(
+          {
+            image: typeof m.jpeg === 'string' ? m.jpeg : undefined,
+            lines: this.#recent,
+          },
+          a => {
+            if (a.done && !a.stopped)
+              this.#send({
+                type: 'toast',
+                msg: a.error
+                  ? `Tutor: ${a.error}`
+                  : "The tutor's answer is in the Yomiberry window",
+              });
+          },
+        );
         return;
       }
       case 'ankiCheck': {

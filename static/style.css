@@ -353,8 +353,23 @@ select:hover { background: var(--hover); }
 body.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
-/* Scene descriptions need a Claude API key: without one nothing about them shows (body.no-ai, set from /api/status). */
-body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none !important; }
+/* Tutor mode is opt-in: until it is turned on (with a Claude API key) nothing about it shows (body.no-tutor, from /api/status). */
+body.no-tutor .tutor-only, body.no-tutor .keyrow[data-action="describe"] { display: none !important; }
+
+/* The tutor's answer over the video (fullscreen too): a sheet of paper against the right edge, hoverable like the Lines pane. */
+#tutor {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; flex-direction: column;
+  width: min(36%, 420px); min-width: min(260px, calc(100% - 24px)); max-height: calc(100% - 24px);
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--page); box-shadow: var(--shadow); color: var(--ink-2);
+}
+#tutor > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--hair); }
+#tutor .tutor-title { font: 700 12.5px/1.3 var(--ui); color: var(--ink); }
+#tutor .tutor-close { width: 26px; height: 26px; border-radius: var(--r); font-size: 17px; line-height: 1; color: var(--muted); }
+#tutor .tutor-close:hover { color: var(--ink); background: var(--hl-soft); }
+#tutor .tutor-body { min-height: 0; overflow-y: auto; padding: 10px 14px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 14.5px/1.6 var(--read); }
+#tutor .muted, #tutor .error { margin: 0; padding: 0; font-family: var(--ui); font-size: 13px; }
+#tutor .jp + .error { margin-top: 8px; }
+body.desktop-mode #tutor { display: none; }
 
 /* Hoverable OCR text over the capture-card video: invisible, only the lookup highlight shows. */
 #video-text { position: absolute; inset: 0; pointer-events: none; }
@@ -367,13 +382,17 @@ body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none 
 .pane > header { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin-bottom: 6px; }
 h2 { margin: 0; font: 700 16px/1.2 var(--display); color: var(--ink); }
 #lines-pane { flex: 1 1 60%; }
-#scene-pane { flex: 0 1 34%; }
-#history, #lookups, #scene { flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); }
+#history, #lookups, #tutor-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); }
 #lookups { display: flex; flex-direction: column; }
-#scene { padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 .muted { margin: 0; padding: 10px 14px; color: var(--muted); }
-#scene .muted { padding: 0; }
 .error { color: var(--red); }
+
+/* the Tutor tab: this session's answers, newest first */
+.tutor-item { padding: 10px 16px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 15px/1.65 var(--read); color: var(--ink-2); }
+.tutor-item + .tutor-item { border-top: 1px solid var(--hair); }
+.tutor-item .meta { margin-bottom: 4px; font: 400 11px/1.4 var(--ui); color: var(--muted); white-space: normal; }
+.tutor-item .muted, .tutor-item .error { margin: 0; padding: 0; font: 400 13px/1.5 var(--ui); }
+:is(#tutor, .tutor-item) .jp span.hl { background: linear-gradient(transparent 10%, var(--hl) 10%, var(--hl) 95%, transparent 95%); color: var(--on-hl); }
 
 /* the lines you have read: a notebook page with a red margin rule, the newest line marked with the highlighter */
 #history {

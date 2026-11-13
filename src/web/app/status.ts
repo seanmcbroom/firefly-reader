@@ -1,9 +1,10 @@
-// The status chips in the app bar (text reader, dictionary), refreshed from /api/status; also shows or hides the scene
-// description UI according to whether a Claude API key is set.
+// The status chips in the app bar (text reader, dictionary), refreshed from /api/status; also passes on whether tutor mode
+// is on (only then does anything about it show) and the Anki state.
 import {
   DEFAULT_MAX_DIM,
   type AnkiState,
   type StatusResponse,
+  type TutorState,
 } from '../../shared/api.ts';
 import { ENGINE_LABEL, esc, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
@@ -22,6 +23,8 @@ const chip = (
 export class StatusBar {
   /** Called with the Anki state of each status: whether entries get a + and whether card clips are recorded. */
   onAnki: ((s: AnkiState) => void) | null = null;
+  /** Called with the tutor state of each status. */
+  onTutor: ((s: TutorState) => void) | null = null;
   readonly #el: HTMLElement;
   readonly #popup: DictionaryPopup;
   readonly #dicts: DictPanel;
@@ -57,9 +60,10 @@ export class StatusBar {
       return;
     }
     this.#status = status;
-    const { ocr, dict, describe } = status;
+    const { ocr, dict } = status;
     this.#popup.enabled = dict.loaded;
     this.onAnki?.(status.anki);
+    this.onTutor?.(status.tutor);
     this.#dicts.set(dict);
     if (this.#dicts.empty && !this.#dictPromptShown) {
       this.#dictPromptShown = true;
@@ -82,8 +86,6 @@ export class StatusBar {
               'Download Jitendex (free) or add your own from Dictionaries to look up words',
             ),
     ].join('');
-    // Scene descriptions need a Claude API key; without one nothing about them is shown (see body.no-ai in style.css).
-    document.body.classList.toggle('no-ai', !describe.available);
     if (!ocr.ready && !ocr.error && !this.#recheck)
       this.#recheck = window.setTimeout(() => {
         void this.refresh();

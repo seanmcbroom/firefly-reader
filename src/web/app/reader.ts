@@ -1,9 +1,10 @@
-// Capture-card actions: read the text region (by hand or auto-read) and describe the scene. Also starts and stops the
-// recording of the capture card's audio for card clips, and marks each read's clip.
+// Capture-card actions: read the text region (by hand or auto-read) and ask the tutor about the scene. Also starts and stops
+// the recording of the capture card's audio for card clips, and marks each read's clip.
 import type {
-  DescribeRequest,
-  DescribeResponse,
+  ErrorResponse,
   OcrResponse,
+  TutorAskResponse,
+  TutorRequest,
 } from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
 import {
@@ -14,6 +15,7 @@ import {
 import type { CardClips } from '../capture/clips.ts';
 import type { GameAudio } from '../capture/game-audio.ts';
 import type { RegionSelector } from '../capture/region.ts';
+import type { TutorPanel } from '../capture/tutor-panel.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
 import {
   errorMessage,
@@ -24,7 +26,6 @@ import {
   store,
 } from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
-import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { StatusBar } from './status.ts';
 
@@ -35,9 +36,9 @@ const AUTO_MIN_HEIGHT = 160;
 /** Long side of the frame kept for an Anki card's screenshot, and its JPEG quality. */
 const CARD_FRAME_LONG = 1280;
 const CARD_JPEG_QUALITY = 0.82;
-/** Long side of the frame sent to Describe, and its JPEG quality. */
-const DESCRIBE_LONG = 1568;
-const DESCRIBE_JPEG_QUALITY = 0.85;
+/** Long side of the frame a tutor question sends, and its JPEG quality. */
+const TUTOR_LONG = 1568;
+const TUTOR_JPEG_QUALITY = 0.85;
 /** localStorage key for whether auto-read is on in camera mode. */
 const AUTO_KEY = 'autoOcr:camera';
 
@@ -52,7 +53,8 @@ export interface ReaderDeps {
   capture: Capture;
   regions: RegionSelector;
   history: History;
-  scene: ScenePanel;
+  /** The tutor's answer over the video. */
+  tutorPanel: TutorPanel;
   videoText: VideoTextLayer;
   popup: DictionaryPopup;
   status: StatusBar;
@@ -61,16 +63,16 @@ export interface ReaderDeps {
   clips: CardClips;
   buttons: {
     ocr: HTMLButtonElement;
-    describe: HTMLButtonElement;
     auto: HTMLButtonElement;
   };
 }
 
 export class Reader {
   readonly auto: AutoOcr;
+  /** Whether a tutor question sends the frame (Settings > Claude). */
+  tutorScreenshot = true;
   readonly #d: ReaderDeps;
   #busyOcr = false;
-  #busyDescribe = false;
   #lastFrame: HTMLCanvasElement | null = null;
   #autoPref = store.get<boolean>(AUTO_KEY, false);
   /** A card field uses {sentence-audio}: record the capture card's audio while one is open. */
@@ -178,29 +180,33 @@ export class Reader {
     }
   }
 
-  /** Send the whole frame (and the last line read) to Claude and show the description in the Scene panel. */
-  async describe(): Promise<void> {
-    if (this.#busyDescribe) return;
-    const { capture, scene, history, buttons } = this.#d;
-    this.#busyDescribe = true;
-    buttons.describe.disabled = true;
-    scene.loading();
+  /**
+   * The tutor key: ask about the frame (when the setting sends it) and the lines read lately, with the answer in the panel
+   * over the video. Pressed while the panel is open, it closes it instead (stopping an answer still being written).
+   */
+  async tutor(): Promise<void> {
+    const { capture, tutorPanel, history } = this.#d;
+    if (tutorPanel.open) {
+      tutorPanel.close();
+      return;
+    }
+    tutorPanel.asking();
     try {
-      const dataUrl = capture
-        .grab({ maxLong: DESCRIBE_LONG })
-        .toDataURL('image/jpeg', DESCRIBE_JPEG_QUALITY);
-      const body: DescribeRequest = {
-        image: dataUrl.split(',')[1] ?? '',
-        mediaType: 'image/jpeg',
-        context: history.lastText,
+      const body: TutorRequest = {
+        image: this.tutorScreenshot
+          ? capture
+              .grab({ maxLong: TUTOR_LONG })
+              .toDataURL('image/jpeg', TUTOR_JPEG_QUALITY)
+              .split(',')[1]
+          : undefined,
+        lines: history.recent(),
       };
-      const out = ok(await postJson<DescribeResponse>('/api/describe', body));
-      scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
+      const out = ok(
+        await postJson<TutorAskResponse | ErrorResponse>('/api/tutor', body),
+      );
+      tutorPanel.follow(out.id);
     } catch (e) {
-      scene.error(errorMessage(e));
-    } finally {
-      this.#busyDescribe = false;
-      buttons.describe.disabled = false;
+      tutorPanel.failed(errorMessage(e));
     }
   }
 

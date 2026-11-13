@@ -9,6 +9,7 @@ import type { LookupStore } from '../lookups/store.ts';
 import type { OcrManager } from '../ocr/manager.ts';
 import type { Overlay } from '../overlay/overlay.ts';
 import type { Startup } from '../startup.ts';
+import type { Tutor } from '../tutor/tutor.ts';
 
 export interface AppContext {
   /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Yomiberry when packaged. */
@@ -22,8 +23,9 @@ export interface AppContext {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
-  /** The Claude API key for scene descriptions and card translations. */
+  /** The Claude API key for the tutor and card translations. */
   apiKey: ApiKeyStore;
+  tutor: Tutor;
   /** Start with Windows. */
   startup: Startup;
   /** URL prefix -> directory for static files, e.g. { '/': 'static', '/dist/': 'dist' } */

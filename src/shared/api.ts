@@ -8,9 +8,18 @@ export interface StatusResponse {
     engine: OcrEngineName;
   };
   dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
-  describe: { available: boolean; model: string };
+  tutor: TutorState;
   overlay: { running: boolean };
   anki: AnkiState;
+}
+
+/**
+ * Tutor mode is turned on and a Claude API key is set (`on`): only then does anything about it show. `screenshot`: whether a
+ * question sends the screen.
+ */
+export interface TutorState {
+  on: boolean;
+  screenshot: boolean;
 }
 
 /** Add buttons show (`configured`); a card field uses {sentence-audio}, so game audio is kept for clips (`clip`). */
@@ -129,7 +138,9 @@ export const DEFAULT_HOTKEYS: Hotkeys = {
 
 /** Pushed to the page over /api/events. */
 export type ServerEvent =
-  | { type: 'scene'; text: string }
+  /** A tutor answer started, grew (at most every 150 ms while Claude writes it) or finished. */
+  | ({ type: 'tutor' } & TutorAnswer)
+  | ({ type: 'tutor-state' } & TutorState)
   | { type: 'overlay'; running: boolean }
   | ({ type: 'anki' } & AnkiState)
   | { type: 'ocr-engine'; engine: OcrEngineName }
@@ -267,7 +278,7 @@ export interface StartupSettingsResponse {
 }
 
 /**
- * Where the Claude API key (scene descriptions, card translations) comes from: saved in Settings, the ANTHROPIC_API_KEY (or
+ * Where the Claude API key (the tutor, card translations) comes from: saved in Settings, the ANTHROPIC_API_KEY (or
  * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
  * leaves the server).
  */
@@ -457,20 +468,57 @@ export interface LookupResponse {
   entries: DictEntry[];
 }
 
-export interface DescribeRequest {
-  /** base64, no data: prefix */
-  image: string;
-  mediaType: 'image/jpeg' | 'image/png';
-  context: string;
+/** How hard Claude thinks before answering. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/** A tutor master prompt: `id` stays put, `name` shows in Settings and over the answer. */
+export interface TutorPrompt {
+  id: string;
+  name: string;
+  text: string;
 }
 
-export interface DescribeResult {
-  text: string;
+/**
+ * Tutor mode (config.json `tutor`): off unless turned on. What a question sends (the screen, the last `lines` lines read), the
+ * master prompt in use (`prompt`, an id from `prompts`), the model, its effort and the longest answer (`maxTokens`).
+ */
+export interface TutorSettings {
+  enabled: boolean;
   model: string;
-  truncated: boolean;
-  ms: number;
+  effort: Effort;
+  maxTokens: number;
+  screenshot: boolean;
+  lines: number;
+  prompt: string;
+  prompts: TutorPrompt[];
 }
-export type DescribeResponse = DescribeResult | ErrorResponse;
+
+/** Ask the tutor about the screen: a JPEG of it (base64, no data: prefix; left out when the setting is off) and recent lines. */
+export interface TutorRequest {
+  image?: string;
+  lines: string[];
+}
+export interface TutorAskResponse {
+  id: number;
+}
+
+/**
+ * One tutor answer, as it is written: `text` so far, `done` once finished. `stopped`: closed before it was finished. `error`:
+ * why there is no (complete) answer. `at` is epoch ms; `prompt` the master prompt's name.
+ */
+export interface TutorAnswer {
+  id: number;
+  at: number;
+  prompt: string;
+  model: string;
+  text: string;
+  done: boolean;
+  stopped?: true;
+  error?: string;
+}
+export interface TutorAnswersResponse {
+  answers: TutorAnswer[];
+}
 
 /** True when a response is an error rather than the result. */
 export function isError(r: object): r is ErrorResponse {

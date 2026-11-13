@@ -22,6 +22,8 @@ import { WindowsOcr } from './ocr/windows.ts';
 import { Overlay } from './overlay/overlay.ts';
 import { overlayRoutes } from './overlay/routes.ts';
 import { Startup } from './startup.ts';
+import { tutorRoutes } from './tutor/routes.ts';
+import { Tutor } from './tutor/tutor.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
 // checkout; the packaged launcher passes --data %APPDATA%\Yomiberry.
@@ -67,6 +69,7 @@ void dict.loadDir(config.dicts).then(() => {
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
 const translator = new Translator(() => config.translate, apiKey);
+const tutor = new Tutor(() => config.tutor, apiKey, events);
 const anki = new Anki(
   () => config.anki,
   dict,
@@ -81,7 +84,7 @@ const overlay = new Overlay({
   events,
   lookups,
   anki,
-  apiKey,
+  tutor,
 });
 
 const server = createServer(
@@ -96,6 +99,7 @@ const server = createServer(
     lookups,
     anki,
     apiKey,
+    tutor,
     startup,
     staticDirs: {
       '/': path.join(ROOT, 'static'),
@@ -109,6 +113,7 @@ const server = createServer(
   ankiRoutes,
   overlayRoutes,
   claudeRoutes,
+  tutorRoutes,
 );
 
 server.on('error', (e: NodeJS.ErrnoException) => {

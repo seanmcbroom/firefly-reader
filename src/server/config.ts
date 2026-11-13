@@ -7,22 +7,16 @@ import {
   type AnkiConfig,
   type DictPref,
   type DictSettings,
+  type Effort,
   type FreeCursorMode,
   type Hotkeys,
   type OcrDevice,
   type OcrEngineName,
   type ThemeMode,
+  type TutorSettings,
 } from '../shared/api.ts';
 import { DEFAULT_ANKI } from './anki/anki.ts';
-
-type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
-export interface DescribeConfig {
-  model: string;
-  effort: Effort;
-  maxTokens: number;
-  prompt: string;
-}
+import { DEFAULT_TUTOR, tutorSettings } from './tutor/defaults.ts';
 
 /** Translating a card's sentence ({sentence-translation}): the model, its effort and the instruction it is given. */
 export interface TranslateConfig {
@@ -36,7 +30,8 @@ export interface Config {
   openBrowser: boolean;
   ocrLanguage: string;
   hotkeys: Hotkeys;
-  describe: DescribeConfig;
+  /** Tutor mode: off unless turned on in Settings > Claude. */
+  tutor: TutorSettings;
   translate: TranslateConfig;
   anki: AnkiConfig;
   /** Which OCR engine reads text. */
@@ -68,13 +63,7 @@ const DEFAULTS: Config = {
   readHeight: 0,
   dictionary: DEFAULT_DICT_SETTINGS,
   dicts: [],
-  describe: {
-    model: 'claude-opus-5-5',
-    effort: 'low',
-    maxTokens: 4000,
-    prompt:
-      'Describe what is happening in this video game scene for a Japanese learner.',
-  },
+  tutor: DEFAULT_TUTOR,
   translate: {
     model: 'claude-opus-5-5',
     effort: 'low',
@@ -88,8 +77,11 @@ const configFile = (dataDir: string): string =>
 
 export function loadConfig(dataDir: string): Config {
   const file = configFile(dataDir);
-  const user = fs.existsSync(file)
-    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>)
+  // `describe`: the scene description's settings, before tutor mode replaced it (read once, to carry them over).
+  const { describe, ...user } = fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config> & {
+        describe?: Parameters<typeof tutorSettings>[1];
+      })
     : {};
   // Hotkeys saved while they were still the old defaults would hide the new defaults; treat them as unset.
   const old = user.hotkeys as Partial<Hotkeys> | undefined;
@@ -104,7 +96,7 @@ export function loadConfig(dataDir: string): Config {
     ...DEFAULTS,
     ...user,
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
-    describe: { ...DEFAULTS.describe, ...user.describe },
+    tutor: tutorSettings(user.tutor, describe),
     translate: { ...DEFAULTS.translate, ...user.translate },
     anki: { ...DEFAULTS.anki, ...user.anki },
     dictionary: { ...DEFAULTS.dictionary, ...user.dictionary },
