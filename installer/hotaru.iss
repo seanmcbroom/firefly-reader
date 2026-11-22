@@ -1,0 +1,93 @@
+; Hotaru Reader installer (Inno Setup 6). Built by `npm run package`, which passes the defines below; it packs the
+; folder that script stages (release\Hotaru). Per-user install, no admin rights needed.
+; User data (%APPDATA%\Hotaru: settings, lookup history, dictionaries) is never touched, so it survives upgrades
+; and uninstalling.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+#ifndef SourceDir
+  #define SourceDir "..\release\Hotaru"
+#endif
+#ifndef OutputDir
+  #define OutputDir "..\releases"
+#endif
+#ifndef IconFile
+  #define IconFile "..\static\icon.ico"
+#endif
+
+[Setup]
+AppId={{72B51AFA-E951-4309-9A60-2680F710806E}
+AppName=Hotaru Reader
+AppVersion={#AppVersion}
+AppVerName=Hotaru Reader {#AppVersion}
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=Hotaru Reader
+DefaultDirName={localappdata}\Programs\Hotaru
+DefaultGroupName=Hotaru Reader
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+OutputDir={#OutputDir}
+OutputBaseFilename=Hotaru-{#AppVersion}-setup
+SetupIconFile={#IconFile}
+UninstallDisplayIcon={app}\Hotaru.exe
+UninstallDisplayName=Hotaru Reader
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+; A running Hotaru is asked to quit (see PrepareToInstall and [UninstallRun]), so no "close it first" prompt.
+CloseApplications=no
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "startup"; Description: "Start Hotaru with Windows (it waits in the tray)"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; Upgrades replace the app files wholesale, so files dropped from a newer version don't linger.
+Type: filesandordirs; Name: "{app}\app"
+
+[Files]
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{autoprograms}\Hotaru Reader"; Filename: "{app}\Hotaru.exe"; Comment: "A popup dictionary for Japanese anywhere on your screen"
+Name: "{autodesktop}\Hotaru Reader"; Filename: "{app}\Hotaru.exe"; Comment: "A popup dictionary for Japanese anywhere on your screen"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Hotaru"; \
+  ValueData: """{app}\Hotaru.exe"" --background"; Tasks: startup; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{app}\Hotaru.exe"; Description: "{cm:LaunchProgram,Hotaru Reader}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\Hotaru.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitHotaru"
+
+[Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+// Before upgrading, ask a running Hotaru to quit and wait for it (it flushes the lookup history and stops the overlay).
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\Hotaru.exe')) then
+    Exec(ExpandConstant('{app}\Hotaru.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+// "Start with Windows" can also be turned on from the app's Settings, which the [Registry] entry does not know about, so the
+// uninstaller removes the Run value itself, but only when it starts this copy (a portable copy elsewhere keeps its own).
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Value: String;
+begin
+  if CurUninstallStep <> usUninstall then Exit;
+  if RegQueryStringValue(HKEY_CURRENT_USER, RunKey, 'Hotaru', Value) and
+     (Pos(Lowercase(ExpandConstant('{app}\Hotaru.exe')), Lowercase(Value)) > 0) then
+    RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'Hotaru');
+end;

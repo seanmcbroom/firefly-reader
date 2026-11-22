@@ -27,8 +27,8 @@ import { compileOverlay, csSources } from './compile.ts';
 
 type Msg = Record<string, unknown> & { type: string };
 
-/** The helper's frames: %TEMP%\yomiberry-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
-const FRAME_FILE = /^yomiberry-\d+-\d+\.gray$/;
+/** The helper's frames: %TEMP%\hotaru-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
+const FRAME_FILE = /^hotaru-\d+-\d+\.gray$/;
 
 /** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
 async function readFrame(file: string, w: number, h: number): Promise<Raster> {
@@ -211,8 +211,8 @@ export class Overlay {
           this.#send({
             type: 'toast',
             msg: dict.installedCount
-              ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Yomiberry window.'
-              : 'No dictionary installed: hover lookups are off. Download Jitendex in the Yomiberry window.',
+              ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Hotaru window.'
+              : 'No dictionary installed: hover lookups are off. Download Jitendex in the Hotaru window.',
           });
         }
         this.#send({
@@ -260,7 +260,7 @@ export class Overlay {
           });
           this.#send({
             type: 'toast',
-            msg: 'Scene description is in the Yomiberry window',
+            msg: 'Scene description is in the Hotaru window',
           });
         } catch (e) {
           this.#send({

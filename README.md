@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/mark.svg" width="175" alt=""></p>
-<h1 align="center">Yomiberry</h1>
+<h1 align="center">Hotaru Reader</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
-Yomiberry is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
+Hotaru Reader (蛍 *hotaru*, "firefly") is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
 
 https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
@@ -14,11 +14,11 @@ https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
 ## Beyond the browser
 
-Browser popup dictionaries are great until the Japanese isn't on a web page. Yomiberry brings the same point-and-read habit to the rest of your PC:
+Browser popup dictionaries are great until the Japanese isn't on a web page. Hotaru brings the same point-and-read habit to the rest of your PC:
 
 - **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
 - **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
-- **The dictionaries you already have:** Yomiberry reads the same dictionary `.zip` files, and Jitendex is one click away on first start.
+- **The dictionaries you already have:** Hotaru reads the same dictionary `.zip` files, and Jitendex is one click away on first start.
 - **Your Anki note types keep working:** the field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout. Each card also gets the sentence from the screen and a screenshot.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
 
@@ -28,13 +28,13 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Yom
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence and a screenshot.
 - **Light on your PC:** nothing runs until you press the key. There's no Electron: the window uses the Edge engine already built into Windows.
 - **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
-- **Games and consoles too:** MeikiOCR was trained on game text, Yomiberry can free the mouse in games that lock it, and a capture-card mode reads console games.
+- **Games and consoles too:** MeikiOCR was trained on game text, Hotaru can free the mouse in games that lock it, and a capture-card mode reads console games.
 - **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
 - Light and dark themes.
 
 ## Light on your PC
 
-Yomiberry is built to sit next to a 3D game without costing it frames:
+Hotaru is built to sit next to a 3D game without costing it frames:
 
 - **Idle means idle.** There's no polling and no background work. With no key held, the app used 0.000 s of CPU over a 30-second sample.
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
@@ -55,12 +55,12 @@ Yomiberry is built to sit next to a 3D game without costing it frames:
 
 ## Install
 
-Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/blueberry/releases/latest):
+Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/yomiberry/releases/latest):
 
-- **Installer** (`Yomiberry-<version>-setup.exe`) installs for your user only, with no admin rights needed.
-- **Portable** (`Yomiberry-<version>-portable.zip`): unzip it anywhere and run `Yomiberry.exe`.
+- **Installer** (`Hotaru-<version>-setup.exe`) installs for your user only, with no admin rights needed.
+- **Portable** (`Hotaru-<version>-portable.zip`): unzip it anywhere and run `Hotaru.exe`.
 
-On first start, click **Download Jitendex** (about 40 MB). Yomiberry lives in the tray: closing its window keeps the hotkeys working. Right-click the blueberry to quit.
+On first start, click **Download Jitendex** (about 40 MB). Hotaru lives in the tray: closing its window keeps the hotkeys working. Right-click its tray icon to quit.
 
 ## Use it
 
@@ -78,10 +78,10 @@ On first start, click **Download Jitendex** (about 40 MB). Yomiberry lives in th
 
 Change them under **Hotkeys**.
 
-<p align="center"><img src="docs/app.png" alt="The Yomiberry window with the lookup history"></p>
+<p align="center"><img src="docs/app.png" alt="The Hotaru Reader window with the lookup history"></p>
 
-<!-- Screenshot (record later): a card Yomiberry added, open in Anki.
-<p align="center"><img src="docs/anki.png" alt="A card made with Yomiberry, in Anki"></p>
+<!-- Screenshot (record later): a card Hotaru added, open in Anki.
+<p align="center"><img src="docs/anki.png" alt="A card made with Hotaru, in Anki"></p>
 -->
 
 ### Tips
@@ -95,11 +95,11 @@ Change them under **Hotkeys**.
 - **Anki:** install the AnkiConnect add-on, then pick a deck and note type under **Settings > Anki**.
 - **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel.
 - **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
-- Your settings, history and dictionaries live in `%APPDATA%\Yomiberry`. Upgrading or uninstalling leaves them alone, and that includes upgrading from Blueberry, its old name.
+- Your settings, history and dictionaries live in `%APPDATA%\Hotaru`. Upgrading or uninstalling leaves them alone.
 
 ## Development
 
-Install [Node.js](https://nodejs.org) 24+, then run `npm install` and `npm start`. Run from a checkout, Yomiberry keeps `config.json`, `data/` and `dict/` in the repo folder.
+Install [Node.js](https://nodejs.org) 24+, then run `npm install` and `npm start`. Run from a checkout, Hotaru keeps `config.json`, `data/` and `dict/` in the repo folder.
 
 | Command             | What it does                                                                     |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ How it fits together, and how to check a change: [CLAUDE.md](CLAUDE.md).
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
 - MeikiOCR models by rtr46, LGPL-3.0, run with ONNX Runtime (MIT).
-- [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Yomiberry reads its dictionary format and follows its Anki card fields and furigana splitting.
+- [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Hotaru reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
 - Microsoft WebView2 SDK, BSD 3-clause.
 

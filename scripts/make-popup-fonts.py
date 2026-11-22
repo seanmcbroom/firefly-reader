@@ -18,7 +18,7 @@ for style, weight in (("Regular", 400), ("Bold", 700)):
         if rec.nameID in (16, 17, 21, 22, 25):  # typographic / WWS names would split the family again
             names.removeNames(nameID=rec.nameID)
     full, ps = f"{FAMILY} {style}", f"NotoSerifJP-{style}"
-    for nid, text in ((1, FAMILY), (2, style), (3, f"{ps};blueberry"), (4, full), (6, ps)):
+    for nid, text in ((1, FAMILY), (2, style), (3, f"{ps};hotaru"), (4, full), (6, ps)):
         names.setName(text, nid, 3, 1, 0x409)
         names.setName(text, nid, 1, 0, 0)
     os2 = font["OS/2"]

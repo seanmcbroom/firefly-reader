@@ -126,7 +126,7 @@ static partial class Program
         lastShot = shot; // the card screenshot: the whole screen as it was when the key was pressed
         byte[] gray = GrayBytes(shot, new Rectangle(area.X - scr.X, area.Y - scr.Y, area.Width, area.Height));
         int seq = ++ocrSeq;
-        string file = Path.Combine(Path.GetTempPath(), "yomiberry-" + Pid + "-" + seq + ".gray");
+        string file = Path.Combine(Path.GetTempPath(), "hotaru-" + Pid + "-" + seq + ".gray");
         File.WriteAllBytes(file, gray);
         Send("log", "msg", "read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
         Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "scale", 1, "seq", seq);
@@ -137,7 +137,7 @@ static partial class Program
     {
         try
         {
-            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "yomiberry-*.gray"))
+            foreach (var f in Directory.GetFiles(Path.GetTempPath(), "hotaru-*.gray"))
                 if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddMinutes(-1)) File.Delete(f);
         }
         catch (Exception) { /* best effort */ }

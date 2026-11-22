@@ -246,7 +246,7 @@ export interface AboutResponse {
 }
 
 /**
- * Start with Windows. `available` is false when Yomiberry runs from a source checkout (there is no Yomiberry.exe to start);
+ * Start with Windows. `available` is false when Hotaru runs from a source checkout (there is no Hotaru.exe to start);
  * `enabled` is whether Windows starts it at sign-in.
  */
 export interface StartupSettingsResponse {

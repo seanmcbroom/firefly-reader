@@ -11,7 +11,7 @@ import type { Overlay } from '../overlay/overlay.ts';
 import type { Startup } from '../startup.ts';
 
 export interface AppContext {
-  /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Yomiberry when packaged. */
+  /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Hotaru when packaged. */
   dataDir: string;
   /** The app's version, from package.json. */
   version: string;

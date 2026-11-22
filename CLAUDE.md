@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) and other contributors working in this
 
 ## What this is
 
-Yomiberry is a deliberately minimal alternative to GameSentenceMiner for reading Japanese anywhere on screen, games first: OCR (capture card or the Windows desktop), a hover popup dictionary (Yomitan zips; Jitendex is the default, downloaded on first run), Anki mining and Claude scene descriptions. Windows only. **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
+Hotaru Reader (蛍 *hotaru*, "firefly"; **Hotaru** for short) is a deliberately minimal alternative to GameSentenceMiner for reading Japanese anywhere on screen, games first: OCR (capture card or the Windows desktop), a hover popup dictionary (Yomitan zips; Jitendex is the default, downloaded on first run), Anki mining and Claude scene descriptions. Windows only. **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
 - no background polling or idle CPU work: everything is event driven;
 - the one ML runtime, `onnxruntime-node` (MeikiOCR), is loaded lazily and touches the GPU only when Settings > Text reader > Runs on is GPU;
@@ -18,7 +18,7 @@ Features are added in small iterations.
 - `npm run build`: `tsc -p src/web` into `dist/`.
 - `npm run typecheck`: both TS projects (server + shared, browser + shared).
 - `npm run lint` / `npm run lint:fix`: type-aware typescript-eslint with Prettier (`.prettierrc`: 80 columns, single quotes, trailing commas).
-- `npm run package`: builds `release/Yomiberry/`, the portable zip and (if Inno Setup 6 is found) the installer into `releases/`.
+- `npm run package`: builds `release/Hotaru/`, the portable zip and (if Inno Setup 6 is found) the installer into `releases/`.
 
 There is no test suite; see **Verifying a change**.
 
@@ -71,7 +71,7 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 
 **Desktop mode** (`native/overlay/`, `src/server/overlay/`)
 - Choosing "Desktop" calls `POST /api/overlay`, which compiles the helper with Windows' `csc.exe` into gitignored `bin/overlay.exe` if needed and spawns it. A server started by the tray launcher (`--managed`) also starts it at launch. JSON lines over stdin/stdout, protocol documented at the top of `Program.cs`.
-- **Hold to read** (Alt+E): captures the screen under the cursor (or a `readHeight` strip) as raw gray in a temp file (`%TEMP%\yomiberry-<pid>-<seq>.gray`; the server reads and deletes it) with a `seq` (late answers are dropped), shows hover boxes until release. Released early, it sends `ocrCancel`. `RegisterHotKey` only reports presses, so it polls `GetAsyncKeyState` every 30 ms **only while held**; hover follows raw mouse input (`RawMouse.cs`), registered only while held.
+- **Hold to read** (Alt+E): captures the screen under the cursor (or a `readHeight` strip) as raw gray in a temp file (`%TEMP%\hotaru-<pid>-<seq>.gray`; the server reads and deletes it) with a `seq` (late answers are dropped), shows hover boxes until release. Released early, it sends `ocrCancel`. `RegisterHotKey` only reports presses, so it polls `GetAsyncKeyState` every 30 ms **only while held**; hover follows raw mouse input (`RawMouse.cs`), registered only while held.
 - **Lookup popup**: a per-pixel-alpha GDI+ window, DPI-scaled, themed like the page. Pinned until the next lookup, a click outside or a new key press. Toasts reuse it.
 - **No low-level hooks** (`WH_MOUSE_LL`/`WH_KEYBOARD_LL`): a busy UI thread stuttered the cursor system-wide. `RawMouse` uses `WM_INPUT` with `RIDEV_INPUTSINK` on a message-only window. A click's `WM_INPUT` arrives before the clicked window's own `WM_LBUTTONDOWN`, so a click on the popup is tested against its bounds first.
 - **Text selection** (`PopupWindow.Select.cs`): every string goes through `Txt()`, which records it; a drag highlights the span and copies it on release. Chips, numbers, pitch morae and stamps use plain `DrawString` so they aren't copied.
@@ -90,18 +90,19 @@ Four parts: a local Node HTTP server (`127.0.0.1:7272`), one page opened as an E
 
 **Sources and hotkeys**: the page starts in Desktop mode; capture cards (`getUserMedia`) are listed after. Each camera keeps its region in `localStorage` `region:<sourceId>`. Hotkeys (`panels/keys.ts`, `/api/hotkeys`, `config.json` `hotkeys`): Alt+Q read, Alt+W describe, Alt+E hold to read, Alt+R region, Alt+A auto-read. In Desktop mode Alt+W/Alt+E are global (helper); otherwise the page handles them while focused.
 
-**Start with Windows** (`src/server/startup.ts`): per-user Run value `Yomiberry` via `reg.exe`, only when started by the tray launcher (`--managed`).
+**Start with Windows** (`src/server/startup.ts`): per-user Run value `Hotaru` via `reg.exe`, only when started by the tray launcher (`--managed`).
 
 **Look and feel ("study desk")** (`static/style.css`, `app/theme.ts`)
 - Themes: Light (white paper, graphite ink), Cocoa (latte paper, cocoa ink), Dark ("ink at night": no orange or brown), Hanami (cherry blossom pink, plum ink), Auto (Light/Dark by system). Kept in `localStorage` and `config.json` `theme`, so the native popup follows; `Theme.cs` palettes **mirror the CSS tokens**. Brick red marks errors; a highlighter marks the hovered word and newest line.
 - Corners ≤2px (`--r`), no pills, no blurred shadows. **All colours are tokens**; the dark set exists twice (`:root[data-theme="dark"]` and the Auto copy under `prefers-color-scheme`). Re-run a contrast audit (AA text, 3:1 borders) after touching them.
 - Fonts: Noto Serif JP (OFL, `static/fonts/NotoSerifJP-subset.woff2`) for headings, Japanese text and popup entries; Segoe UI for UI text. GDI+ can't load woff2, so the native popup loads `NotoSerifJP-Regular/Bold.ttf` (made by `scripts/make-popup-fonts.py`, needs fonttools; rerun if the woff2 changes), falling back to Yu Mincho/Segoe UI.
-- App-bar mark: a blueberry seen from above, the same `#97aef0` in every theme. `static/icon.ico` and `docs/mark.svg` are the same drawing, made by `scripts/make-icon.ps1`; change them together.
+- App bar: the name "Hotaru Reader" in Noto Serif JP (`.brand`), no logo.
+- The mark (蛍, firefly), only the window, taskbar and tray icon and the README's picture: a firefly's amber glow settled on an open dictionary, lighting one line. `docs/mark.svg` is the drawing, `docs/mark-small.svg` the 16/24 px version (no text lines or sparkles); `scripts/make-icon.ps1` renders both with headless Edge into `static/icon.ico`: rerun it after changing either. The page's favicon (the taskbar icon of an `npm start` Edge window) is `/icon.ico?v=N`: bump `N` when the icon changes, Edge keeps a site's favicon until its URL does. No `--` inside SVG comments (invalid XML: the file stops rendering).
 
 ## Packaging and config
 
-- `release/Yomiberry/`: `Yomiberry.exe` tray launcher (`native/launcher/`, C# 5) with the WebView2 SDK DLLs beside it + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`; `DirectML.dll` removed, `dxcompiler.dll` kept).
-- Launcher flags: `--data` (default `%APPDATA%\Yomiberry`; an old `%APPDATA%\Blueberry` is moved there on first start), `--background`, `--quit`. Single instance via mutex `BlueberryApp` and events `BlueberryOpen`/`BlueberryQuit` (old names kept on purpose, so Blueberry.exe and Yomiberry.exe never run side by side). Logs in `<data>\logs\yomiberry.log`. The installer (`installer/yomiberry.iss`, same AppId as Blueberry) is per user, runs `--quit` before upgrades/uninstalls, and on upgrade removes Blueberry's exe and shortcuts and moves its Run value.
+- `release/Hotaru/`: `Hotaru.exe` tray launcher (`native/launcher/`, C# 5) with the WebView2 SDK DLLs beside it + `app/` (node.exe, server sources, `static/`, `dist/`, `ocr.ps1`, prebuilt `bin/overlay.exe`, `models/meiki`, pruned production `node_modules`; `DirectML.dll` removed, `dxcompiler.dll` kept).
+- Launcher flags: `--data` (default `%APPDATA%\Hotaru`), `--background`, `--quit`. Single instance via mutex `HotaruApp` and events `HotaruOpen`/`HotaruQuit`. Logs in `<data>\logs\hotaru.log`. The installer (`installer/hotaru.iss`) is per user and runs `--quit` before upgrades/uninstalls.
 - **App window** (`native/launcher/AppWindow.cs`): WebView2 with no Windows title bar (falls back to `msedge --app` without the runtime); `npm start` still opens a plain Edge window.
   - It keeps its normal styles and drops only the caption by stretching the client area in `WM_NCCALCSIZE`. `SizeFromClientSize` is overridden and `restoredWindowBoundsSpecified` cleared when maximized or minimized, or every restore grows the window by a title bar.
   - The page detects `window.chrome.webview` (→ `html.own-window`): the app bar becomes the drag region and shows `#caption`, whose buttons post `minimize`/`maximize`/`close` (`src/web/app/window.ts`).
@@ -121,6 +122,7 @@ Follows `.github/CONTRIBUTING.md`.
 - Code is TypeScript and properly typed; keep `npm run typecheck` and `npm run lint` clean (Prettier formatting).
 - Read **What this is** first: a change that adds a dependency, a background timer or idle work needs a strong reason and the maintainer's agreement first.
 - Follow the existing layout: new endpoints in their feature's `routes.ts`, request/response types in `src/shared/api.ts`, new web code in the matching `src/web/` folder.
+- The name: **Hotaru Reader** in titles (window, page `<title>`, installer, Start menu, About, release titles), **Hotaru** in running text and everything behind the scenes (`Hotaru.exe`, `%APPDATA%\Hotaru`, the Run value, logs, temp files, the default Anki tag).
 - UI uses the design tokens, never hard-coded colours or radii. Anything visible in both popups changes in `style.css` and `Theme.cs` together.
 - Settings: one `.row` per control with a short label and short option text; a longer explanation goes in a "?" mark (`<button type="button" class="tip" data-tip="…">`). A section's status is the chip in its heading; its `.note` line shows only when something needs doing.
 - Native helper code is C# 5.
@@ -135,10 +137,10 @@ Follows `.github/CONTRIBUTING.md`.
 ## Verifying a change
 
 1. A server left running holds port 7272 and serves stale code (the installed app uses it too). Check with `Get-NetTCPConnection -LocalPort 7272`, and test on another port with scratch data (`--data <scratch dir>` plus a `config.json` with `port`).
-2. Start it with `--no-browser`, hit endpoints with curl, and check the page with headless Edge (`msedge --headless=new --dump-dom http://localhost:<port>/`, or `--remote-debugging-port` to drive it over CDP). The page asks for the overlay helper, which takes the global hotkeys from a running Yomiberry: fail `/api/overlay` (CDP `Fetch`) when driving it.
+2. Start it with `--no-browser`, hit endpoints with curl, and check the page with headless Edge (`msedge --headless=new --dump-dom http://localhost:<port>/`, or `--remote-debugging-port` to drive it over CDP). The page asks for the overlay helper, which takes the global hotkeys from a running Hotaru: fail `/api/overlay` (CDP `Fetch`) when driving it.
 3. OCR worker alone: pipe one base64 PNG per line into `powershell -File native/ocr.ps1 ja`. To compare engines, render synthetic game screens with known text and score accuracy through `/api/ocr`.
 4. Dictionary: a small hand-built Yomitan zip in `dict/` (gitignored); delete it afterwards.
-5. Native helper: delete `bin/overlay.exe` so it recompiles, then try Desktop mode in every theme. Run `csc` from PowerShell; Git Bash mangles its paths. The popup alone: compile `PopupWindow*.cs`, `LayeredForm.cs`, `Gfx.cs`, `Native.cs`, `Theme.cs`, `Dict.cs` with a tiny `Main` that calls `ShowEntries` off-screen and paints `PaintContent` into a PNG (reflection); `static/fonts` must sit at `../static/fonts` from the exe. App window: compile `AppWindow.cs` with a tiny `Main` (and a stub `Launcher.ShowError`) against the SDK DLLs; `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>` lets CDP drive the page. The packaged `Yomiberry.exe` can't run beside an installed copy (mutex). Dragging the window needs a real mouse.
+5. Native helper: delete `bin/overlay.exe` so it recompiles, then try Desktop mode in every theme. Run `csc` from PowerShell; Git Bash mangles its paths. The popup alone: compile `PopupWindow*.cs`, `LayeredForm.cs`, `Gfx.cs`, `Native.cs`, `Theme.cs`, `Dict.cs` with a tiny `Main` that calls `ShowEntries` off-screen and paints `PaintContent` into a PNG (reflection); `static/fonts` must sit at `../static/fonts` from the exe. App window: compile `AppWindow.cs` with a tiny `Main` (and a stub `Launcher.ShowError`) against the SDK DLLs; `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>` lets CDP drive the page. The packaged `Hotaru.exe` can't run beside an installed copy (mutex). Dragging the window needs a real mouse.
 6. Anki: a fake AnkiConnect.
 
 ## AI-assisted contributions

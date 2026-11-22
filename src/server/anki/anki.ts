@@ -32,7 +32,7 @@ export const DEFAULT_ANKI: AnkiConfig = {
   deck: '',
   model: '',
   fields: {},
-  tags: ['yomiberry'],
+  tags: ['hotaru'],
   allowDuplicates: false,
 };
 
@@ -327,7 +327,7 @@ export class Anki {
 
   async add(card: AnkiCardRequest): Promise<number> {
     const shot = card.image
-      ? `yomiberry_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
+      ? `hotaru_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
       : null;
     const media: GlossaryMedia = new Map();
     const { note, used } = this.#note(card, shot, media);
