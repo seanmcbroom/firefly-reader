@@ -46,7 +46,7 @@ export class StatusBar {
       this.#el.innerHTML = chip(
         'bad',
         'Server not reachable',
-        'Is Yomiberry still running?',
+        'Is Hotaru still running?',
       );
       return;
     }

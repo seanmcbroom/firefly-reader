@@ -1,12 +1,12 @@
-// Start with Windows: a per-user Run value that launches the packaged app in the tray ("Yomiberry.exe" --background). The
-// installer's "Start with Windows" task writes the same value. A source checkout has no Yomiberry.exe, so it cannot.
+// Start with Windows: a per-user Run value that launches the packaged app in the tray ("Hotaru.exe" --background). The
+// installer's "Start with Windows" task writes the same value. A source checkout has no Hotaru.exe, so it cannot.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { StartupSettingsResponse } from '../shared/api.ts';
 
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-const VALUE = 'Yomiberry';
+const VALUE = 'Hotaru';
 
 const reg = (...args: string[]): void => {
   execFileSync('reg', args, { stdio: 'ignore', windowsHide: true });
@@ -18,7 +18,7 @@ export class Startup {
 
   /** `root` is the app folder (the launcher sits next to it); `managed` is whether the launcher started this server. */
   constructor(root: string, managed: boolean) {
-    const exe = path.join(root, '..', 'Yomiberry.exe');
+    const exe = path.join(root, '..', 'Hotaru.exe');
     this.#exe = managed && fs.existsSync(exe) ? exe : null;
   }
 
@@ -36,7 +36,7 @@ export class Startup {
   set(enabled: boolean): void {
     if (!this.#exe)
       throw new Error(
-        'Only the installed or portable Yomiberry can start with Windows.',
+        'Only the installed or portable Hotaru can start with Windows.',
       );
     if (enabled)
       reg(

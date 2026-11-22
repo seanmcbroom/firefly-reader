@@ -374,7 +374,7 @@ export class SettingsPanel {
     const needsSetup = meiki && (!m.runtime || !m.installed || m.downloading);
     this.#ocrMeiki.hidden = !needsSetup;
     this.#ocrNote.textContent = !m.runtime
-      ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Yomiberry folder, then restart.'
+      ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Hotaru folder, then restart.'
       : 'MeikiOCR needs its models, about 31 MB.';
     this.#ocrDownload.disabled = !m.runtime || m.downloading;
     this.#ocrProgress.textContent =
@@ -536,7 +536,7 @@ export class SettingsPanel {
   #renderStartup(s: StartupSettingsResponse): void {
     this.#startup.checked = s.enabled;
     this.#startup.disabled = !s.available;
-    this.#startupNote.hidden = s.available; // only the installed or portable Yomiberry.exe can be started by Windows
+    this.#startupNote.hidden = s.available; // only the installed or portable Hotaru.exe can be started by Windows
   }
 
   /** Connected: the card settings. Not: only why and Refresh (fields aren't loaded then, so Save would clear them). */

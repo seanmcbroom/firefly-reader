@@ -1,13 +1,13 @@
-// Yomiberry.exe: the packaged app's tray launcher. Runs the Node server (app\node.exe app\src\server\main.ts) without a
-// console, logs its output to <data>\logs\yomiberry.log, opens the app window once the server is listening, and keeps a
+// Hotaru.exe: the packaged app's tray launcher. Runs the Node server (app\node.exe app\src\server\main.ts) without a
+// console, logs its output to <data>\logs\hotaru.log, opens the app window once the server is listening, and keeps a
 // tray icon (Open / data folder / log / Quit). Quitting closes the server's stdin, which it treats as "shut down".
 // The window is its own (AppWindow.cs: WebView2, no Windows title bar); without the WebView2 runtime it is an Edge app
 // window (msedge --app) instead.
 //
-//   Yomiberry.exe                  start (or, if already running, open the window)
-//   Yomiberry.exe --background     start without opening the window (Start with Windows)
-//   Yomiberry.exe --quit           ask a running instance to quit, and wait (up to 10 s) until it has
-//   --data <dir>                   user data folder (default %APPDATA%\Yomiberry)
+//   Hotaru.exe                  start (or, if already running, open the window)
+//   Hotaru.exe --background     start without opening the window (Start with Windows)
+//   Hotaru.exe --quit           ask a running instance to quit, and wait (up to 10 s) until it has
+//   --data <dir>                   user data folder (default %APPDATA%\Hotaru)
 //
 // C# 5 only (.NET Framework csc.exe): no string interpolation, ?. or expression-bodied members.
 // Event driven: no timers or polling while running.
@@ -24,12 +24,11 @@ using Microsoft.Win32;
 
 static class Launcher
 {
-    // One instance at a time. The installer runs "--quit" before it upgrades or uninstalls (see installer/yomiberry.iss).
-    // The names are from when the app was called Blueberry and stay on purpose: an old Blueberry.exe and a Yomiberry.exe
-    // share them, so they can never run side by side (same port, same data folder) and either's --quit stops the other.
-    public const string MutexName = "BlueberryApp";
-    public const string QuitEventName = "BlueberryQuit";
-    public const string OpenEventName = "BlueberryOpen";
+    // One instance at a time (same port, same data folder). The installer runs "--quit" before it upgrades or uninstalls
+    // (see installer/hotaru.iss).
+    public const string MutexName = "HotaruApp";
+    public const string QuitEventName = "HotaruQuit";
+    public const string OpenEventName = "HotaruOpen";
 
     [STAThread]
     static int Main(string[] args)
@@ -70,26 +69,15 @@ static class Launcher
         return 0;
     }
 
-    /// <summary>%APPDATA%\Yomiberry. Data from before the rename (%APPDATA%\Blueberry) is moved there the first time; if
-    /// it can't be moved (a file in use), the old folder keeps being used.</summary>
+    /// <summary>%APPDATA%\Hotaru.</summary>
     static string DefaultDataFolder()
     {
-        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        string data = Path.Combine(appData, "Yomiberry");
-        string old = Path.Combine(appData, "Blueberry");
-        if (Directory.Exists(data) || !Directory.Exists(old)) return data;
-        try
-        {
-            Directory.Move(old, data); // we hold the single-instance mutex, so no older copy is using it
-            return data;
-        }
-        catch (IOException) { return old; }
-        catch (UnauthorizedAccessException) { return old; }
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Hotaru");
     }
 
     public static void ShowError(string text)
     {
-        MessageBox.Show(text, "Yomiberry", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(text, "Hotaru Reader", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     static bool Signal(string name)
@@ -118,7 +106,7 @@ static class Launcher
 
 class TrayApp : ApplicationContext
 {
-    const string ReadyPrefix = "Yomiberry running at ";
+    const string ReadyPrefix = "Hotaru running at ";
     const int TailLines = 20;
 
     readonly string data;
@@ -144,7 +132,7 @@ class TrayApp : ApplicationContext
         openWhenReady = openWindow;
         appDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
         logDir = Path.Combine(data, "logs");
-        logFile = Path.Combine(logDir, "yomiberry.log");
+        logFile = Path.Combine(logDir, "hotaru.log");
         ui = new Control();
         var unused = ui.Handle; // force handle creation now, on this thread
         quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.QuitEventName);
@@ -161,7 +149,7 @@ class TrayApp : ApplicationContext
         string main = Path.Combine(appDir, "src", "server", "main.ts");
         if (!File.Exists(nodeExe) || !File.Exists(main))
         {
-            Launcher.ShowError("Yomiberry's app files are missing:\n" + appDir + "\n\nReinstall Yomiberry or unzip it again.");
+            Launcher.ShowError("Hotaru's app files are missing:\n" + appDir + "\n\nReinstall Hotaru or unzip it again.");
             return false;
         }
         OpenLog();
@@ -188,7 +176,7 @@ class TrayApp : ApplicationContext
         }
         catch (Exception e)
         {
-            Launcher.ShowError("Could not start Yomiberry's server:\n" + e.Message);
+            Launcher.ShowError("Could not start Hotaru's server:\n" + e.Message);
             return false;
         }
         node.BeginOutputReadLine();
@@ -200,23 +188,23 @@ class TrayApp : ApplicationContext
     void ShowTray()
     {
         var menu = new ContextMenuStrip();
-        var open = menu.Items.Add("Open Yomiberry", null, delegate { OpenWindow(); });
+        var open = menu.Items.Add("Open Hotaru", null, delegate { OpenWindow(); });
         var bold = new Font(open.Font, FontStyle.Bold);
         open.Font = bold;
         menu.Disposed += delegate { bold.Dispose(); };
         menu.Items.Add("Open data folder", null, delegate { Shell(data); });
         menu.Items.Add("Open log", null, delegate { Shell(logFile); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quit Yomiberry", null, delegate { Quit(); });
+        menu.Items.Add("Quit Hotaru", null, delegate { Quit(); });
 
-        tray = new NotifyIcon { Icon = LoadIcon(SystemInformation.SmallIconSize), Text = "Yomiberry", ContextMenuStrip = menu };
+        tray = new NotifyIcon { Icon = LoadIcon(SystemInformation.SmallIconSize), Text = "Hotaru", ContextMenuStrip = menu };
         tray.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenWindow(); };
         tray.Visible = true;
     }
 
     static Icon LoadIcon(Size size)
     {
-        Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Yomiberry.icon.ico");
+        Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Hotaru.icon.ico");
         if (s != null) using (s) return new Icon(s, size);
         return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     }
@@ -242,18 +230,18 @@ class TrayApp : ApplicationContext
     void OnReady(string address)
     {
         url = address;
-        if (tray != null) tray.Text = "Yomiberry (" + url.Replace("http://", "") + ")";
+        if (tray != null) tray.Text = "Hotaru (" + url.Replace("http://", "") + ")";
         if (openWhenReady) OpenWindow();
         ShowFirstRunTip();
     }
 
-    /// <summary>The first time, say that closing the window leaves Yomiberry running here.</summary>
+    /// <summary>The first time, say that closing the window leaves Hotaru running here.</summary>
     void ShowFirstRunTip()
     {
         string marker = Path.Combine(logDir, "tray-tip-shown");
         if (File.Exists(marker) || tray == null) return;
         try { File.WriteAllText(marker, ""); } catch (IOException) { }
-        tray.ShowBalloonTip(8000, "Yomiberry is running",
+        tray.ShowBalloonTip(8000, "Hotaru is running",
             "It stays here in the tray when you close its window, so the hotkeys keep working. Right-click to quit.", ToolTipIcon.None);
     }
 
@@ -291,7 +279,7 @@ class TrayApp : ApplicationContext
             lock (logLock) lines = string.Join("\n", tail.ToArray());
             int code = 0;
             try { code = node.ExitCode; } catch (InvalidOperationException) { }
-            Launcher.ShowError("Yomiberry stopped (exit code " + code + ").\n\n" + lines + "\n\nThe full log is in " + logFile);
+            Launcher.ShowError("Hotaru stopped (exit code " + code + ").\n\n" + lines + "\n\nThe full log is in " + logFile);
             ExitThread();
         });
     }
@@ -333,7 +321,7 @@ class TrayApp : ApplicationContext
         try
         {
             Directory.CreateDirectory(logDir);
-            string previous = Path.Combine(logDir, "yomiberry.1.log");
+            string previous = Path.Combine(logDir, "hotaru.1.log");
             if (File.Exists(logFile))
             {
                 if (File.Exists(previous)) File.Delete(previous);

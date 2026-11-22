@@ -17,8 +17,8 @@ class LayeredForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         var unused = Handle; // force handle creation now
-        // YOMIBERRY_DEBUG_CAPTURE=1 keeps the overlay visible to screenshots (for testing it).
-        Excluded = Environment.GetEnvironmentVariable("YOMIBERRY_DEBUG_CAPTURE") == null
+        // HOTARU_DEBUG_CAPTURE=1 keeps the overlay visible to screenshots (for testing it).
+        Excluded = Environment.GetEnvironmentVariable("HOTARU_DEBUG_CAPTURE") == null
             && Native.SetWindowDisplayAffinity(Handle, 0x11); // WDA_EXCLUDEFROMCAPTURE
         using (var blank = new Bitmap(1, 1, PixelFormat.Format32bppPArgb)) Present(blank, -32000, -32000, false);
     }

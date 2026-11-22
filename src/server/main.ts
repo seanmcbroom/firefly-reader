@@ -23,7 +23,7 @@ import { overlayRoutes } from './overlay/routes.ts';
 import { Startup } from './startup.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
-// checkout; the packaged launcher passes --data %APPDATA%\Yomiberry.
+// checkout; the packaged launcher passes --data %APPDATA%\Hotaru.
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const dataArg = process.argv.indexOf('--data');
 const DATA =
@@ -108,7 +108,7 @@ const server = createServer(
 server.on('error', (e: NodeJS.ErrnoException) => {
   console.error(
     e.code === 'EADDRINUSE'
-      ? `Port ${config.port} is in use. Is Yomiberry already running?`
+      ? `Port ${config.port} is in use. Is Hotaru already running?`
       : e,
   );
   shutdown(1);
@@ -116,7 +116,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 
 server.listen(config.port, '127.0.0.1', () => {
   const appUrl = `http://localhost:${config.port}`;
-  console.log(`Yomiberry running at ${appUrl}`);
+  console.log(`Hotaru running at ${appUrl}`);
   // Started by the tray launcher (maybe --background, so no window): the page would normally start the overlay,
   // but without a window nothing would, and the hotkeys and popups would stay dead.
   if (MANAGED) {
