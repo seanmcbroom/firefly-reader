@@ -2,14 +2,15 @@
 //
 // Hold the overlay key: the screen under the cursor is read, and a transparent, click-through, always-on-top window gets
 // invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
-// and shows a popup, which stays until you click outside it. Also owns the global hotkeys and screen capture. Event driven:
+// and shows a popup, which stays until you click outside it. Holding the key over a popup instead looks up the Japanese in it,
+// each word in a popup of its own above (PopupStack). Also owns the global hotkeys and screen capture. Event driven:
 // the only timers are a short poll for the key release (while held) and a one-shot dwell timer (while hovering a word);
 // the mouse is watched with raw input (RawMouse) only while held (hover) or while a popup is up (click-off). No low-level
 // hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
 // Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs, PopupWindow.Senses.cs,
-// PopupWindow.Pitch.cs and PopupWindow.Select.cs).
+// PopupWindow.Pitch.cs and PopupWindow.Select.cs; PopupStack keeps the nested popups).
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
 //   -> server: {type:"ready"} (at start; the server ignores it)
@@ -40,7 +41,7 @@ static partial class Program
     static Control sync;
     static HotkeyWindow hotkeys;
     static TextLayer layer;
-    static PopupWindow popup;
+    static PopupStack popups;
     static Rectangle area = Rectangle.Empty; // the screen that was read; box coordinates are relative to it
     static int lookupId = 0;
     static Timer holdTimer;
@@ -49,14 +50,15 @@ static partial class Program
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
 
-    // Anki: the popup's entries and the sentence they came from, so a click can build a card; the last screen read is the screenshot.
+    // Anki: each popup's entries and the sentence they came from (Program.Lookup.cs, levels) build a card; the last screen read is
+    // the screenshot.
     static bool ankiOn;
-    static int ankiId, popupLookupId;
-    static readonly Dictionary<int, int[]> AnkiPending = new Dictionary<int, int[]>(); // request id -> { entry index, lookup id }
-    static List<Dictionary<string, object>> popupEntries = new List<Dictionary<string, object>>();
-    static string sentenceText = "";
-    static int sentenceStart, sentenceLen;
+    static int ankiId;
+    static readonly Dictionary<int, int[]> AnkiPending = new Dictionary<int, int[]>(); // request id -> { popup level, entry index, lookup id }
     static Bitmap lastShot;
+    // Settings > Dictionary popup (size %, width, max height %), for popups made later too.
+    static int styleSize = 100, styleMaxHeight = 60;
+    static string styleWidth = "normal";
 
     // Free cursor for games that capture the mouse: "auto" (only when the cursor is hidden or clipped), "always" or "off".
     static InputShield shield;
@@ -78,18 +80,17 @@ static partial class Program
         hotkeys = new HotkeyWindow { OnHotkey = OnHotkey };
         var mouse = new RawMouse { OnError = delegate (string msg) { Send("log", "msg", msg); } };
         layer = new TextLayer(mouse) { OnHover = OnHover };
-        popup = new PopupWindow(mouse);
-        layer.Ignore = delegate (Point p) { return popup.Covers(p); };
-        popup.OnAdd = AddToAnki;
-        popup.OnRef = OnRef;
-        popup.OnBack = OnBack;
+        popups = new PopupStack(mouse) { OnCreated = WirePopup };
+        var unusedRoot = popups.Root; // made now, on the UI thread
+        layer.Ignore = delegate (Point p) { return popups.Covers(p); };
         shield = new InputShield();
-        popup.OnDismissed = delegate
+        popups.OnRootDismissed = delegate
         {
             StopSeen(); // dismissed before the dwell time: not a lookup
-            refBack.Clear();
-            if (!layer.Held) ReleaseFreeCursor(); // the click that dismissed it also gives the game back
+            foreach (var lv in levels) lv.Back.Clear();
+            if (!layer.Held && !popupScan) ReleaseFreeCursor(); // the click that dismissed it also gives the game back
         };
+        popups.OnLevelDismissed = delegate { StopSeen(); };
         holdTimer = new Timer { Interval = 30 };
         holdTimer.Tick += delegate
         {
@@ -139,14 +140,33 @@ static partial class Program
             case "theme": Theme.Mode = (string)m["mode"]; break;
             case "freeCursor": freeCursor = (string)m["mode"]; break;
             case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
-            case "popupStyle": popup.SetStyle(I(m["size"]), (string)m["width"], I(m["maxHeight"])); break;
-            case "ankiConfig": ankiOn = (bool)m["enabled"]; popup.AddEnabled = ankiOn; break;
+            case "popupStyle":
+                styleSize = I(m["size"]); styleWidth = (string)m["width"]; styleMaxHeight = I(m["maxHeight"]);
+                popups.ForEach(delegate (PopupWindow w) { w.SetStyle(styleSize, styleWidth, styleMaxHeight); });
+                break;
+            case "ankiConfig":
+                ankiOn = (bool)m["enabled"];
+                popups.ForEach(delegate (PopupWindow w) { w.AddEnabled = ankiOn; });
+                break;
             case "ankiChecked": OnAnkiChecked(m); break;
             case "ankiResult": OnAnkiResult(m); break;
         }
     }
 
     static int I(object o) { return (int)Math.Round(Convert.ToDouble(o)); }
+
+    /// <summary>Hook a new popup up: its buttons act on its own level, and it scans while the read key is down.</summary>
+    static void WirePopup(PopupWindow w)
+    {
+        int k = w.Level;
+        w.OnAdd = delegate (int i) { AddToAnki(k, i); };
+        w.OnRef = delegate (string term, string reading) { OnRef(k, term, reading); };
+        w.OnBack = delegate { OnBack(k); };
+        w.Scanning = delegate { return layer.Held || popupScan; };
+        w.OnScan = OnScan;
+        w.SetStyle(styleSize, styleWidth, styleMaxHeight);
+        w.AddEnabled = ankiOn;
+    }
 
     // ---- hotkeys ----
     static void RegisterHotkeys(Dictionary<string, object> map)

@@ -160,12 +160,13 @@ document.addEventListener('keydown', e => {
   else if (action === 'autoOcr') reader.toggleAuto();
 });
 
-// The overlay is a hold key: the hoverable text shows only while it is down.
+// The overlay is a hold key: the hoverable text over the video shows only while it is down, and so do nested lookups inside a
+// popup. Releasing it leaves the popups up (as in Desktop mode); a click outside or Esc closes them.
 let holdCode: string | null = null;
 function holdOverlay(code: string | null): void {
   holdCode = code;
   videoText.hold(code !== null);
-  if (code === null) popup.hide();
+  popup.hold(code !== null);
 }
 document.addEventListener('keyup', e => {
   if (e.code === holdCode) holdOverlay(null);

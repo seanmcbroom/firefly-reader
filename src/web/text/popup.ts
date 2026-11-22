@@ -1,5 +1,7 @@
 // Hover popup dictionary over `.jp` text blocks. It stays until you click outside it (or press Esc), so its buttons are reachable.
 // A click on a cross-reference (See also, Antonym) shows that word in the popup; a back row returns to the previous one.
+// Nested lookups: while the hold-to-read key is down, pointing at Japanese inside a popup opens another popup on top for the
+// word there (as many levels deep as you like). A click inside a popup closes the ones above it; a click outside closes all.
 import {
   isError,
   type AnkiCardRequest,
@@ -40,10 +42,18 @@ const EDGE = 8;
 const MIN_HEIGHT = 60;
 /** Where a card's sentence ends. */
 const SENTENCE_STOPS = '。！？!?';
+/** The first popup's stacking level; each nested one sits one above the popup it came from. */
+const BASE_Z = 10;
+/** Text in a popup that is not looked up: furigana, pitch morae, the forms table's stamps. */
+const NOT_SCANNED = 'rt, .pitch, .fm';
+/** The blocks a popup's text is read in: a query or a card's sentence never runs from one into the next. */
+const TEXT_BLOCK = 'div, li, td, th, p, summary, figcaption, button';
+/** The CSS highlight (`::highlight(popup-word)` in style.css) over the words nested popups were opened for. */
+const MARK_NAME = 'popup-word';
 
-/** What a card needs to know about where the word was read. */
+/** What a card needs to know about where the word was read. `block` is null for a word read inside a popup (no screenshot). */
 interface Context {
-  block: HTMLElement;
+  block: HTMLElement | null;
   sentence: string;
   start: number;
   len: number;
@@ -55,6 +65,100 @@ interface View {
   context: Context | null;
 }
 
+/** A run of one text node: characters [start, end) of `node`. */
+interface Piece {
+  node: Text;
+  start: number;
+  end: number;
+}
+
+/** One popup of the stack: its element, what it shows, and where. */
+class Layer {
+  readonly el: HTMLElement;
+  view: View = { entries: [], context: null };
+  /** The views a cross-reference click left, most recent last. */
+  back: View[] = [];
+  /** The word the popup belongs to, and whether it opened above it. */
+  anchor: DOMRect | null = null;
+  above = false;
+  /** The word in this popup the popup above it shows. */
+  mark: Range | null = null;
+  /** Counts renders, so an Anki check that comes back late for older content is dropped. */
+  shown = 0;
+
+  constructor(el: HTMLElement) {
+    this.el = el;
+  }
+
+  get open(): boolean {
+    return !this.el.hidden;
+  }
+
+  close(): void {
+    this.el.hidden = true;
+    this.back = [];
+    this.mark = null;
+    this.anchor = null;
+  }
+
+  render(anki: boolean): void {
+    const prev = this.back[this.back.length - 1]?.entries[0];
+    const back = prev
+      ? `<button class="back" title="Back to ${esc(prev.term)}">← ${esc(prev.term)}</button>`
+      : '';
+    this.el.innerHTML = `<div class="pz">${back}${this.view.entries.map((en, n) => entryHtml(en, n, anki)).join('')}</div>`;
+    this.el.scrollTop = 0;
+    this.el.hidden = false;
+    this.mark = null;
+    this.shown++;
+  }
+
+  /**
+   * Put the popup at the word, as the native popup does (PopupWindow.ShowEntries): below it whenever a useful amount fits there
+   * (it scrolls), so the line being read stays in view and the popup doesn't jump as you scan; above only when there is less
+   * room below and more above. It never covers the word.
+   */
+  place(anchor: DOMRect): void {
+    const el = this.el;
+    el.style.left = '0px'; // measure at its natural width, not squeezed by the old position
+    el.style.top = '0px';
+    el.style.maxHeight = ''; // and its natural height (up to --popup-maxh)
+    const pw = el.offsetWidth,
+      ph = el.offsetHeight;
+    const below = innerHeight - EDGE - (anchor.bottom + GAP),
+      above = anchor.top - GAP - EDGE;
+    this.anchor = anchor;
+    this.above = below < Math.min(ph, USEFUL_BELOW) && above > below;
+    el.style.left = `${Math.max(EDGE, Math.min(anchor.left, innerWidth - pw - EDGE))}px`;
+    this.fit();
+  }
+
+  /** Cap the popup to the room on its side of the word (it scrolls past that) and keep it against the word: above it, it grows upwards. */
+  fit(): void {
+    const anchor = this.anchor;
+    if (!anchor) return;
+    const el = this.el;
+    el.style.maxHeight = '';
+    const room = Math.max(
+      MIN_HEIGHT,
+      this.above
+        ? anchor.top - GAP - EDGE
+        : innerHeight - EDGE - (anchor.bottom + GAP),
+    );
+    const h = Math.min(el.offsetHeight, room);
+    if (el.offsetHeight > room) el.style.maxHeight = `${room}px`;
+    el.style.top = `${this.above ? anchor.top - GAP - h : anchor.bottom + GAP}px`;
+  }
+
+  /** After new content for the same word (a cross-reference, back): fit it again, and pull it back inside the window if it got wider. */
+  refit(): void {
+    this.fit();
+    const r = this.el.getBoundingClientRect();
+    if (r.right > innerWidth - EDGE)
+      this.el.style.left = `${Math.max(EDGE, innerWidth - r.width - EDGE)}px`;
+  }
+}
+
 export class DictionaryPopup {
   enabled = false;
   /** Show an add-to-Anki button on each entry (a deck, note type and fields are set up). */
@@ -62,45 +166,39 @@ export class DictionaryPopup {
   /** Screenshot for a card (base64 JPEG), given the block the word was in; undefined for text with no picture (old lines). */
   screenshot: ((block: HTMLElement) => string | undefined) | null = null;
 
-  readonly #popup: HTMLElement;
+  /** The popups, the first one at the bottom. Only the first `n` that are open are showing; the rest wait to be reused. */
+  readonly #layers: Layer[] = [];
   readonly #cache = new Map<string, Promise<LookupResponse>>();
   #token = 0;
   #seenTimer = 0;
   #highlighted: Element[] = [];
-  #view: View = { entries: [], context: null };
-  /** The views a cross-reference click left, most recent last. */
-  #back: View[] = [];
-  /** The word the popup belongs to, and whether it opened above it. */
-  #anchor: DOMRect | null = null;
-  #above = false;
+  #settings: DictSettings | null = null;
+  /** The hold-to-read key is down: Japanese inside a popup is looked up. */
+  #held = false;
+  /** Where the mouse last was, so pressing the key looks up what it is already resting on. */
+  #mouse: { x: number; y: number } | null = null;
+  /** The character a nested lookup was last asked for, so moving within it asks nothing. */
+  #scanned: { node: Node; i: number } | null = null;
 
   constructor(popup: HTMLElement) {
-    this.#popup = popup;
+    this.#layers.push(this.#wire(popup));
     document.addEventListener('mouseover', e => {
       void this.#onHover(e);
     });
-    // Stays until a click outside it.
+    document.addEventListener(
+      'mousemove',
+      e => {
+        this.#mouse = { x: e.clientX, y: e.clientY };
+        if (this.#held) void this.#scan(e.clientX, e.clientY);
+      },
+      { passive: true },
+    );
+    // Stays until a click outside it; a click inside one closes the popups above it.
     document.addEventListener('mousedown', e => {
-      if (
-        e.target instanceof Node &&
-        !this.#popup.hidden &&
-        !this.#popup.contains(e.target)
-      )
-        this.hide();
-    });
-    popup.addEventListener('click', e => {
-      const el = e.target instanceof Element ? e.target : null;
-      const btn = el?.closest<HTMLButtonElement>('.anki-add');
-      if (btn?.dataset.state === 'add') {
-        void this.#addToAnki(btn);
-        return;
-      }
-      const refBtn = el?.closest<HTMLButtonElement>('.ref');
-      if (refBtn?.dataset.term) {
-        void this.#follow(refBtn.dataset.term, refBtn.dataset.reading ?? '');
-        return;
-      }
-      if (el?.closest('.back')) this.#goBack();
+      if (!(e.target instanceof Node) || !this.#layers[0]?.open) return;
+      const level = this.#levelOf(e.target);
+      if (level < 0) this.hide();
+      else this.#closeAbove(level);
     });
     getJson<DictSettings>('/api/dicts/settings').then(
       s => this.setStyle(s),
@@ -110,12 +208,18 @@ export class DictionaryPopup {
     );
   }
 
-  /** Size the popup from Settings: its text size scales the whole content (see #popup .pz in style.css). */
+  /** Size the popups from Settings: their text size scales the whole content (see .popup .pz in style.css). */
   setStyle(s: DictSettings): void {
-    const st = this.#popup.style;
-    st.setProperty('--popup-size', String(s.textSize / 100));
-    st.setProperty('--popup-w', POPUP_WIDTH[s.width]);
-    st.setProperty('--popup-maxh', `${s.maxHeight}vh`);
+    this.#settings = s;
+    for (const layer of this.#layers) this.#applyStyle(layer.el);
+  }
+
+  #applyStyle(el: HTMLElement): void {
+    const s = this.#settings;
+    if (!s) return;
+    el.style.setProperty('--popup-size', String(s.textSize / 100));
+    el.style.setProperty('--popup-w', POPUP_WIDTH[s.width]);
+    el.style.setProperty('--popup-maxh', `${s.maxHeight}vh`);
   }
 
   /** Forget cached lookups (the installed dictionaries or what the popup shows changed). */
@@ -124,16 +228,83 @@ export class DictionaryPopup {
     this.hide();
   }
 
+  /** Close every popup. */
   hide(): void {
     clearTimeout(this.#seenTimer);
-    this.#popup.hidden = true;
-    this.#back = [];
+    for (const layer of this.#layers) layer.close();
+    this.#scanned = null;
+    this.#paintMarks();
     this.#clearHighlight();
+  }
+
+  /** The hold-to-read key went down or up. While it is down, pointing at Japanese in a popup looks it up. */
+  hold(on: boolean): void {
+    this.#held = on;
+    this.#scanned = null;
+    if (on && this.#mouse) void this.#scan(this.#mouse.x, this.#mouse.y);
+  }
+
+  /** The popup element for `level`, made (and wired) the first time it is needed. */
+  #layer(level: number): Layer {
+    let layer = this.#layers[level];
+    if (!layer) {
+      const el = document.createElement('div');
+      el.className = 'popup';
+      el.hidden = true;
+      document.body.append(el);
+      layer = this.#wire(el);
+      this.#layers[level] = layer;
+    }
+    layer.el.style.zIndex = String(BASE_Z + level);
+    return layer;
+  }
+
+  #wire(el: HTMLElement): Layer {
+    const layer = new Layer(el);
+    this.#applyStyle(el);
+    el.addEventListener('click', e => {
+      const t = e.target instanceof Element ? e.target : null;
+      const btn = t?.closest<HTMLButtonElement>('.anki-add');
+      if (btn?.dataset.state === 'add') {
+        void this.#addToAnki(layer, btn);
+        return;
+      }
+      const refBtn = t?.closest<HTMLButtonElement>('.ref');
+      if (refBtn?.dataset.term) {
+        void this.#follow(
+          layer,
+          refBtn.dataset.term,
+          refBtn.dataset.reading ?? '',
+        );
+        return;
+      }
+      if (t?.closest('.back')) this.#goBack(layer);
+    });
+    return layer;
+  }
+
+  /** Which open popup holds `node` (the topmost one), or -1. */
+  #levelOf(node: Node): number {
+    for (let k = this.#layers.length - 1; k >= 0; k--) {
+      const layer = this.#layers[k];
+      if (layer?.open && layer.el.contains(node)) return k;
+    }
+    return -1;
+  }
+
+  /** Close the popups above `level`; the word that opened them is no longer marked. */
+  #closeAbove(level: number): void {
+    for (let k = level + 1; k < this.#layers.length; k++)
+      this.#layers[k]?.close();
+    const layer = this.#layers[level];
+    if (layer) layer.mark = null;
+    this.#scanned = null;
+    this.#paintMarks();
   }
 
   async #onHover(e: MouseEvent): Promise<void> {
     const target = e.target;
-    if (!(target instanceof Element) || this.#popup.contains(target)) return;
+    if (!(target instanceof Element) || this.#levelOf(target) >= 0) return;
     clearTimeout(this.#seenTimer); // left the word (or moved to another): not a lookup unless a new popup stays up
     const span = target.closest<HTMLElement>('.jp > span');
     const block = span?.parentElement;
@@ -161,15 +332,67 @@ export class DictionaryPopup {
       .slice(0, res.length)
       .flatMap(j => block.children[j] ?? []);
     this.#highlighted.forEach(s => s.classList.add('hl'));
-    this.#back = [];
-    this.#view = {
+    this.#closeAbove(0);
+    const layer = this.#layer(0);
+    layer.back = [];
+    layer.view = {
       entries: res.entries,
       context: { block, ...sentenceAround(chars, i, res.length) },
     };
-    this.#render();
-    this.#place(span.getBoundingClientRect());
+    layer.render(this.ankiEnabled);
+    layer.place(span.getBoundingClientRect());
     this.#countAfterDwell(res.entries[0]);
-    if (this.ankiEnabled) void this.#markExisting(token, res.entries);
+    if (this.ankiEnabled) void this.#markExisting(layer, res.entries);
+  }
+
+  /**
+   * The hold key is down and the mouse is at (x, y): if that is a Japanese character in a popup, look up the word starting there
+   * and show it in a popup above that one, the word marked under the highlighter.
+   */
+  async #scan(x: number, y: number): Promise<void> {
+    if (!this.enabled) return;
+    const hit = document.elementFromPoint(x, y);
+    const level = hit ? this.#levelOf(hit) : -1;
+    const layer = this.#layers[level];
+    if (!layer) return;
+    const at = charAt(x, y);
+    if (!at || !layer.el.contains(at.node)) return;
+    if (this.#scanned?.node === at.node && this.#scanned.i === at.i) return;
+    this.#scanned = at;
+    const pieces = textFrom(layer.el, at.node, at.i);
+    const query = pieces.map(p => p.node.data.slice(p.start, p.end)).join('');
+    clearTimeout(this.#seenTimer);
+    const token = ++this.#token;
+    let res: LookupResponse;
+    try {
+      res = await this.#lookup(`q=${encodeURIComponent(query)}`);
+    } catch {
+      return;
+    }
+    if (token !== this.#token || !layer.open || !res.length) return; // moved on, closed, or not a word: leave the popups alone
+
+    const word = rangeOf(pieces, res.length);
+    this.#closeAbove(level);
+    layer.mark = word;
+    this.#paintMarks();
+    const { chars, i } = blockText(at.node, at.i);
+    const child = this.#layer(level + 1);
+    child.back = [];
+    child.view = {
+      entries: res.entries,
+      context: { block: null, ...sentenceAround(chars, i, res.length) },
+    };
+    child.render(this.ankiEnabled);
+    child.place(word.getClientRects()[0] ?? word.getBoundingClientRect());
+    this.#countAfterDwell(res.entries[0]);
+    if (this.ankiEnabled) void this.#markExisting(child, res.entries);
+  }
+
+  /** The words nested popups were opened for, under the highlighter. */
+  #paintMarks(): void {
+    const marks = this.#layers.flatMap(l => (l.open && l.mark ? [l.mark] : []));
+    if (marks.length) CSS.highlights.set(MARK_NAME, new Highlight(...marks));
+    else CSS.highlights.delete(MARK_NAME);
   }
 
   /** `params` is the query string of /api/lookup. */
@@ -186,8 +409,8 @@ export class DictionaryPopup {
     return p;
   }
 
-  /** Show a cross-reference's target in place of the current entries (not counted as a lookup, no sentence for a card). */
-  async #follow(term: string, reading: string): Promise<void> {
+  /** Show a cross-reference's target in place of the popup's entries (not counted as a lookup, no sentence for a card). */
+  async #follow(layer: Layer, term: string, reading: string): Promise<void> {
     const token = ++this.#token;
     clearTimeout(this.#seenTimer);
     let res: LookupResponse;
@@ -198,22 +421,24 @@ export class DictionaryPopup {
     } catch {
       return;
     }
-    if (token !== this.#token || !res.entries.length) return;
-    this.#back.push(this.#view);
-    this.#view = { entries: res.entries, context: null };
-    this.#render();
-    this.#refit();
-    if (this.ankiEnabled) void this.#markExisting(token, res.entries);
+    if (token !== this.#token || !layer.open || !res.entries.length) return;
+    this.#closeAbove(this.#layers.indexOf(layer));
+    layer.back.push(layer.view);
+    layer.view = { entries: res.entries, context: null };
+    layer.render(this.ankiEnabled);
+    layer.refit();
+    if (this.ankiEnabled) void this.#markExisting(layer, res.entries);
   }
 
-  #goBack(): void {
-    const prev = this.#back.pop();
+  #goBack(layer: Layer): void {
+    const prev = layer.back.pop();
     if (!prev) return;
-    const token = ++this.#token;
-    this.#view = prev;
-    this.#render();
-    this.#refit();
-    if (this.ankiEnabled) void this.#markExisting(token, prev.entries);
+    ++this.#token; // a cross-reference still on its way is no longer wanted
+    this.#closeAbove(this.#layers.indexOf(layer));
+    layer.view = prev;
+    layer.render(this.ankiEnabled);
+    layer.refit();
+    if (this.ankiEnabled) void this.#markExisting(layer, prev.entries);
   }
 
   /** Report the top entry as a lookup if the mouse is still on the word after DWELL_MS. */
@@ -230,63 +455,9 @@ export class DictionaryPopup {
     }, DWELL_MS);
   }
 
-  #render(): void {
-    const prev = this.#back[this.#back.length - 1]?.entries[0];
-    const back = prev
-      ? `<button class="back" title="Back to ${esc(prev.term)}">← ${esc(prev.term)}</button>`
-      : '';
-    this.#popup.innerHTML = `<div class="pz">${back}${this.#view.entries.map((en, n) => entryHtml(en, n, this.ankiEnabled)).join('')}</div>`;
-    this.#popup.scrollTop = 0;
-    this.#popup.hidden = false;
-  }
-
-  /**
-   * Put the popup at the word, as the native popup does (PopupWindow.ShowEntries): below it whenever a useful amount fits there
-   * (it scrolls), so the line being read stays in view and the popup doesn't jump as you scan; above only when there is less
-   * room below and more above. It never covers the word.
-   */
-  #place(anchor: DOMRect): void {
-    const popup = this.#popup;
-    popup.style.left = '0px'; // measure at its natural width, not squeezed by the old position
-    popup.style.top = '0px';
-    popup.style.maxHeight = ''; // and its natural height (up to --popup-maxh)
-    const pw = popup.offsetWidth,
-      ph = popup.offsetHeight;
-    const below = innerHeight - EDGE - (anchor.bottom + GAP),
-      above = anchor.top - GAP - EDGE;
-    this.#anchor = anchor;
-    this.#above = below < Math.min(ph, USEFUL_BELOW) && above > below;
-    popup.style.left = `${Math.max(EDGE, Math.min(anchor.left, innerWidth - pw - EDGE))}px`;
-    this.#fit();
-  }
-
-  /** Cap the popup to the room on its side of the word (it scrolls past that) and keep it against the word: above it, it grows upwards. */
-  #fit(): void {
-    const anchor = this.#anchor;
-    if (!anchor) return;
-    const popup = this.#popup;
-    popup.style.maxHeight = '';
-    const room = Math.max(
-      MIN_HEIGHT,
-      this.#above
-        ? anchor.top - GAP - EDGE
-        : innerHeight - EDGE - (anchor.bottom + GAP),
-    );
-    const h = Math.min(popup.offsetHeight, room);
-    if (popup.offsetHeight > room) popup.style.maxHeight = `${room}px`;
-    popup.style.top = `${this.#above ? anchor.top - GAP - h : anchor.bottom + GAP}px`;
-  }
-
-  /** After new content for the same word (a cross-reference, back): fit it again, and pull it back inside the window if it got wider. */
-  #refit(): void {
-    this.#fit();
-    const r = this.#popup.getBoundingClientRect();
-    if (r.right > innerWidth - EDGE)
-      this.#popup.style.left = `${Math.max(EDGE, innerWidth - r.width - EDGE)}px`;
-  }
-
   /** Mark entries whose card already exists in Anki. */
-  async #markExisting(token: number, entries: DictEntry[]): Promise<void> {
+  async #markExisting(layer: Layer, entries: DictEntry[]): Promise<void> {
+    const shown = layer.shown;
     try {
       const out = await postJson<{ canAdd: boolean[] } | ErrorResponse>(
         '/api/anki/check',
@@ -294,11 +465,11 @@ export class DictionaryPopup {
           entries: entries.map(e => ({ term: e.term, reading: e.reading })),
         },
       );
-      if (isError(out) || token !== this.#token) return;
+      if (isError(out) || shown !== layer.shown) return;
       out.canAdd.forEach((can, n) => {
         if (!can)
-          this.#setButton(
-            this.#popup.querySelector<HTMLButtonElement>(
+          setButton(
+            layer.el.querySelector<HTMLButtonElement>(
               `.entry[data-i="${n}"] .anki-add`,
             ),
             'added',
@@ -309,23 +480,14 @@ export class DictionaryPopup {
     }
   }
 
-  #setButton(
-    btn: HTMLButtonElement | null,
-    state: keyof typeof ANKI_BUTTON,
-  ): void {
-    if (!btn) return;
-    btn.dataset.state = state;
-    [btn.textContent, btn.title] = ANKI_BUTTON[state];
-  }
-
-  async #addToAnki(btn: HTMLButtonElement): Promise<void> {
+  async #addToAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
     const entryEl = btn.closest<HTMLElement>('.entry');
-    const entry = this.#view.entries[Number(entryEl?.dataset.i)];
-    const ctx = this.#view.context;
+    const entry = layer.view.entries[Number(entryEl?.dataset.i)];
+    const ctx = layer.view.context;
     if (!entry || !entryEl) return;
     const err = entryEl.querySelector<HTMLElement>('.anki-err');
     if (err) err.hidden = true;
-    this.#setButton(btn, 'busy');
+    setButton(btn, 'busy');
     const card: AnkiCardRequest = {
       entry: {
         term: entry.term,
@@ -341,7 +503,7 @@ export class DictionaryPopup {
         ? { sentence: ctx.sentence, start: ctx.start, len: ctx.len }
         : {}),
     };
-    const image = ctx && this.screenshot?.(ctx.block);
+    const image = ctx?.block && this.screenshot?.(ctx.block);
     if (image) card.image = image;
     try {
       ok(
@@ -350,9 +512,9 @@ export class DictionaryPopup {
           card,
         ),
       );
-      this.#setButton(btn, 'added');
+      setButton(btn, 'added');
     } catch (e) {
-      this.#setButton(btn, 'error');
+      setButton(btn, 'error');
       if (err) {
         err.textContent = `Anki: ${errorMessage(e)}`;
         err.hidden = false;
@@ -364,6 +526,103 @@ export class DictionaryPopup {
     this.#highlighted.forEach(s => s.classList.remove('hl'));
     this.#highlighted = [];
   }
+}
+
+function setButton(
+  btn: HTMLButtonElement | null,
+  state: keyof typeof ANKI_BUTTON,
+): void {
+  if (!btn) return;
+  btn.dataset.state = state;
+  [btn.textContent, btn.title] = ANKI_BUTTON[state];
+}
+
+/** The Japanese character under (x, y), as its text node and index, if the point is on it (not merely nearest to it). */
+function charAt(x: number, y: number): { node: Text; i: number } | null {
+  let node: Node | null = null,
+    offset = 0;
+  if (typeof document.caretPositionFromPoint === 'function') {
+    const pos = document.caretPositionFromPoint(x, y);
+    if (pos) [node, offset] = [pos.offsetNode, pos.offset];
+  } else {
+    const r = document.caretRangeFromPoint(x, y);
+    if (r) [node, offset] = [r.startContainer, r.startOffset];
+  }
+  if (!(node instanceof Text) || node.parentElement?.closest(NOT_SCANNED))
+    return null;
+  // The caret sits before or after the character the point is on, whichever edge is nearer.
+  const r = document.createRange();
+  for (const i of [offset, offset - 1]) {
+    if (i < 0 || i >= node.length || !JP_CHAR.test(node.data[i] ?? ''))
+      continue;
+    r.setStart(node, i);
+    r.setEnd(node, i + 1);
+    for (const b of r.getClientRects())
+      if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)
+        return { node, i };
+  }
+  return null;
+}
+
+/** The text nodes of `root` that are read (not furigana, pitch or stamps). */
+function readable(root: Node): TreeWalker {
+  return document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: n =>
+      n.parentElement?.closest(NOT_SCANNED)
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
+  });
+}
+
+/** Up to MAX_QUERY characters from character `i` of `node` onward, through the following text of the same block. */
+function textFrom(root: HTMLElement, node: Text, i: number): Piece[] {
+  const block = node.parentElement?.closest(TEXT_BLOCK);
+  const pieces: Piece[] = [];
+  let left = MAX_QUERY;
+  const walker = readable(root);
+  walker.currentNode = node;
+  for (
+    let n: Node | null = node, start = i;
+    n instanceof Text && left > 0;
+    n = walker.nextNode(), start = 0
+  ) {
+    if (n.parentElement?.closest(TEXT_BLOCK) !== block) break;
+    const end = Math.min(n.length, start + left);
+    if (end > start) pieces.push({ node: n, start, end });
+    left -= end - start;
+  }
+  return pieces;
+}
+
+/** A range over the first `len` characters of `pieces`. */
+function rangeOf(pieces: Piece[], len: number): Range {
+  const r = document.createRange();
+  const first = pieces[0];
+  if (!first) return r;
+  r.setStart(first.node, first.start);
+  let left = len;
+  for (const p of pieces) {
+    const n = Math.min(left, p.end - p.start);
+    r.setEnd(p.node, p.start + n);
+    left -= n;
+    if (left <= 0) break;
+  }
+  return r;
+}
+
+/** The readable text of the block around character `i` of `node`, as characters, and where that character is in it. */
+function blockText(node: Text, i: number): { chars: string[]; i: number } {
+  const block = node.parentElement?.closest(TEXT_BLOCK) ?? node.parentElement;
+  let text = '',
+    at = 0;
+  if (block) {
+    const walker = readable(block);
+    for (let n = walker.nextNode(); n instanceof Text; n = walker.nextNode()) {
+      if (n === node) at = text.length + i;
+      text += n.data;
+    }
+  }
+  return { chars: Array.from(text), i: Array.from(text.slice(0, at)).length };
 }
 
 /** The sentence around chars[i] (the match is `len` characters, line breaks not counted), cut at 。！？ on either side. */
