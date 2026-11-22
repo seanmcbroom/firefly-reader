@@ -87,6 +87,8 @@ Change them under **Hotkeys**.
 ### Tips
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
+- **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds a second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
+- **Words inside the popup:** hold the read key over a popup and point at its Japanese to look those words up too.
 - **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell

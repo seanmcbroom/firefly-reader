@@ -410,7 +410,8 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .setting + .setting { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .setting > header { display: flex; align-items: center; min-height: 24px; margin-bottom: 8px; }
 .setting h3 { margin: 0; font: 700 16px/1.2 var(--display); }
-.setting > header > :is(.chip, kbd) { margin-left: auto; }
+.setting > header > :is(.chip, kbd, .keys) { margin-left: auto; }
+.setting > header > .keys { display: flex; gap: 4px; } /* both hold keys */
 .setting a, #about-panel a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 .setting a:hover, #about-panel a:hover { color: var(--ink); }
 .aboutline { display: flex; align-items: center; justify-content: space-between; }
@@ -468,6 +469,9 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .keyrow.listening { color: var(--ink); background: var(--hover); }
 .keyrow.listening kbd { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .keyrow kbd { font-size: 12px; color: var(--ink); }
+/* the programs the desktop key ignores, under its row */
+.keysub { padding: 2px 8px 8px 20px; }
+.keysub .row { grid-template-columns: 96px minmax(0, 1fr); }
 .keyfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
 
 .dictrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 4px; }

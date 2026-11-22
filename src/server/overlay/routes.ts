@@ -1,5 +1,8 @@
-// Desktop mode: start/stop the overlay helper, and its settings (free cursor, read strip height).
-import type { OverlaySettingsResponse } from '../../shared/api.ts';
+// Desktop mode: start/stop the overlay helper, and its settings (free cursor, read strip height, the desktop hold key).
+import {
+  DESKTOP_KEYS,
+  type OverlaySettingsResponse,
+} from '../../shared/api.ts';
 import { updateConfig, type Config } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
@@ -7,7 +10,21 @@ import { json, readJson } from '../http/server.ts';
 const overlaySettings = (config: Config): OverlaySettingsResponse => ({
   freeCursor: config.freeCursor,
   readHeight: config.readHeight,
+  desktopKey: config.desktopKey,
+  desktopKeyIgnore: config.desktopKeyIgnore,
 });
+
+/** "Game.exe, other" -> ["game.exe", "other.exe"]: program names as the helper compares them. */
+function programNames(list: unknown[]): string[] | null {
+  if (!list.every((n): n is string => typeof n === 'string')) return null;
+  const names = list
+    .map(n => n.trim().toLowerCase())
+    .filter(Boolean)
+    .map(n => (n.endsWith('.exe') ? n : `${n}.exe`));
+  return names.every(n => /^[^\\/:*?"<>|]+$/.test(n))
+    ? [...new Set(names)]
+    : null;
+}
 
 export const overlayRoutes: Routes = {
   'POST /api/overlay': async ({ overlay }, req, res) => {
@@ -29,9 +46,12 @@ export const overlayRoutes: Routes = {
     req,
     res,
   ) => {
-    const b = await readJson<{ freeCursor?: unknown; readHeight?: unknown }>(
-      req,
-    );
+    const b = await readJson<{
+      freeCursor?: unknown;
+      readHeight?: unknown;
+      desktopKey?: unknown;
+      desktopKeyIgnore?: unknown;
+    }>(req);
     if (b.freeCursor !== undefined) {
       if (
         b.freeCursor !== 'auto' &&
@@ -58,6 +78,28 @@ export const overlayRoutes: Routes = {
       }
       updateConfig(config, dataDir, { readHeight: b.readHeight });
       overlay.setReadHeight(b.readHeight);
+    }
+    if (b.desktopKey !== undefined || b.desktopKeyIgnore !== undefined) {
+      const key = DESKTOP_KEYS.find(k => k === b.desktopKey);
+      if (b.desktopKey !== undefined && !key)
+        return json(res, 400, {
+          error: `desktopKey must be one of ${DESKTOP_KEYS.join(', ')}`,
+        });
+      const ignore =
+        b.desktopKeyIgnore === undefined
+          ? config.desktopKeyIgnore
+          : Array.isArray(b.desktopKeyIgnore)
+            ? programNames(b.desktopKeyIgnore as unknown[])
+            : null;
+      if (!ignore)
+        return json(res, 400, {
+          error: 'desktopKeyIgnore must be a list of program names',
+        });
+      updateConfig(config, dataDir, {
+        desktopKey: key ?? config.desktopKey,
+        desktopKeyIgnore: ignore,
+      });
+      overlay.setDesktopKey(config.desktopKey, config.desktopKeyIgnore);
     }
     json(res, 200, overlaySettings(config));
   },

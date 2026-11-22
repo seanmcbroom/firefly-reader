@@ -7,6 +7,7 @@ import readline from 'node:readline';
 import {
   isError,
   type AnkiCardRequest,
+  type DesktopKey,
   type DictSettings,
   type FreeCursorMode,
   type Hotkeys,
@@ -105,6 +106,10 @@ export class Overlay {
     this.setTheme(this.#deps.config.theme);
     this.setFreeCursor(this.#deps.config.freeCursor);
     this.setReadHeight(this.#deps.config.readHeight);
+    this.setDesktopKey(
+      this.#deps.config.desktopKey,
+      this.#deps.config.desktopKeyIgnore,
+    );
     this.setPopupStyle(this.#deps.config.dictionary);
     console.log('[overlay] started');
     this.#deps.events.emit({ type: 'overlay', running: true });
@@ -132,6 +137,11 @@ export class Overlay {
 
   setFreeCursor(mode: FreeCursorMode): void {
     this.#send({ type: 'freeCursor', mode });
+  }
+
+  /** The desktop hold key (off, shift, ctrl) and the programs it does nothing in. */
+  setDesktopKey(key: DesktopKey, ignore: string[]): void {
+    this.#send({ type: 'desktopKey', key, ignore });
   }
 
   /** The popup's size: text size and max height in percent, width narrow / normal / wide (from the next lookup on). */
