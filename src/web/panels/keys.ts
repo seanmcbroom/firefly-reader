@@ -1,8 +1,12 @@
-// Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel.
+// Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel. The desktop hold key (Shift
+// or Ctrl held alone, saved with the Desktop mode settings) and the apps it ignores sit right under the hold-to-read key, so
+// the two hold keys are seen together.
 import {
   DEFAULT_HOTKEYS,
+  type DesktopKey,
   type ErrorResponse,
   type Hotkeys,
+  type OverlaySettingsResponse,
 } from '../../shared/api.ts';
 import {
   errorMessage,
@@ -17,7 +21,7 @@ import { registerSheet, toggleSheet } from './sheets.ts';
 export type Action = keyof Hotkeys;
 
 const LABELS: Record<Action, string> = {
-  toggleOverlay: 'Hold to read and look up words',
+  toggleOverlay: 'Hold to read (everywhere, games too)',
   selectRegion: 'Pick text region (capture card)',
   ocr: 'Read text (capture card)',
   autoOcr: 'Auto-read on/off (capture card)',
@@ -25,6 +29,21 @@ const LABELS: Record<Action, string> = {
 };
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;
+
+/** The desktop hold key as it reads on its keycap. */
+const DESKTOP_LABEL: Record<DesktopKey, string> = {
+  off: 'Off',
+  shift: 'Shift',
+  ctrl: 'Ctrl',
+};
+
+/** The desktop hold key a keydown picks while that row listens: Shift or Ctrl, Backspace or Delete for off. */
+function desktopKeyOf(code: string): DesktopKey | null {
+  if (/^Shift(Left|Right)$/.test(code)) return 'shift';
+  if (/^Control(Left|Right)$/.test(code)) return 'ctrl';
+  if (code === 'Backspace' || code === 'Delete') return 'off';
+  return null;
+}
 
 /** "KeyF" -> "F", "Digit1" -> "1"; other codes (F8, Space, Backquote…) are kept. */
 const keyName = (code: string): string => code.replace(/^(Key|Digit)/, '');
@@ -69,11 +88,15 @@ function comboOf(e: KeyboardEvent): string | null {
 
 export class Keybinds {
   binds: Hotkeys = { ...DEFAULT_HOTKEYS };
+  /** The desktop hold key (Settings is Desktop mode's; the page treats it as a hold key too). */
+  desktop: DesktopKey = 'off';
   /** Called after bindings load or change, so labels can re-render. */
   onChange: (() => void) | null = null;
 
   readonly #panel: HTMLElement;
-  #listening: Action | null = null;
+  #listening: Action | 'desktop' | null = null;
+  /** The programs the desktop key does nothing in ("game.exe"). */
+  #ignore: string[] = [];
 
   constructor(panel: HTMLElement, opener: HTMLElement) {
     this.#panel = panel;
@@ -86,10 +109,19 @@ export class Keybinds {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
       if (row) {
-        this.#listening = row.dataset.action as Action;
+        this.#listening = row.dataset.action as Action | 'desktop';
         this.#render();
       } else if (t?.closest('[data-reset]'))
         void this.#save({ ...DEFAULT_HOTKEYS });
+    });
+    panel.addEventListener('change', e => {
+      if (
+        e.target instanceof HTMLInputElement &&
+        e.target.id === 'desktop-ignore'
+      )
+        void this.#saveDesktop({
+          desktopKeyIgnore: e.target.value.split(','),
+        });
     });
     // Capture phase so the key that is being bound never triggers its old action.
     document.addEventListener('keydown', e => this.#onBindKey(e), true);
@@ -98,11 +130,19 @@ export class Keybinds {
   async load(): Promise<void> {
     try {
       this.binds = await getJson<Hotkeys>('/api/hotkeys');
+      this.#showDesktop(
+        await getJson<OverlaySettingsResponse>('/api/overlay/settings'),
+      );
     } catch (e) {
       flash(`Could not load hotkeys: ${errorMessage(e)}`, true);
     }
     this.#render();
     this.onChange?.();
+  }
+
+  /** The desktop hold key as it reads on a keycap ("Shift"), or null when it is off. */
+  get desktopLabel(): string | null {
+    return this.desktop === 'off' ? null : DESKTOP_LABEL[this.desktop];
   }
 
   /** Which action (if any) a keydown triggers. */
@@ -125,6 +165,14 @@ export class Keybinds {
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
+    if (action === 'desktop') {
+      const key = desktopKeyOf(e.code);
+      if (!key && e.code !== 'Escape') return; // only Shift, Ctrl or off
+      this.#listening = null;
+      if (key) void this.#saveDesktop({ desktopKey: key });
+      else this.#render();
+      return;
+    }
     const combo = comboOf(e);
     if (!combo) return; // waiting for the non-modifier part
     this.#listening = null;
@@ -144,16 +192,58 @@ export class Keybinds {
     this.onChange?.();
   }
 
+  async #saveDesktop(
+    patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>,
+  ): Promise<void> {
+    try {
+      this.#showDesktop(
+        ok(
+          await postJson<OverlaySettingsResponse | ErrorResponse>(
+            '/api/overlay/settings',
+            patch,
+          ),
+        ),
+      );
+    } catch (e) {
+      flash(`Could not save: ${errorMessage(e)}`, true);
+    }
+    this.#render();
+    this.onChange?.();
+  }
+
+  #showDesktop(o: OverlaySettingsResponse): void {
+    this.desktop = o.desktopKey;
+    this.#ignore = o.desktopKeyIgnore;
+  }
+
+  /** The desktop hold key's row, and (when it is on) the programs it ignores. */
+  #desktopRows(): string {
+    const on = this.#listening === 'desktop';
+    const key = `
+      <button data-action="desktop" class="keyrow${on ? ' listening' : ''}">
+        <span>Hold to read in desktop apps</span>
+        <kbd>${on ? 'Shift or Ctrl…' : DESKTOP_LABEL[this.desktop]}</kbd>
+      </button>`;
+    if (this.desktop === 'off') return key;
+    const tip =
+      "Held on its own, as in Yomitan, so it still types normally. It does nothing in games (a hidden or locked cursor, a fullscreen window) or in the programs listed here, by file name and separated by commas: add games it doesn't recognise, such as visual novels in a window.";
+    return `${key}
+      <div class="form keysub"><div class="row">
+        <span class="lbl"><label for="desktop-ignore">Not in</label><button type="button" class="tip" aria-label="About the apps the desktop key ignores" data-tip="${esc(tip)}">?</button></span>
+        <input id="desktop-ignore" type="text" placeholder="game.exe, novel.exe" spellcheck="false" value="${esc(this.#ignore.join(', '))}">
+      </div></div>`;
+  }
+
   #render(): void {
     const rows = (Object.keys(LABELS) as Action[]).map(
       a => `
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${esc(LABELS[a])}</span>
         <kbd>${this.#listening === a ? 'press a key…' : esc(prettyCombo(this.binds[a]))}</kbd>
-      </button>`,
+      </button>${a === 'toggleOverlay' ? this.#desktopRows() : ''}`,
     );
     this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}
-      <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels.</span>
+      <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels; Backspace turns the desktop key off.</span>
       <button data-reset class="btn secondary small">Reset all</button></div>`;
   }
 }

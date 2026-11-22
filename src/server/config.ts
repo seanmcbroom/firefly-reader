@@ -5,6 +5,7 @@ import {
   DEFAULT_DICT_SETTINGS,
   DEFAULT_HOTKEYS,
   type AnkiConfig,
+  type DesktopKey,
   type DictPref,
   type DictSettings,
   type FreeCursorMode,
@@ -39,6 +40,10 @@ export interface Config {
   freeCursor: FreeCursorMode;
   /** Desktop mode reads a strip this many pixels high around the cursor (full width); 0 reads the whole screen. */
   readHeight: number;
+  /** A second hold key for desktop apps, held on its own (Shift, Ctrl), or off. */
+  desktopKey: DesktopKey;
+  /** Programs the desktop key does nothing in ("game.exe"), besides games it recognises. */
+  desktopKeyIgnore: string[];
   /** The dictionary popups: what they show of a Jitendex entry (examples, forms), their size and how many words they list. */
   dictionary: DictSettings;
   /** The installed dictionaries' order (zip names, first shown first) and which are on. A zip not listed is on and comes last. */
@@ -56,6 +61,8 @@ const DEFAULTS: Config = {
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,
+  desktopKey: 'off',
+  desktopKeyIgnore: [],
   dictionary: DEFAULT_DICT_SETTINGS,
   dicts: [],
   describe: {

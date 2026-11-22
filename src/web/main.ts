@@ -1,5 +1,5 @@
 // Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
-import type { ServerEvent } from '../shared/api.ts';
+import type { DesktopKey, ServerEvent } from '../shared/api.ts';
 import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
@@ -129,6 +129,11 @@ keybinds.onChange = () => {
   document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach(k => {
     k.textContent = prettyCombo(keybinds.binds[k.dataset.key as Action]);
   });
+  const desktop = keybinds.desktopLabel;
+  document.querySelectorAll<HTMLElement>('kbd[data-desktop-key]').forEach(k => {
+    k.textContent = desktop ?? '';
+    k.hidden = desktop === null;
+  });
 };
 document.addEventListener('keydown', e => {
   if (
@@ -142,6 +147,14 @@ document.addEventListener('keydown', e => {
     closeSheets();
     return;
   }
+  // The desktop hold key (held on its own, Settings > Hold to read) is a hold key here too. Another key with it is typing, not
+  // reading: the hold ends.
+  const desktop = DESKTOP_KEY_CODE[keybinds.desktop];
+  if (desktop?.test(e.code)) {
+    if (!e.repeat && holdCode === null) holdOverlay(e.code);
+    return;
+  }
+  if (holdCode !== null && desktop?.test(holdCode)) holdOverlay(null);
   const action = keybinds.match(e);
   if (!action) return;
   // Desktop mode has no video here: the overlay helper handles the hotkeys, globally.
@@ -163,6 +176,12 @@ document.addEventListener('keydown', e => {
 // The overlay is a hold key: the hoverable text over the video shows only while it is down, and so do nested lookups inside a
 // popup. Releasing it leaves the popups up (as in Desktop mode); a click outside or Esc closes them.
 let holdCode: string | null = null;
+/** The keys (KeyboardEvent.code) the desktop hold key matches. */
+const DESKTOP_KEY_CODE: Record<DesktopKey, RegExp | null> = {
+  off: null,
+  shift: /^Shift(Left|Right)$/,
+  ctrl: /^Control(Left|Right)$/,
+};
 function holdOverlay(code: string | null): void {
   holdCode = code;
   videoText.hold(code !== null);

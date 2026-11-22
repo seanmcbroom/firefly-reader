@@ -234,10 +234,22 @@ export interface OcrSettingsResponse {
   meiki: MeikiStatus;
 }
 
-/** Desktop mode settings: freeing the cursor in games that capture it, and the height of the strip that is read. */
+/**
+ * A second hold-to-read key for desktop apps, held on its own like Yomitan's Shift: it is watched, not registered, so it still
+ * types. Off, or the modifier it is.
+ */
+export type DesktopKey = 'off' | 'shift' | 'ctrl';
+export const DESKTOP_KEYS: readonly DesktopKey[] = ['off', 'shift', 'ctrl'];
+
+/**
+ * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip that is read, and the desktop
+ * hold key with the apps it is ignored in (program names, lower case, e.g. "game.exe").
+ */
 export interface OverlaySettingsResponse {
   freeCursor: FreeCursorMode;
   readHeight: number;
+  desktopKey: DesktopKey;
+  desktopKeyIgnore: string[];
 }
 
 /** The Credits sheet: the app's version (from package.json). */

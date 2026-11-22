@@ -320,10 +320,12 @@ export class SettingsPanel {
     patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>,
   ): Promise<void> {
     try {
-      ok(
-        await postJson<OverlaySettingsResponse | ErrorResponse>(
-          '/api/overlay/settings',
-          patch,
+      this.#showOverlay(
+        ok(
+          await postJson<OverlaySettingsResponse | ErrorResponse>(
+            '/api/overlay/settings',
+            patch,
+          ),
         ),
       );
     } catch (e) {
@@ -333,12 +335,17 @@ export class SettingsPanel {
 
   async #refreshOverlay(): Promise<void> {
     try {
-      const o = await getJson<OverlaySettingsResponse>('/api/overlay/settings');
-      this.#freeCursor.value = o.freeCursor;
-      this.#readHeight.value = String(o.readHeight);
+      this.#showOverlay(
+        await getJson<OverlaySettingsResponse>('/api/overlay/settings'),
+      );
     } catch {
       /* keep the defaults shown */
     }
+  }
+
+  #showOverlay(o: OverlaySettingsResponse): void {
+    this.#freeCursor.value = o.freeCursor;
+    this.#readHeight.value = String(o.readHeight);
   }
 
   async #setOcr(patch: { engine?: string; device?: string }): Promise<void> {

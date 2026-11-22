@@ -15,9 +15,11 @@ static partial class Program
     // RegisterHotKey only reports presses, so release is found by polling the key, and only while it is held (no idle cost).
     static bool popupScan; // the key went down over a popup
 
-    static void BeginHold()
+    /// <summary>`vk` is the key that is held: the hotkey, or the desktop key (which never unlocks the cursor: no game has it).</summary>
+    static void BeginHold(uint vk)
     {
         if (layer.Held || popupScan) return;
+        heldVk = vk;
         int level = popups.LevelAt(Cursor.Position);
         if (level >= 0)
         {
@@ -33,7 +35,7 @@ static partial class Program
         layer.Held = true;
         holdTimer.Start();
         DoOcr(); // the screen is captured before the shield appears
-        EngageFreeCursor();
+        if (vk == holdVk) EngageFreeCursor();
     }
 
     static void EndHold()

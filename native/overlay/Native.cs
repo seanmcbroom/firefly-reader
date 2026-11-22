@@ -1,6 +1,7 @@
 // Win32 imports and constants used by the helper.
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 static class Native
 {
@@ -22,6 +23,11 @@ static class Native
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder name, int max);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
     public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
     // ---- cursor ----
@@ -30,7 +36,7 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
 
-    // ---- raw mouse input (no low-level hooks: Windows waits for those before it moves the pointer) ----
+    // ---- raw mouse and keyboard input (no low-level hooks: Windows waits for those before it moves the pointer) ----
     [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
     [DllImport("user32.dll")] public static extern uint GetRawInputData(IntPtr input, uint command, byte[] data, ref uint size, uint headerSize);
 

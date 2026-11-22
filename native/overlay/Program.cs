@@ -3,14 +3,15 @@
 // Hold the overlay key: the screen under the cursor is read, and a transparent, click-through, always-on-top window gets
 // invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
 // and shows a popup, which stays until you click outside it. Holding the key over a popup instead looks up the Japanese in it,
-// each word in a popup of its own above (PopupStack). Also owns the global hotkeys and screen capture. Event driven:
+// each word in a popup of its own above (PopupStack). An optional second key for desktop apps (Shift or Ctrl held alone, as in
+// Yomitan) does the same outside games (Program.Keys.cs). Also owns the global hotkeys and screen capture. Event driven:
 // the only timers are a short poll for the key release (while held) and a one-shot dwell timer (while hovering a word);
 // the mouse is watched with raw input (RawMouse) only while held (hover) or while a popup is up (click-off). No low-level
 // hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
 //
 // Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
-// Program is split into Program.cs, Program.Hold.cs and Program.Lookup.cs; PopupWindow into PopupWindow.cs, PopupWindow.Senses.cs,
-// PopupWindow.Pitch.cs and PopupWindow.Select.cs; PopupStack keeps the nested popups).
+// Program is split into Program.cs, Program.Hold.cs, Program.Lookup.cs and Program.Keys.cs; PopupWindow into PopupWindow.cs,
+// PopupWindow.Senses.cs, PopupWindow.Pitch.cs and PopupWindow.Select.cs; PopupStack keeps the nested popups).
 //
 // Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
 //   -> server: {type:"ready"} (at start; the server ignores it)
@@ -23,6 +24,7 @@
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
+//              {type:"desktopKey",key:"off|shift|ctrl",ignore:["game.exe"]} (the desktop hold key and the programs it ignores)
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -45,7 +47,8 @@ static partial class Program
     static Rectangle area = Rectangle.Empty; // the screen that was read; box coordinates are relative to it
     static int lookupId = 0;
     static Timer holdTimer;
-    static uint holdVk;
+    static uint holdVk; // the hold-to-read hotkey's key
+    static uint heldVk; // the key holding the current read: holdVk, or the desktop key
     static readonly string[] Actions = { "describe", "toggleOverlay" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
@@ -79,6 +82,9 @@ static partial class Program
         var unused = sync.Handle; // force handle creation now, on the UI thread
         hotkeys = new HotkeyWindow { OnHotkey = OnHotkey };
         var mouse = new RawMouse { OnError = delegate (string msg) { Send("log", "msg", msg); } };
+        keys = new RawKeys { OnKey = OnKey, OnError = delegate (string msg) { Send("log", "msg", msg); } };
+        desktopTimer = new Timer { Interval = DesktopDelay };
+        desktopTimer.Tick += delegate { DesktopKeyHeld(); };
         layer = new TextLayer(mouse) { OnHover = OnHover };
         popups = new PopupStack(mouse) { OnCreated = WirePopup };
         var unusedRoot = popups.Root; // made now, on the UI thread
@@ -95,7 +101,7 @@ static partial class Program
         holdTimer.Tick += delegate
         {
             if (shield.Visible) Native.ClipCursor(IntPtr.Zero); // some games re-clip on a timer
-            if ((Native.GetAsyncKeyState((int)holdVk) & 0x8000) == 0) EndHold(); // high bit: the key is down
+            if ((Native.GetAsyncKeyState((int)heldVk) & 0x8000) == 0) EndHold(); // high bit: the key is down
         };
         seenTimer = new Timer { Interval = 700 };
         seenTimer.Tick += delegate { seenTimer.Stop(); ReportSeen(); };
@@ -139,6 +145,7 @@ static partial class Program
             case "toast": Toast((string)m["msg"]); break;
             case "theme": Theme.Mode = (string)m["mode"]; break;
             case "freeCursor": freeCursor = (string)m["mode"]; break;
+            case "desktopKey": SetDesktopKey(m); break;
             case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
             case "popupStyle":
                 styleSize = I(m["size"]); styleWidth = (string)m["width"]; styleMaxHeight = I(m["maxHeight"]);
@@ -220,7 +227,7 @@ static partial class Program
         switch (Actions[id - 1])
         {
             case "describe": DoDescribe(); break;
-            case "toggleOverlay": BeginHold(); break; // the action keeps its old name; it is a hold key now
+            case "toggleOverlay": BeginHold(holdVk); break; // the action keeps its old name; it is a hold key now
         }
     }
 }
