@@ -9,6 +9,11 @@ class LayeredForm : Form
 {
     readonly bool clickThrough;
     public bool Excluded; // hidden from screen capture when Windows allows it (best effort; not required)
+    /// <summary>
+    /// When set, the window is kept just under that one instead of on top of every window (a popup under the nested popup opened
+    /// from it: every redraw would otherwise bring it back on top).
+    /// </summary>
+    public IntPtr Below = IntPtr.Zero;
 
     public LayeredForm(bool clickThrough)
     {
@@ -55,7 +60,7 @@ class LayeredForm : Form
         Native.ReleaseDC(IntPtr.Zero, screenDc);
         if (!show) return;
         Native.ShowWindow(Handle, 4); // SW_SHOWNOACTIVATE
-        Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // NOSIZE|NOMOVE|NOACTIVATE
+        Native.SetWindowPos(Handle, Below != IntPtr.Zero ? Below : Native.HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // NOSIZE|NOMOVE|NOACTIVATE
     }
 
     public void HideWindow() { Native.ShowWindow(Handle, 0); } // SW_HIDE

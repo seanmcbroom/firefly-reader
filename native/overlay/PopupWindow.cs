@@ -12,8 +12,8 @@ using Timer = System.Windows.Forms.Timer;
 /// <summary>
 /// The lookup popup and the toasts. Drawn with GDI+ into a per-pixel-alpha window, styled like the page (static/style.css):
 /// square 2px corners, a hairline ink border and a hard offset shadow. The popup is interactive (wheel scrolling, the add-to-Anki
-/// buttons, cross-references) and stays until a click outside it. Jitendex's structured entries are drawn in
-/// PopupWindow.Senses.cs.
+/// buttons, cross-references) and stays until a click outside it (PopupStack watches for that click, and opens nested
+/// popups from Japanese inside this one: PopupWindow.Select.cs). Jitendex's structured entries are drawn in PopupWindow.Senses.cs.
 /// </summary>
 partial class PopupWindow : LayeredForm
 {
@@ -27,10 +27,13 @@ partial class PopupWindow : LayeredForm
     Palette pal = Palette.Light;
     readonly Timer toastTimer = new Timer { Interval = 1800 }; // how long a toast stays
 
-    // A lookup popup stays until you click outside it. Raw mouse input watches for that click, only while a popup is up.
-    readonly RawMouse mouse;
+    // A lookup popup stays until you click outside it. PopupStack watches for that click with raw mouse input, only while a
+    // popup is up (OnPinChanged tells it).
     bool up; // a lookup popup is showing (a toast is not one)
     Rectangle pinned;
+    /// <summary>Where this popup is in the stack: 0 for a word on screen, n + 1 for a word looked up in popup n.</summary>
+    public int Level;
+    public Action OnPinChanged;
 
     // Content: measured once per lookup, painted on every scroll / hover change.
     List<Dictionary<string, object>> entries = new List<Dictionary<string, object>>();
@@ -62,15 +65,14 @@ partial class PopupWindow : LayeredForm
     int anchorEdge;
     public Action<int> OnAdd;
 
-    public PopupWindow(RawMouse mouse) : base(false)
+    public PopupWindow() : base(false)
     {
-        this.mouse = mouse;
-        mouse.OnPress = delegate (Point p) { if (up && !pinned.Contains(p)) HideWindow(); };
         toastTimer.Tick += delegate { toastTimer.Stop(); HideWindow(); };
         MouseMove += delegate (object s, MouseEventArgs e)
         {
-            if (selecting) DragSelect(e.X - shadow, e.Y - shadow + scrollY);
-            else HoverAt(e.X - shadow, e.Y - shadow + scrollY);
+            if (selecting) { DragSelect(e.X - shadow, e.Y - shadow + scrollY); return; }
+            HoverAt(e.X - shadow, e.Y - shadow + scrollY);
+            if (Scanning != null && Scanning()) ScanAt(e.X - shadow, e.Y - shadow + scrollY);
         };
         MouseUp += delegate { EndSelect(); };
         MouseLeave += delegate { if (hover != null) { hover = null; Cursor = Cursors.Default; Compose(); } };
@@ -91,14 +93,16 @@ partial class PopupWindow : LayeredForm
     void Pin(Rectangle bounds)
     {
         pinned = bounds;
+        bool was = up;
         up = true;
-        mouse.WatchPresses(true);
+        if (!was && OnPinChanged != null) OnPinChanged();
     }
 
     void Unpin()
     {
+        bool was = up;
         up = false;
-        mouse.WatchPresses(false);
+        if (was && OnPinChanged != null) OnPinChanged();
     }
 
     /// <summary>True while a lookup popup is up and this screen point is on it (the hover layer ignores boxes under it).</summary>
@@ -170,6 +174,8 @@ partial class PopupWindow : LayeredForm
         openBlocks.Clear();
         addError = new string[entries.Count];
         ClearSelection();
+        mark = null; // a new word: nothing in it has a popup open above it yet
+        ResetScan();
         contentH = MeasureContent();
         int maxH = (int)(screen.Height * maxHeightK);
         string capH = Environment.GetEnvironmentVariable("HOTARU_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised

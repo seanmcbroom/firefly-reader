@@ -11,13 +11,25 @@ static partial class Program
 {
     // ---- hold to read and look up ----
     // Pressing the key reads the screen under the cursor right away and shows the boxes when the text is back; releasing hides them.
+    // Pressed with the cursor on a popup, it reads nothing: the popups stay and the Japanese in them is looked up (nested popups).
     // RegisterHotKey only reports presses, so release is found by polling the key, and only while it is held (no idle cost).
+    static bool popupScan; // the key went down over a popup
+
     static void BeginHold()
     {
-        if (layer.Held) return;
+        if (layer.Held || popupScan) return;
+        int level = popups.LevelAt(Cursor.Position);
+        if (level >= 0)
+        {
+            popupScan = true;
+            popups.ResetScans();
+            holdTimer.Start();
+            popups.At(level).ScanAtScreen(Cursor.Position); // the mouse may be resting on a word already
+            return;
+        }
         layer.Clear(); // the screen has moved on since the last read
         StopSeen();
-        popup.HideWindow();
+        popups.HideAll();
         layer.Held = true;
         holdTimer.Start();
         DoOcr(); // the screen is captured before the shield appears
@@ -27,9 +39,11 @@ static partial class Program
     static void EndHold()
     {
         holdTimer.Stop();
+        popups.ResetScans();
+        if (popupScan) { popupScan = false; return; } // nothing was read
         if (boxesSeq != ocrSeq) Send("ocrCancel", "seq", ocrSeq); // released before the text was back: it would never be shown
         layer.Conceal(); // the popup stays: it goes away on a click outside it
-        if (!popup.Showing) ReleaseFreeCursor(); // with a popup up the cursor stays free, so its buttons can be clicked
+        if (!popups.Root.Showing) ReleaseFreeCursor(); // with a popup up the cursor stays free, so its buttons can be clicked
     }
 
     // ---- free cursor ----
@@ -92,12 +106,12 @@ static partial class Program
         Send("log", "msg", "toast: " + msg);
         var p = Cursor.Position;
         var scr = Screen.FromPoint(p).Bounds;
-        popup.ShowToast(msg, new Point(Math.Max(scr.Left, Math.Min(p.X + 16, scr.Right - 380)), Math.Min(p.Y + 24, scr.Bottom - 60)));
+        popups.Root.ShowToast(msg, new Point(Math.Max(scr.Left, Math.Min(p.X + 16, scr.Right - 380)), Math.Min(p.Y + 24, scr.Bottom - 60)));
     }
 
     static void HideForCapture()
     {
-        popup.HideWindow();
+        popups.HideAll();
         if (!layer.Excluded) layer.HideWindow();
     }
 
