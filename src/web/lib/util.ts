@@ -1,4 +1,5 @@
-// Small helpers shared by every module: element lookup, HTML escaping, storage, the toolbar flash, and JSON requests.
+// Small helpers shared by the page's modules: element lookup, the engines' names, a placeholder line, storage, the toolbar
+// flash, and JSON requests. HTML escaping is src/shared/html.ts.
 import {
   isError,
   type ErrorResponse,
@@ -19,18 +20,6 @@ export function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   const el = document.querySelector<T>(selector);
   if (!el) throw new Error(`missing element ${selector}`);
   return el;
-}
-
-const ESC: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-/** `s` as text that is safe inside HTML, both as content and in a quoted attribute. */
-export function esc(s: unknown): string {
-  return String(s).replace(/[&<>"']/g, c => ESC[c] ?? c);
 }
 
 /** A muted placeholder paragraph (trusted HTML). */
@@ -93,6 +82,3 @@ export function ok<T extends object>(res: T | ErrorResponse): T {
   if (isError(res)) throw new Error(res.error);
   return res;
 }
-
-export const errorMessage = (e: unknown): string =>
-  e instanceof Error ? e.message : String(e);

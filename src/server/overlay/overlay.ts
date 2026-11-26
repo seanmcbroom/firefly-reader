@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import {
+  ankiConfigured,
+  errorMessage,
   isError,
   type AnkiCardRequest,
   type DesktopKey,
@@ -13,7 +15,7 @@ import {
   type Hotkeys,
   type ThemeMode,
 } from '../../shared/api.ts';
-import { ankiConfigured, type Anki } from '../anki/anki.ts';
+import type { Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
 import { describeScene } from '../describe/describe.ts';
@@ -85,12 +87,12 @@ export class Overlay {
       try {
         msg = JSON.parse(line) as Msg;
       } catch (e) {
-        console.error('[overlay] bad message:', (e as Error).message);
+        console.error('[overlay] bad message:', errorMessage(e));
         return;
       }
       // A failing handler must not become an unhandled rejection, which would stop the server.
       this.#onMessage(msg).catch((e: unknown) =>
-        console.error(`[overlay] ${msg.type} failed:`, (e as Error).message),
+        console.error(`[overlay] ${msg.type} failed:`, errorMessage(e)),
       );
     });
     proc.stderr.on('data', (d: Buffer) =>
@@ -193,7 +195,7 @@ export class Overlay {
         } catch (e) {
           this.#send({
             type: 'toast',
-            msg: `OCR failed: ${(e as Error).message}`,
+            msg: `OCR failed: ${errorMessage(e)}`,
           });
           return;
         }
@@ -273,7 +275,7 @@ export class Overlay {
         } catch (e) {
           this.#send({
             type: 'toast',
-            msg: `Describe failed: ${(e as Error).message}`,
+            msg: `Describe failed: ${errorMessage(e)}`,
           });
         }
         return;
@@ -303,7 +305,7 @@ export class Overlay {
             type: 'ankiResult',
             id: m.id,
             ok: false,
-            error: (e as Error).message,
+            error: errorMessage(e),
           });
         }
         return;

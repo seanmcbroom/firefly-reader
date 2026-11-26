@@ -3,19 +3,14 @@
 // the two hold keys are seen together.
 import {
   DEFAULT_HOTKEYS,
+  errorMessage,
   type DesktopKey,
   type ErrorResponse,
   type Hotkeys,
-  type OverlaySettingsResponse,
+  type OverlaySettings,
 } from '../../shared/api.ts';
-import {
-  errorMessage,
-  esc,
-  flash,
-  getJson,
-  ok,
-  postJson,
-} from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { flash, getJson, ok, postJson } from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
@@ -131,7 +126,7 @@ export class Keybinds {
     try {
       this.binds = await getJson<Hotkeys>('/api/hotkeys');
       this.#showDesktop(
-        await getJson<OverlaySettingsResponse>('/api/overlay/settings'),
+        await getJson<OverlaySettings>('/api/overlay/settings'),
       );
     } catch (e) {
       flash(`Could not load hotkeys: ${errorMessage(e)}`, true);
@@ -193,12 +188,12 @@ export class Keybinds {
   }
 
   async #saveDesktop(
-    patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>,
+    patch: Partial<Record<keyof OverlaySettings, unknown>>,
   ): Promise<void> {
     try {
       this.#showDesktop(
         ok(
-          await postJson<OverlaySettingsResponse | ErrorResponse>(
+          await postJson<OverlaySettings | ErrorResponse>(
             '/api/overlay/settings',
             patch,
           ),
@@ -211,7 +206,7 @@ export class Keybinds {
     this.onChange?.();
   }
 
-  #showDesktop(o: OverlaySettingsResponse): void {
+  #showDesktop(o: OverlaySettings): void {
     this.desktop = o.desktopKey;
     this.#ignore = o.desktopKeyIgnore;
   }
@@ -229,8 +224,8 @@ export class Keybinds {
       "Held on its own, as in Yomitan, so it still types normally. It does nothing in games (a hidden or locked cursor, a fullscreen window) or in the programs listed here, by file name and separated by commas: add games it doesn't recognise, such as visual novels in a window.";
     return `${key}
       <div class="form keysub"><div class="row">
-        <span class="lbl"><label for="desktop-ignore">Not in</label><button type="button" class="tip" aria-label="About the apps the desktop key ignores" data-tip="${esc(tip)}">?</button></span>
-        <input id="desktop-ignore" type="text" placeholder="game.exe, novel.exe" spellcheck="false" value="${esc(this.#ignore.join(', '))}">
+        <span class="lbl"><label for="desktop-ignore">Not in</label><button type="button" class="tip" aria-label="About the apps the desktop key ignores" data-tip="${escapeHtml(tip)}">?</button></span>
+        <input id="desktop-ignore" type="text" placeholder="game.exe, novel.exe" spellcheck="false" value="${escapeHtml(this.#ignore.join(', '))}">
       </div></div>`;
   }
 
@@ -238,8 +233,8 @@ export class Keybinds {
     const rows = (Object.keys(LABELS) as Action[]).map(
       a => `
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
-        <span>${esc(LABELS[a])}</span>
-        <kbd>${this.#listening === a ? 'press a key…' : esc(prettyCombo(this.binds[a]))}</kbd>
+        <span>${escapeHtml(LABELS[a])}</span>
+        <kbd>${this.#listening === a ? 'press a key…' : escapeHtml(prettyCombo(this.binds[a]))}</kbd>
       </button>${a === 'toggleOverlay' ? this.#desktopRows() : ''}`,
     );
     this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}

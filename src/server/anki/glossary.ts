@@ -4,16 +4,10 @@
 // style objects inline, tables and pictures wrapped and styled the way Yomitan inlines its own classes, internal links "#".
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { escapeHtml } from '../../shared/html.ts';
 import type { Gloss } from '../dictionary/build.ts';
 import { isNode, type ContentNode, type Node } from '../dictionary/jitendex.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
-
-const escapeHtml = (s: string): string =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 
 /** Pictures the glossary refers to, by the name they get in Anki's media folder; the caller stores them. */
 export type GlossaryMedia = Map<string, Buffer>;

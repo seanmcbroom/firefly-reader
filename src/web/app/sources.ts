@@ -1,9 +1,10 @@
 // The source picker: a capture card (camera) or Desktop, which hands reading over to the native overlay helper.
-import type { ErrorResponse } from '../../shared/api.ts';
+import { errorMessage, type ErrorResponse } from '../../shared/api.ts';
+import { escapeHtml } from '../../shared/html.ts';
 import { DESKTOP_SOURCE, type Capture } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { errorMessage, esc, flash, ok, postJson } from '../lib/util.ts';
+import { flash, ok, postJson } from '../lib/util.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { Reader } from './reader.ts';
 import type { Tabs } from './tabs.ts';
@@ -53,7 +54,7 @@ export class Sources {
       DESKTOP_OPTION,
       ...cameras.map(
         (d, i) =>
-          `<option value="${esc(d.deviceId)}">${esc(d.label || `Camera ${i + 1}`)}</option>`,
+          `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Camera ${i + 1}`)}</option>`,
       ),
     ].join('');
     await started;

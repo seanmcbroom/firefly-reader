@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { errorMessage } from '../../shared/api.ts';
 import type { AppContext, Routes } from './context.ts';
 
 const MIME: Record<string, string> = {
@@ -110,7 +111,7 @@ export function createServer(
   return http.createServer((req, res) => {
     handle(req, res).catch((e: unknown) => {
       console.error('[http]', e);
-      if (!res.headersSent) json(res, 500, { error: (e as Error).message });
+      if (!res.headersSent) json(res, 500, { error: errorMessage(e) });
     });
   });
 }

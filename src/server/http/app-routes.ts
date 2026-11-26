@@ -1,11 +1,12 @@
 // App-wide routes: the status summary, the event stream, and settings shared by the page and the overlay helper.
 import {
   THEME_MODES,
+  ankiConfigured,
+  errorMessage,
   type AboutResponse,
   type Hotkeys,
   type StatusResponse,
 } from '../../shared/api.ts';
-import { ankiConfigured } from '../anki/anki.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from './context.ts';
 import { json, readJson } from './server.ts';
@@ -80,7 +81,7 @@ export const appRoutes: Routes = {
     try {
       startup.set(b.enabled);
     } catch (e) {
-      return json(res, 400, { error: (e as Error).message });
+      return json(res, 400, { error: errorMessage(e) });
     }
     json(res, 200, startup.settings());
   },

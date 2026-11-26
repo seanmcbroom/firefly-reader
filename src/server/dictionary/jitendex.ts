@@ -15,6 +15,7 @@ import type {
   RubyRun,
   TagKind,
 } from '../../shared/api.ts';
+import { TAG_LETTER, tagText } from '../../shared/tags.ts';
 
 // --- Yomitan structured content ---
 export interface Node {
@@ -96,13 +97,6 @@ const TAG_KIND: Record<string, TagKind> = {
   'field-info': 'field',
   'dialect-info': 'dialect',
 };
-const KIND_PREFIX: Record<TagKind, string> = {
-  pos: 'p',
-  misc: 'm',
-  field: 'f',
-  dialect: 'd',
-  kana: 'u',
-};
 
 /** The stored code of a tag span, registering it in `tags`; null when `n` is not a tag. JMdict "uk" is a kind of its own. */
 function tagOf(n: Node, tags: TagTable): string | null {
@@ -111,7 +105,7 @@ function tagOf(n: Node, tags: TagTable): string | null {
   const label = tidy(text(n));
   const code = n.data?.code || label;
   const kind: TagKind = base === 'misc' && code === 'uk' ? 'kana' : base;
-  const key = `${KIND_PREFIX[kind]}:${code}`;
+  const key = `${TAG_LETTER[kind]}:${code}`;
   tags[key] ??= {
     kind,
     label,
@@ -371,8 +365,8 @@ function resolveTag(code: string, tags: TagTable): DictTag {
   const known = tags[code];
   if (known) return known;
   const kind =
-    (Object.keys(KIND_PREFIX) as TagKind[]).find(k =>
-      code.startsWith(`${KIND_PREFIX[k]}:`),
+    (Object.keys(TAG_LETTER) as TagKind[]).find(k =>
+      code.startsWith(`${TAG_LETTER[k]}:`),
     ) ?? 'pos';
   return { kind, label: code.slice(2) };
 }
@@ -393,23 +387,14 @@ export function resolveSenses(
   }));
 }
 
-/** Kind prefixes in the plain gloss lines ("m:colloquial"); see src/web/text/pos.ts. */
-const LINE_PREFIX: Record<TagKind, string> = {
-  pos: '',
-  misc: 'm:',
-  field: 'f:',
-  dialect: 'd:',
-  kana: 'u:',
-};
-
 /**
  * The senses as plain gloss lines, "[noun, m:colloquial] pistol": what Anki's {glossary}, the lookup history and the merged
  * entries use. A sense carries its group's tags (on the group's first sense) and then its own.
  */
 export function plainGlosses(senses: DictSense[]): string[] {
   return senses.map(s => {
-    const tags = [...(s.group ?? []), ...(s.tags ?? [])].map(
-      t => LINE_PREFIX[t.kind] + t.label,
+    const tags = [...(s.group ?? []), ...(s.tags ?? [])].map(t =>
+      tagText(t.kind, t.label),
     );
     const text = s.glosses.join('; ');
     return tags.length ? `[${tags.join(', ')}] ${text}` : text;

@@ -1,7 +1,7 @@
 // Pitch accent: the reading split into morae, drawn with a red line over the high ones and a tick where the pitch drops (a flat
 // word has no tick). The native popup (PopupWindow.Pitch.cs) draws the same; keep the two in step.
 import type { DictPitch } from '../../shared/api.ts';
-import { esc } from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
 
 /** Kana that join the mora before them (ゃゅょ, small vowels) instead of counting as their own. */
 const SMALL = /[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/;
@@ -48,10 +48,10 @@ export function pitchHtml(
       .map((m, i) => {
         const drop = pos > 0 && i === pos - 1 && high[i];
         const cls = `${high[i] ? 'h' : 'l'}${drop ? ' d' : ''}`;
-        return `<span class="pm ${cls}">${esc(m)}</span>`;
+        return `<span class="pm ${cls}">${escapeHtml(m)}</span>`;
       })
       .join('');
-    return `<span class="pat" lang="ja" title="${esc(dicts.join(', '))}: ${pos === 0 ? 'flat (heiban)' : `drops after mora ${pos}`}">${cells}</span>`;
+    return `<span class="pat" lang="ja" title="${escapeHtml(dicts.join(', '))}: ${pos === 0 ? 'flat (heiban)' : `drops after mora ${pos}`}">${cells}</span>`;
   });
   return `<span class="pitch">${items.join('')}</span>`;
 }

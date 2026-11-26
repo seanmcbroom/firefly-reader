@@ -2,19 +2,22 @@
 // Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button.
 // Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
 // dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
-import type {
-  AnkiBackfillPreview,
-  AnkiBackfillProgress,
-  AnkiCardRequest,
-  AnkiConfig,
-  AnkiStatusResponse,
-  DictEntry,
+import {
+  errorMessage,
+  type AnkiBackfillPreview,
+  type AnkiBackfillProgress,
+  type AnkiCardRequest,
+  type AnkiConfig,
+  type AnkiStatusResponse,
+  type DictEntry,
 } from '../../shared/api.ts';
 import {
   furiganaHtml,
   furiganaPlain,
   hasKanji,
 } from '../../shared/furigana.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { parseTag, splitTags } from '../../shared/tags.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
 import {
@@ -27,46 +30,14 @@ const API_VERSION = 6;
 /** How long to wait for AnkiConnect before giving up (Anki may be busy syncing). */
 const ANKI_TIMEOUT_MS = 8000;
 
-export const DEFAULT_ANKI: AnkiConfig = {
-  url: 'http://127.0.0.1:8765',
-  deck: '',
-  model: '',
-  fields: {},
-  tags: ['hotaru'],
-  allowDuplicates: false,
-};
-
-/** An add button is only shown once a deck, a note type and at least one field template are set. */
-export function ankiConfigured(c: AnkiConfig): boolean {
-  return Boolean(
-    c.deck && c.model && Object.values(c.fields).some(t => t.trim()),
-  );
-}
-
-const escapeHtml = (s: string): string =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-/** A gloss like "[v1, vi] to be late" -> tags and text. (Jitendex puts the part of speech in square brackets.) */
-function splitGloss(g: string): { tags: string; text: string } {
-  const m = /^\[([^\]]*)\]\s*(.*)$/s.exec(g);
-  // Drop the kind prefixes plainGlosses() gives misc, field, dialect and kana tags ("u:kana" -> "kana"; dictionary/jitendex.ts).
-  const tags = (m?.[1] ?? '')
-    .split(', ')
-    .map(t => (/^[mfdu]:/.test(t) ? t.slice(2) : t))
-    .join(', ');
-  return m ? { tags, text: m[2] ?? '' } : { tags: '', text: g };
-}
-
-/** The plain numbered glosses: the glossary when the dictionary's own rows can't be read back. */
+/** The plain numbered glosses ("[noun, m:colloquial] pistol" -> <i>(noun, colloquial)</i> pistol): the glossary when the
+ * dictionary's own rows can't be read back. */
 function plainList(glosses: string[]): string {
   return `<ol>${glosses
     .map(g => {
-      const { tags, text } = splitGloss(g);
-      return `<li>${tags ? `<i>(${escapeHtml(tags)})</i> ` : ''}${escapeHtml(text)}</li>`;
+      const { tags, text } = splitTags(g);
+      const labels = tags.map(t => parseTag(t).label).join(', ');
+      return `<li>${labels ? `<i>(${escapeHtml(labels)})</i> ` : ''}${escapeHtml(text)}</li>`;
     })
     .join('')}</ol>`;
 }
@@ -272,7 +243,7 @@ export class Anki {
         connected: false,
         decks: [],
         models: [],
-        error: (e as Error).message,
+        error: errorMessage(e),
       };
     }
   }
@@ -483,7 +454,7 @@ export class Anki {
       p.finished = true;
       return p;
     } catch (e) {
-      p.error = (e as Error).message;
+      p.error = errorMessage(e);
       throw Object.assign(new Error(p.error), { progress: p });
     } finally {
       this.#backfilling = false;

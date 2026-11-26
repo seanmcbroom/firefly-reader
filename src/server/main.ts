@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { errorMessage } from '../shared/api.ts';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
 import { loadConfig, updateConfig } from './config.ts';
@@ -123,7 +124,7 @@ server.listen(config.port, '127.0.0.1', () => {
     try {
       overlay.start();
     } catch (e) {
-      console.error('[overlay] could not start:', (e as Error).message);
+      console.error('[overlay] could not start:', errorMessage(e));
     }
   }
   if (config.openBrowser && !process.argv.includes('--no-browser')) {

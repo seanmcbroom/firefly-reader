@@ -1,5 +1,5 @@
 // Scene description of a video frame, and the Claude API key it uses.
-import type { DescribeRequest } from '../../shared/api.ts';
+import { errorMessage, type DescribeRequest } from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
 import { checkApiKey, describeScene } from './describe.ts';
@@ -22,7 +22,7 @@ export const describeRoutes: Routes = {
     try {
       json(res, 200, await describeScene(body, config.describe, apiKey));
     } catch (e) {
-      const message = (e as Error).message;
+      const message = errorMessage(e);
       console.error('[describe]', message);
       json(res, 500, { error: message });
     }
@@ -46,7 +46,7 @@ export const describeRoutes: Routes = {
     try {
       await checkApiKey(key, config.describe.model);
     } catch (e) {
-      return json(res, 400, { error: (e as Error).message });
+      return json(res, 400, { error: errorMessage(e) });
     }
     apiKey.save(key);
     console.log('[describe] API key saved');

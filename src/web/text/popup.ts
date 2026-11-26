@@ -3,6 +3,7 @@
 // Nested lookups: while the hold-to-read key is down, pointing at Japanese inside a popup opens another popup on top for the
 // word there (as many levels deep as you like). A click inside a popup closes the ones above it; a click outside closes all.
 import {
+  errorMessage,
   isError,
   type AnkiCardRequest,
   type DictEntry,
@@ -11,7 +12,8 @@ import {
   type LookupResponse,
   type PopupWidth,
 } from '../../shared/api.ts';
-import { errorMessage, esc, getJson, ok, postJson } from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { getJson, ok, postJson } from '../lib/util.ts';
 import { entryHtml } from './entry.ts';
 import { blockChars } from './jp-block.ts';
 
@@ -104,7 +106,7 @@ class Layer {
   render(anki: boolean): void {
     const prev = this.back[this.back.length - 1]?.entries[0];
     const back = prev
-      ? `<button class="back" title="Back to ${esc(prev.term)}">← ${esc(prev.term)}</button>`
+      ? `<button class="back" title="Back to ${escapeHtml(prev.term)}">← ${escapeHtml(prev.term)}</button>`
       : '';
     this.el.innerHTML = `<div class="pz">${back}${this.view.entries.map((en, n) => entryHtml(en, n, anki)).join('')}</div>`;
     this.el.scrollTop = 0;

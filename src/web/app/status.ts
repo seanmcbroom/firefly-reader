@@ -1,7 +1,8 @@
 // The status chips in the app bar (text reader, dictionary), refreshed from /api/status; also shows or hides the scene
 // description UI according to whether a Claude API key is set.
 import { DEFAULT_MAX_DIM, type StatusResponse } from '../../shared/api.ts';
-import { ENGINE_LABEL, esc, getJson } from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { ENGINE_LABEL, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 
@@ -13,7 +14,7 @@ const chip = (
   text: string,
   title: string,
 ): string =>
-  `<span class="chip ${state}" title="${esc(title)}"><span class="text">${esc(text)}</span></span>`;
+  `<span class="chip ${state}" title="${escapeHtml(title)}"><span class="text">${escapeHtml(text)}</span></span>`;
 
 export class StatusBar {
   readonly #el: HTMLElement;

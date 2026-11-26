@@ -11,12 +11,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   DEFAULT_MAX_DIM,
+  errorMessage,
   type OcrChar,
   type OcrDevice,
   type OcrLine,
-  type OcrResponse,
 } from '../../shared/api.ts';
-import { CANCELLED, type OcrEngine } from './engine.ts';
+import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
 export const MEIKI_FILES = {
@@ -335,7 +335,7 @@ export class MeikiOcr implements OcrEngine {
         );
         return;
       }
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
       console.error(`[ocr] MeikiOCR: ${this.error}`);
     }
   }
@@ -572,7 +572,7 @@ export class MeikiOcr implements OcrEngine {
             'The GPU stopped responding: MeikiOCR moved to the CPU. Read again.',
         };
       }
-      return { error: (e as Error).message };
+      return { error: errorMessage(e) };
     }
   }
 }

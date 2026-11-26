@@ -2,6 +2,7 @@
 // unlocking the cursor), what the dictionary popup shows, Anki, the Claude API key for scene descriptions, and starting
 // with Windows. A section's status is the chip in its heading; its .note line shows only when something needs doing.
 import {
+  errorMessage,
   isError,
   type AnkiBackfillPreview,
   type AnkiBackfillProgress,
@@ -12,21 +13,13 @@ import {
   type DictSettings,
   type ErrorResponse,
   type OcrSettingsResponse,
-  type OverlaySettingsResponse,
+  type OverlaySettings,
   type PopupWidth,
   type ServerEvent,
   type StartupSettingsResponse,
 } from '../../shared/api.ts';
-import {
-  $,
-  ENGINE_LABEL,
-  errorMessage,
-  esc,
-  flash,
-  getJson,
-  ok,
-  postJson,
-} from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { $, ENGINE_LABEL, flash, getJson, ok, postJson } from '../lib/util.ts';
 import { registerSheet, toggleSheet } from './sheets.ts';
 
 /** Show a heading's status chip: its state's colour, a word or two, and the details as its tooltip. */
@@ -229,14 +222,14 @@ export class SettingsPanel {
           {},
         ),
       );
-      const tags = p.tags.map(t => `<b>${esc(t)}</b>`).join(', ');
+      const tags = p.tags.map(t => `<b>${escapeHtml(t)}</b>`).join(', ');
       if (p.problem) {
-        this.#backfillText.innerHTML = `<span class="warn">${esc(p.problem)}</span>`;
+        this.#backfillText.innerHTML = `<span class="warn">${escapeHtml(p.problem)}</span>`;
         this.#backfillGo.hidden = true;
       } else {
         const skipped = p.notFound + p.readingMismatch + p.unreadable;
         this.#backfillText.innerHTML =
-          `<b>${p.matched}</b> of ${p.notes} notes tagged ${tags} (note type <b>${esc(p.model)}</b>) will get a new glossary` +
+          `<b>${p.matched}</b> of ${p.notes} notes tagged ${tags} (note type <b>${escapeHtml(p.model)}</b>) will get a new glossary` +
           (skipped
             ? `; ${skipped} are left alone (${p.notFound} not in your dictionaries, ${p.readingMismatch} with another reading, ${p.unreadable} with no expression).`
             : '.') +
@@ -317,12 +310,12 @@ export class SettingsPanel {
   }
 
   async #saveOverlay(
-    patch: Partial<Record<keyof OverlaySettingsResponse, unknown>>,
+    patch: Partial<Record<keyof OverlaySettings, unknown>>,
   ): Promise<void> {
     try {
       this.#showOverlay(
         ok(
-          await postJson<OverlaySettingsResponse | ErrorResponse>(
+          await postJson<OverlaySettings | ErrorResponse>(
             '/api/overlay/settings',
             patch,
           ),
@@ -336,14 +329,14 @@ export class SettingsPanel {
   async #refreshOverlay(): Promise<void> {
     try {
       this.#showOverlay(
-        await getJson<OverlaySettingsResponse>('/api/overlay/settings'),
+        await getJson<OverlaySettings>('/api/overlay/settings'),
       );
     } catch {
       /* keep the defaults shown */
     }
   }
 
-  #showOverlay(o: OverlaySettingsResponse): void {
+  #showOverlay(o: OverlaySettings): void {
     this.#freeCursor.value = o.freeCursor;
     this.#readHeight.value = String(o.readHeight);
   }
@@ -573,8 +566,10 @@ export class SettingsPanel {
     const all =
       options.includes(current) || !current ? options : [current, ...options];
     select.innerHTML = [
-      `<option value="">${esc(placeholder)}</option>`,
-      ...all.map(o => `<option value="${esc(o)}">${esc(o)}</option>`),
+      `<option value="">${escapeHtml(placeholder)}</option>`,
+      ...all.map(
+        o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`,
+      ),
     ].join('');
     select.value = current;
   }
@@ -598,8 +593,8 @@ export class SettingsPanel {
     this.#fields.innerHTML = out.fields
       .map(
         f => `
-      <label class="row"><span class="lbl field" title="${esc(f)}">${esc(f)}</span>
-        <input type="text" data-field="${esc(f)}" list="anki-tokens" value="${esc(saved[f] ?? suggest(f))}" placeholder="leave empty to skip" spellcheck="false">
+      <label class="row"><span class="lbl field" title="${escapeHtml(f)}">${escapeHtml(f)}</span>
+        <input type="text" data-field="${escapeHtml(f)}" list="anki-tokens" value="${escapeHtml(saved[f] ?? suggest(f))}" placeholder="leave empty to skip" spellcheck="false">
       </label>`,
       )
       .join('');

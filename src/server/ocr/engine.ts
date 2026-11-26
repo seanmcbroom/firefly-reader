@@ -1,9 +1,12 @@
 // The interface every OCR engine implements (windows.ts, meiki.ts); OcrManager (manager.ts) switches between them.
-import type { OcrResponse } from '../../shared/api.ts';
+import type { ErrorResponse, OcrResult } from '../../shared/api.ts';
 import type { Raster } from './image.ts';
 
 /** The error a read stopped through its AbortSignal answers with (not a failure: the key was released). */
 export const CANCELLED = 'cancelled';
+
+/** What a read gives: the text and its boxes, or why not. */
+export type OcrResponse = OcrResult | ErrorResponse;
 
 /** What the server needs from an OCR engine. Windows' built-in OCR and MeikiOCR both provide it. */
 export interface OcrEngine {

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  DEFAULT_ANKI,
   DEFAULT_DICT_SETTINGS,
   DEFAULT_HOTKEYS,
   type AnkiConfig,
@@ -14,7 +15,6 @@ import {
   type OcrEngineName,
   type ThemeMode,
 } from '../shared/api.ts';
-import { DEFAULT_ANKI } from './anki/anki.ts';
 
 export interface DescribeConfig {
   model: string;

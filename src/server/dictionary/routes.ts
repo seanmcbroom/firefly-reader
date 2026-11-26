@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
+  DICT_NUMBER_RANGES,
   JITENDEX_ID,
+  POPUP_WIDTHS,
+  errorMessage,
   type DictPref,
   type DictSettings,
   type DictUpdateResponse,
@@ -43,14 +46,6 @@ function zipFileName(raw: string): string | null {
   return name.length <= 200 ? name : null;
 }
 
-/** The popup's number settings and their allowed ranges (the page offers a few steps inside them). */
-const NUMBER_SETTINGS = [
-  ['textSize', 50, 200],
-  ['maxHeight', 20, 95],
-  ['entries', 1, 10],
-] as const;
-const POPUP_WIDTHS: PopupWidth[] = ['narrow', 'normal', 'wide'];
-
 const isPref = (p: unknown): p is DictPref =>
   typeof p === 'object' &&
   p !== null &&
@@ -75,7 +70,7 @@ export const dictionaryRoutes: Routes = {
     await pipeline(req, fs.createWriteStream(dest));
     json(res, 202, { id: name });
     dict.add(name).catch((e: unknown) => {
-      console.error(`[dict] failed to add ${name}: ${(e as Error).message}`);
+      console.error(`[dict] failed to add ${name}: ${errorMessage(e)}`);
       fs.rmSync(dest, { force: true }); // don't leave a broken zip to fail again on every start
     });
   },
@@ -88,9 +83,7 @@ export const dictionaryRoutes: Routes = {
     void jitendexDownloadUrl()
       .then(url => dict.download(JITENDEX_ID, url))
       .catch((e: unknown) =>
-        console.error(
-          `[dict] Jitendex download failed: ${(e as Error).message}`,
-        ),
+        console.error(`[dict] Jitendex download failed: ${errorMessage(e)}`),
       );
   },
 
@@ -111,7 +104,7 @@ export const dictionaryRoutes: Routes = {
       latest = await fetchIndex(source.indexUrl);
     } catch (e) {
       return json(res, 502, {
-        error: `Could not check for updates: ${(e as Error).message}`,
+        error: `Could not check for updates: ${errorMessage(e)}`,
       });
     }
     const download = latest.downloadUrl ?? source.downloadUrl;
@@ -130,9 +123,7 @@ export const dictionaryRoutes: Routes = {
       dict
         .download(id, download)
         .catch((e: unknown) =>
-          console.error(
-            `[dict] update of ${id} failed: ${(e as Error).message}`,
-          ),
+          console.error(`[dict] update of ${id} failed: ${errorMessage(e)}`),
         );
     }
   },
@@ -206,7 +197,10 @@ export const dictionaryRoutes: Routes = {
         return json(res, 400, { error: `${key} must be true or false` });
       next[key] = b[key];
     }
-    for (const [key, min, max] of NUMBER_SETTINGS) {
+    for (const [key, [min, max]] of Object.entries(DICT_NUMBER_RANGES) as [
+      keyof typeof DICT_NUMBER_RANGES,
+      readonly [number, number],
+    ][]) {
       const v = b[key];
       if (v === undefined) continue;
       if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {

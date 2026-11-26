@@ -14,14 +14,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type {
-  DictBuild,
-  DictEntry,
-  DictInfo,
-  DictPitch,
-  DictPref,
-  DictsResponse,
-  LookupResponse,
+import {
+  errorMessage,
+  type DictBuild,
+  type DictEntry,
+  type DictInfo,
+  type DictPitch,
+  type DictPref,
+  type DictsResponse,
+  type LookupResponse,
 } from '../../shared/api.ts';
 import { distributeFurigana, hasKanji } from '../../shared/furigana.ts';
 import { downloadFile } from '../download.ts';
@@ -168,7 +169,7 @@ export class Dictionary {
           `[dict] loaded ${id}: ${n} entries in ${Date.now() - t0}ms`,
         );
       } catch (e) {
-        console.error(`[dict] failed to load ${id}: ${(e as Error).message}`);
+        console.error(`[dict] failed to load ${id}: ${errorMessage(e)}`);
       }
     }
     if (this.#off.size) this.onChange?.();
@@ -195,9 +196,7 @@ export class Dictionary {
               `[dict] turned on ${id}: ${n} entries in ${Date.now() - t0}ms`,
             ),
           (e: unknown) =>
-            console.error(
-              `[dict] failed to load ${id}: ${(e as Error).message}`,
-            ),
+            console.error(`[dict] failed to load ${id}: ${errorMessage(e)}`),
         );
       }
     }
@@ -269,7 +268,7 @@ export class Dictionary {
         p.enabled = false;
         this.onPrefs?.(this.prefs());
       } else this.#order = this.#order.filter(o => o.id !== id);
-      this.onChange?.((e as Error).message);
+      this.onChange?.(errorMessage(e));
       throw e;
     }
   }
@@ -290,7 +289,7 @@ export class Dictionary {
       });
     } catch (e) {
       this.#building.delete(id);
-      this.onChange?.(`Could not download ${id}: ${(e as Error).message}`);
+      this.onChange?.(`Could not download ${id}: ${errorMessage(e)}`);
       return;
     }
     this.#building.delete(id);

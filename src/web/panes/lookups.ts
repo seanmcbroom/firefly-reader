@@ -1,11 +1,13 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
-import type {
-  ErrorResponse,
-  LookupItem,
-  ServerEvent,
+import {
+  errorMessage,
+  type ErrorResponse,
+  type LookupItem,
+  type ServerEvent,
 } from '../../shared/api.ts';
+import { escapeHtml } from '../../shared/html.ts';
 import { lookupCount, rubyTerm } from '../lib/count.ts';
-import { $, errorMessage, esc, flash, getJson, ok } from '../lib/util.ts';
+import { $, flash, getJson, ok } from '../lib/util.ts';
 
 type Sort = 'recent' | 'most';
 
@@ -131,10 +133,10 @@ export class LookupList {
         <div class="lookup">
           <div class="lk-head"><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
           <div class="lk-side">
-            <button class="lk-x" data-remove="${esc(r.key)}" title="Remove from history" aria-label="Remove ${esc(r.term)}">✕</button>
+            <button class="lk-x" data-remove="${escapeHtml(r.key)}" title="Remove from history" aria-label="Remove ${escapeHtml(r.term)}">✕</button>
             ${lookupCount(r.count)}
           </div>
-          <div class="lk-gloss">${esc(r.gloss)}</div>
+          <div class="lk-gloss">${escapeHtml(r.gloss)}</div>
           <div class="lk-when">${ago(r.last)}</div>
         </div>`,
           )

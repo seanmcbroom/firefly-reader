@@ -1,13 +1,14 @@
 // Desktop mode: start/stop the overlay helper, and its settings (free cursor, read strip height, the desktop hold key).
 import {
   DESKTOP_KEYS,
-  type OverlaySettingsResponse,
+  errorMessage,
+  type OverlaySettings,
 } from '../../shared/api.ts';
 import { updateConfig, type Config } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
 
-const overlaySettings = (config: Config): OverlaySettingsResponse => ({
+const overlaySettings = (config: Config): OverlaySettings => ({
   freeCursor: config.freeCursor,
   readHeight: config.readHeight,
   desktopKey: config.desktopKey,
@@ -33,7 +34,7 @@ export const overlayRoutes: Routes = {
       if (enabled) overlay.start();
       else overlay.stop();
     } catch (e) {
-      return json(res, 500, { error: (e as Error).message });
+      return json(res, 500, { error: errorMessage(e) });
     }
     json(res, 200, { running: overlay.running });
   },

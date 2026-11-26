@@ -1,5 +1,9 @@
 // Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
-import type { DesktopKey, ServerEvent } from '../shared/api.ts';
+import {
+  errorMessage,
+  type DesktopKey,
+  type ServerEvent,
+} from '../shared/api.ts';
 import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
@@ -10,7 +14,7 @@ import { Capture, DESKTOP_SOURCE } from './capture/capture.ts';
 import { RegionSelector } from './capture/region.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
 import { initTips } from './lib/tip.ts';
-import { $, errorMessage, flash } from './lib/util.ts';
+import { $, flash } from './lib/util.ts';
 import { AboutPanel } from './panels/about.ts';
 import { DictPanel } from './panels/dicts.ts';
 import { Keybinds, prettyCombo, type Action } from './panels/keys.ts';

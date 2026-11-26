@@ -1,8 +1,10 @@
 // Capture-card actions: read the text region (by hand or auto-read) and describe the scene.
-import type {
-  DescribeRequest,
-  DescribeResponse,
-  OcrResponse,
+import {
+  errorMessage,
+  type DescribeRequest,
+  type DescribeResult,
+  type ErrorResponse,
+  type OcrResult,
 } from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
 import {
@@ -12,14 +14,7 @@ import {
 } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import {
-  errorMessage,
-  flash,
-  getJson,
-  ok,
-  postJson,
-  store,
-} from '../lib/util.ts';
+import { flash, getJson, ok, postJson, store } from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
 import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
@@ -118,7 +113,7 @@ export class Reader {
       const png = await canvasToBlob(canvas, 'image/png');
       const t1 = performance.now();
       const out = ok(
-        await getJson<OcrResponse>('/api/ocr', {
+        await getJson<OcrResult | ErrorResponse>('/api/ocr', {
           method: 'POST',
           body: png,
           headers: { 'Content-Type': 'image/png' },
@@ -162,7 +157,9 @@ export class Reader {
         mediaType: 'image/jpeg',
         context: history.lastText,
       };
-      const out = ok(await postJson<DescribeResponse>('/api/describe', body));
+      const out = ok(
+        await postJson<DescribeResult | ErrorResponse>('/api/describe', body),
+      );
       scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
     } catch (e) {
       scene.error(errorMessage(e));

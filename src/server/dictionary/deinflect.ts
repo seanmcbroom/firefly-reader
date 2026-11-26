@@ -6,6 +6,7 @@
 // The search starts with every class allowed, so a rule can apply to the raw text. Candidates are only ever
 // suggestions: Dictionary.lookup keeps one only when an entry with that exact spelling has a matching class
 // (the `rules` field of Yomitan term banks: v1, v5, vs, vk, adj-i), which is what rejects nonsense forms.
+import { hasKanji } from '../../shared/furigana.ts';
 
 const V1 = 1; // ichidan verb (食べる)
 const V5 = 2; // godan verb (書く)
@@ -200,7 +201,6 @@ for (const r of rules) {
   else byLast.set(key, [r]);
 }
 
-const KANJI = /[㐀-鿿豈-﫿々]/;
 const MAX_DEPTH = 6;
 const MAX_CANDIDATES = 300;
 
@@ -221,7 +221,7 @@ interface State extends Candidate {
 export function deinflect(text: string): Candidate[] {
   const out: Candidate[] = [];
   const seen = new Set<string>([`${text}|${ALL}`]);
-  const kanji = KANJI.test(text);
+  const kanji = hasKanji(text);
   let frontier: State[] = [{ text, mask: ALL, reasons: [], depth: 0 }];
   while (frontier.length && out.length < MAX_CANDIDATES) {
     const next: State[] = [];

@@ -87,7 +87,7 @@ class Palette
     /// <summary>
     /// A plain gloss line's tag: its chip colour and label. Part-of-speech tags are bare ("noun"); misc, field, dialect and "kana"
     /// (usually written in kana) tags carry the prefix plainGlosses() gives them ("m:colloquial", "f:food", "d:Kansai", "u:kana").
-    /// Keep in step with parseTag() in src/web/text/pos.ts.
+    /// Keep in step with parseTag() in src/shared/tags.ts.
     /// </summary>
     public static Color TagKind(string tag, out string label)
     {

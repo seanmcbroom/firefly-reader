@@ -1,6 +1,7 @@
 // Furigana for a headword, split around its kana the way Yomitan does (its distributeFurigana): 信ずる/しんずる gives
 // 信(しん)ずる, 海賊/かいぞく gives one ruby over the whole word, お勧め/おすすめ gives お勧(すす)め. A reading that can't
 // be matched unambiguously gets one ruby over the whole word.
+import { rubyHtml } from './html.ts';
 
 /** A run of the headword and the reading above it ('' for kana, which need none). */
 export interface FuriganaSegment {
@@ -113,21 +114,10 @@ export function distributeFurigana(
   );
 }
 
-const escapeHtml = (s: string): string =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** Yomitan's {furigana}: <ruby>信<rt>しん</rt></ruby>ずる */
 export function furiganaHtml(term: string, reading: string): string {
   return distributeFurigana(term, reading)
-    .map(({ text, reading: r }) =>
-      r
-        ? `<ruby>${escapeHtml(text)}<rt>${escapeHtml(r)}</rt></ruby>`
-        : escapeHtml(text),
-    )
+    .map(({ text, reading: r }) => rubyHtml(text, r))
     .join('');
 }
 

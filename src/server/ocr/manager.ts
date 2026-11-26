@@ -2,14 +2,14 @@
 // It looks like an engine itself, so the rest of the server just calls `ocr.recognize(...)`.
 import fs from 'node:fs';
 import path from 'node:path';
-import type {
-  MeikiStatus,
-  OcrDevice,
-  OcrEngineName,
-  OcrResponse,
+import {
+  errorMessage,
+  type MeikiStatus,
+  type OcrDevice,
+  type OcrEngineName,
 } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
-import type { OcrEngine } from './engine.ts';
+import type { OcrEngine, OcrResponse } from './engine.ts';
 import type { Raster } from './image.ts';
 import {
   MEIKI_FILES,
@@ -137,13 +137,13 @@ export class OcrManager implements OcrEngine {
             },
           );
         } catch (e) {
-          throw new Error(`${src.file}: ${(e as Error).message}`);
+          throw new Error(`${src.file}: ${errorMessage(e)}`);
         }
       }
       this.#pct = 100;
       if (this.#engine === 'meiki') this.#meiki.start(); // load them now
     } catch (e) {
-      this.#downloadError = (e as Error).message;
+      this.#downloadError = errorMessage(e);
     } finally {
       this.#downloading = false;
       onChange();

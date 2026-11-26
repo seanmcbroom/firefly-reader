@@ -5,9 +5,8 @@ import {
   DEFAULT_MAX_DIM,
   type OcrChar,
   type OcrLine,
-  type OcrResponse,
 } from '../../shared/api.ts';
-import type { OcrEngine } from './engine.ts';
+import type { OcrEngine, OcrResponse } from './engine.ts';
 import { encodeGrayBmp, isRaster, type Raster } from './image.ts';
 
 interface StatusMessage {

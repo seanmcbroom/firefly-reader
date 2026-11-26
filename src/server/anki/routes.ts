@@ -1,15 +1,16 @@
 // Anki: card settings, AnkiConnect status, and checking / adding cards.
 import type http from 'node:http';
-import type {
-  AnkiBackfillProgress,
-  AnkiCardRequest,
-  AnkiConfig,
-  AnkiSettingsResponse,
+import {
+  ankiConfigured,
+  errorMessage,
+  type AnkiBackfillProgress,
+  type AnkiCardRequest,
+  type AnkiConfig,
+  type AnkiSettingsResponse,
 } from '../../shared/api.ts';
 import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
 import { json, readJson } from '../http/server.ts';
-import { ankiConfigured } from './anki.ts';
 
 const ankiSettings = (config: AnkiConfig): AnkiSettingsResponse => ({
   config,
@@ -24,7 +25,7 @@ async function upstream(
   try {
     json(res, 200, await call());
   } catch (e) {
-    json(res, 502, { error: (e as Error).message });
+    json(res, 502, { error: errorMessage(e) });
   }
 }
 
@@ -102,7 +103,7 @@ export const ankiRoutes: Routes = {
         total: p?.total ?? 0,
         updated: p?.updated ?? 0,
         skipped: p?.skipped ?? 0,
-        error: (e as Error).message,
+        error: errorMessage(e),
       });
     });
     json(res, 202, { started: true });

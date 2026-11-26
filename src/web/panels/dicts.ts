@@ -2,6 +2,7 @@
 // "no dictionary" banner.
 import {
   JITENDEX_ID,
+  errorMessage,
   type DictBuild,
   type DictInfo,
   type DictPref,
@@ -9,15 +10,8 @@ import {
   type DictsResponse,
   type ErrorResponse,
 } from '../../shared/api.ts';
-import {
-  $,
-  errorMessage,
-  esc,
-  flash,
-  getJson,
-  ok,
-  postJson,
-} from '../lib/util.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { $, flash, getJson, ok, postJson } from '../lib/util.ts';
 import { openSheet, registerSheet, toggleSheet } from './sheets.ts';
 
 /** How a dictionary being downloaded or built is named before it is installed. */
@@ -241,8 +235,8 @@ export class DictPanel {
     busy: DictBuild | undefined,
     frozen: boolean,
   ): string {
-    const id = esc(d.id),
-      title = esc(d.title);
+    const id = escapeHtml(d.id),
+      title = escapeHtml(d.title);
     const on = d.enabled || busy !== undefined;
     const toggle =
       `<input type="checkbox" class="dicton" data-toggle="${id}" ${d.enabled ? 'checked' : ''} ${busy ? 'disabled' : ''}` +
@@ -257,10 +251,10 @@ export class DictPanel {
       : `${d.enabled && d.updatable ? `<button class="btn ghost small" data-update="${id}" ${this.#checking.has(d.id) ? 'disabled' : ''} title="Check for a newer revision">${this.#checking.has(d.id) ? 'Checking…' : 'Update'}</button>` : ''}` +
         `<button class="btn ghost small" data-remove="${id}" title="Remove ${title}">Remove</button>`;
     const credits = d.attribution
-      ? `<details class="credits"><summary>Credits</summary><p>${esc(d.attribution)}</p></details>`
+      ? `<details class="credits"><summary>Credits</summary><p>${escapeHtml(d.attribution)}</p></details>`
       : '';
     const size = on
-      ? `${d.entries.toLocaleString()} entries${d.revision && !d.title.includes(d.revision) ? ` · ${esc(d.revision)}` : ''}`
+      ? `${d.entries.toLocaleString()} entries${d.revision && !d.title.includes(d.revision) ? ` · ${escapeHtml(d.revision)}` : ''}`
       : 'off, not loaded';
     return `
       <div class="dictrow item${on ? '' : ' off'}">
@@ -290,11 +284,11 @@ export class DictPanel {
         .filter(b => !installed.has(b.id))
         .map(
           b => `
-        <div class="dictrow"><div class="dictname"><span>${esc(nameOf(b.id))}</span></div><span class="muted">${progress(b)}</span></div>`,
+        <div class="dictrow"><div class="dictname"><span>${escapeHtml(nameOf(b.id))}</span></div><span class="muted">${progress(b)}</span></div>`,
         ),
       ...this.#uploading.map(
         n =>
-          `<div class="dictrow"><div class="dictname"><span>${esc(n)}</span></div><span class="muted">uploading…</span></div>`,
+          `<div class="dictrow"><div class="dictname"><span>${escapeHtml(n)}</span></div><span class="muted">uploading…</span></div>`,
       ),
     ];
     // The default dictionary is offered until it is installed (or on its way).

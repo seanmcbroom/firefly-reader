@@ -3,7 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
-import type { DictBlock, DictForms } from '../../shared/api.ts';
+import {
+  errorMessage,
+  type DictBlock,
+  type DictForms,
+} from '../../shared/api.ts';
 import {
   isNode,
   kids,
@@ -408,6 +412,6 @@ if (!isMainThread && parentPort && job?.zipFile && job.cacheDir) {
       ),
     });
   } catch (e) {
-    port.postMessage({ error: (e as Error).message });
+    port.postMessage({ error: errorMessage(e) });
   }
 }

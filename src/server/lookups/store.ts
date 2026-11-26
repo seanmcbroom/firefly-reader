@@ -2,7 +2,7 @@
 // One small JSON file (data/lookups.json), rewritten shortly after each change; nothing runs while idle.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { LookupItem } from '../../shared/api.ts';
+import { errorMessage, type LookupItem } from '../../shared/api.ts';
 
 /** The same word reported again this soon is hover jitter, not a new lookup. */
 const REPEAT_WINDOW_MS = 3000;
@@ -93,7 +93,7 @@ export class LookupStore {
       fs.mkdirSync(path.dirname(this.#file), { recursive: true });
       fs.writeFileSync(this.#file, JSON.stringify(this.list()));
     } catch (e) {
-      console.error(`[lookups] could not save: ${(e as Error).message}`);
+      console.error(`[lookups] could not save: ${errorMessage(e)}`);
     }
   }
 }
