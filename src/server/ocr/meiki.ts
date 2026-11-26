@@ -4,13 +4,14 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is loaded only when this engine is used (and the server still runs without it). The two models (LGPL-3.0)
+// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The two models (LGPL-3.0)
 // live in models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them
 // from MEIKI_MODELS' addresses if they are missing.
 //
 // A read: the detector finds the text lines on the whole image (#detect), then the recognizer reads every line, in pieces of at
 // most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
   DEFAULT_MAX_DIM,
@@ -133,7 +134,7 @@ async function release({ det, rec }: Sessions): Promise<void> {
 /** ONNX Runtime's errors start with a source path and a failed check; keep the readable part. */
 function shortError(e: unknown): string {
   const line =
-    (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
+    (e instanceof Error ? e.message : String(e)).split(/\r?\n/)[0] ?? '';
   const i = line.indexOf(' was false. ');
   return (i >= 0 ? line.slice(i + 12) : line).slice(0, 200);
 }
@@ -173,19 +174,40 @@ function infer(
   });
 }
 
-let runtime: Promise<OrtModule | null> | null = null;
-/** Is onnxruntime-node installed? (A checkout may lack it.) Only a success is remembered, so installing it later is noticed. */
-export async function meikiRuntime(): Promise<OrtModule | null> {
-  const name = 'onnxruntime-node';
-  runtime ??= import(name)
-    .then(
-      (m: unknown) =>
-        (m as { default?: OrtModule }).default ?? (m as OrtModule),
-    )
-    .catch(() => null);
-  const found = await runtime;
-  if (!found) runtime = null;
-  return found;
+const RUNTIME = 'onnxruntime-node';
+const load = createRequire(import.meta.url);
+let runtime: OrtModule | null = null;
+
+/** Is onnxruntime-node there? (A checkout may lack it.) Found without loading it: it is big, and only MeikiOCR needs it. */
+export function meikiRuntimeInstalled(): boolean {
+  try {
+    load.resolve(RUNTIME);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * onnxruntime-node, loaded when MeikiOCR first starts. With require, not import(): Node keeps a failed import() of a CommonJS
+ * package and answers every later one with the same error until a restart, while a failed require is tried afresh, so a
+ * load that failed once (the native library could not be opened at that moment) can work on the next try. Throws an error
+ * that says why, and logs the full one.
+ */
+function loadRuntime(): OrtModule {
+  if (runtime) return runtime;
+  try {
+    runtime = load(RUNTIME) as OrtModule;
+    return runtime;
+  } catch (e) {
+    console.error(`[ocr] MeikiOCR: could not load ${RUNTIME}:`, e);
+    throw new Error(
+      meikiRuntimeInstalled()
+        ? `Could not load the MeikiOCR runtime: ${shortError(e)}`
+        : 'The MeikiOCR runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout.',
+      { cause: e },
+    );
+  }
 }
 
 /** A rectangle of the source image. */
@@ -277,6 +299,8 @@ export class MeikiOcr implements OcrEngine {
   #device: OcrDevice;
   #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
+  /** The runtime failed to load: the next read tries again (start), instead of failing until a restart. */
+  #retryLoad = false;
 
   constructor(modelDir: string, device: OcrDevice = 'cpu') {
     this.#dir = modelDir;
@@ -374,11 +398,14 @@ export class MeikiOcr implements OcrEngine {
 
   /** Load the models on `device`. A GPU that can't be used (no Direct3D 12 adapter, missing DLL) falls back to the CPU. */
   async #load(device: OcrDevice): Promise<Sessions> {
-    const ort = await meikiRuntime();
-    if (!ort)
-      throw new Error(
-        'onnxruntime-node is not installed. Run "npm install" to add the MeikiOCR runtime.',
-      );
+    this.#retryLoad = false;
+    let ort: OrtModule;
+    try {
+      ort = loadRuntime();
+    } catch (e) {
+      this.#retryLoad = true;
+      throw e;
+    }
     if (device === 'gpu') {
       try {
         return {
@@ -438,6 +465,7 @@ export class MeikiOcr implements OcrEngine {
     image: Buffer | Raster,
     signal?: AbortSignal,
   ): Promise<OcrResponse> {
+    if (this.#retryLoad) this.start(); // the read waits for the new load (it queues after the warm-up)
     const run = this.#queue.then(() => this.#recognize(image, signal));
     this.#queue = run.catch(() => undefined);
     return run;

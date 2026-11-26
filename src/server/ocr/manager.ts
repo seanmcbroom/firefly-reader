@@ -12,7 +12,7 @@ import {
 import { downloadFile } from '../download.ts';
 import type { OcrEngine, OcrResponse } from './engine.ts';
 import type { Raster } from './image.ts';
-import { MEIKI_MODELS, meikiRuntime, type MeikiOcr } from './meiki.ts';
+import { MEIKI_MODELS, meikiRuntimeInstalled, type MeikiOcr } from './meiki.ts';
 
 /** How a download of the MeikiOCR models is going (the `ocr-models` event). */
 type ModelDownload = Pick<MeikiStatus, 'downloading' | 'pct' | 'error'>;
@@ -101,7 +101,7 @@ export class OcrManager implements OcrEngine {
 
   async meikiStatus(): Promise<MeikiStatus> {
     return {
-      runtime: (await meikiRuntime()) !== null,
+      runtime: meikiRuntimeInstalled(),
       installed: this.#meiki.installed,
       ...this.#download(),
     };

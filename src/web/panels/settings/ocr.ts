@@ -117,7 +117,7 @@ export class OcrSection {
     const setup = needsSetup(s);
     this.#meiki.hidden = !setup;
     this.#meikiText.textContent = !m.runtime
-      ? 'MeikiOCR needs the onnxruntime-node package. Run "npm install" in the Hotaru folder, then restart.'
+      ? 'MeikiOCR\'s runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout, then restart.'
       : 'MeikiOCR needs its models, about 31 MB.';
     this.#download.disabled = !m.runtime || m.downloading;
     this.#progress.textContent = m.error ?? (m.downloading ? `${m.pct}%` : '');

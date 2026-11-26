@@ -63,7 +63,14 @@ The default. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerS
 [MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer trained on Japanese game text,
 run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds; horizontal text only.
 
-- **Lazy**: `onnxruntime-node` is imported only when MeikiOCR starts (`meikiRuntime()`); the server runs without it.
+- **Lazy**: `onnxruntime-node` is loaded only when MeikiOCR starts (`loadRuntime()`); the server runs without it, and
+  Settings checks it is there without loading it (`meikiRuntimeInstalled()`: `require.resolve`).
+- **Loaded with `require`, not `import()`**: Node keeps a failed `import()` of a CommonJS package and gives every later one
+  the same error until a restart; a failed `require` is tried afresh. A load that fails (its native library couldn't be
+  opened) logs the full error, shows "Could not load the MeikiOCR runtime: …", and **the next read tries again**
+  (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
+  `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
+  with "not a valid Win32 application".
 - **Models** (`MEIKI_MODELS`, LGPL-3.0, ~31 MB): `models/meiki/detect.onnx` (960×544 input) and `recognize.onnx` (960×32),
   committed and packaged; downloaded from Hugging Face only if missing.
 - **A read**, queued one at a time:
