@@ -144,7 +144,7 @@ export class LookupList {
         </div>`,
           )
           .join('')
-      : '<p class="muted">Words you look up are listed here, with how often.</p>';
+      : '<p class="placeholder">Words you look up are listed here, with how often.</p>';
     this.onCount?.(this.#items.size);
   }
 }

@@ -291,7 +291,7 @@ export class DictPanel {
     this.#list.innerHTML =
       rows.join('') ||
       (this.#offer.hidden
-        ? '<p class="muted">No dictionaries installed.</p>'
+        ? '<p class="placeholder">No dictionaries installed.</p>'
         : '');
     this.#note.hidden = items.length === 0;
 

@@ -52,11 +52,11 @@ export async function api<T>(
   return out as T;
 }
 
-/** A muted placeholder paragraph (trusted HTML). */
-export function muted(html: string): HTMLElement {
+/** The line a pane or list shows while it has nothing else (.placeholder in style.css). */
+export function placeholder(text: string): HTMLElement {
   const p = document.createElement('p');
-  p.className = 'muted';
-  p.innerHTML = html;
+  p.className = 'placeholder';
+  p.textContent = text;
   return p;
 }
 
