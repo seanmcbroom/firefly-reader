@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/mark.svg" width="175" alt=""></p>
+<p align="center"><img src="docs/images/mark.svg" width="175" alt=""></p>
 <h1 align="center">Hotaru Reader</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
@@ -7,8 +7,8 @@ Hotaru Reader (蛍 *hotaru*, "firefly") is a popup dictionary for your whole Win
 https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
 <p align="center">
-  <img src="docs/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
-  <img src="docs/popup-dark.png" width="49%" alt="The same popup in the dark theme">
+  <img src="docs/images/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
+  <img src="docs/images/popup-dark.png" width="49%" alt="The same popup in the dark theme">
 </p>
 <p align="center"><sub>食べたかった is found as 食べる (past ← want to), with example sentences.</sub></p>
 
@@ -78,7 +78,7 @@ On first start, click **Download Jitendex** (about 40 MB). Hotaru lives in the t
 
 Change them under **Hotkeys**.
 
-<p align="center"><img src="docs/app.png" alt="The Hotaru Reader window with the lookup history"></p>
+<p align="center"><img src="docs/images/app.png" alt="The Hotaru Reader window with the lookup history"></p>
 
 <!-- Screenshot (record later): a card Hotaru added, open in Anki.
 <p align="center"><img src="docs/anki.png" alt="A card made with Hotaru, in Anki"></p>
