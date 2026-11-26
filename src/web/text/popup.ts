@@ -50,8 +50,9 @@ const MIN_HEIGHT = 60;
 const SENTENCE_STOPS = '。！？!?';
 /** The first popup's stacking level; each nested one sits one above the popup it came from. */
 const BASE_Z = 10;
-/** Text in a popup that is not looked up: furigana, pitch morae, the forms table's stamps. */
-const NOT_SCANNED = 'rt, .pitch, .fm';
+/** Text in a popup that is not looked up: the headword (it is what the popup shows) and its reading, furigana, pitch morae,
+ * the forms table's stamps. */
+const NOT_SCANNED = '.term, rt, .pitch, .fm';
 /** The blocks a popup's text is read in: a query or a card's sentence never runs from one into the next. */
 const TEXT_BLOCK = 'div, li, td, th, p, summary, figcaption, button';
 /** The CSS highlight (`::highlight(popup-word)` in style.css) over the words nested popups were opened for. */

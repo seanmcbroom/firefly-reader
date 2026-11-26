@@ -385,12 +385,14 @@ partial class PopupWindow : LayeredForm
                 float termY = hasReading ? y + readingH - 4 * u : y;
                 if (draw)
                 {
+                    drawingHeadword = true;
                     if (runs != null) DrawFurigana(g, runs, pad, y, termY, ink, ink2);
                     else
                     {
                         if (hasReading) Txt(g, reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
                         Txt(g, term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
                     }
+                    drawingHeadword = false;
                 }
                 float right = cardW - pad;
                 if (AddEnabled)
