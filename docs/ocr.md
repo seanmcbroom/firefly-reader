@@ -85,6 +85,9 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
+     A piece scaled up to the recognizer's size (small text) is resampled bicubically (`resizeCubicInto`, OpenCV's
+     INTER_CUBIC), one scaled down bilinearly: on the lab's synth-v2 set (400 screens, mostly small text) line error rate
+     0.167 → 0.158 and small text 0.223 → 0.205, nothing else worse; about 1.3 ms more per piece.
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.

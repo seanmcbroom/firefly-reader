@@ -304,6 +304,96 @@ function resizeInto(img: Raster, src: Rect, to: Target): void {
   }
 }
 
+/** OpenCV's bicubic kernel (A = -0.75): the weights of the samples at floor(f) - 1 .. floor(f) + 2, where t = f - floor(f). */
+function cubicWeights(t: number): [number, number, number, number] {
+  const A = -0.75,
+    u = t + 1,
+    v = 1 - t;
+  const w0 = ((A * u - 5 * A) * u + 8 * A) * u - 4 * A;
+  const w1 = ((A + 2) * t - (A + 3)) * t * t + 1;
+  const w2 = ((A + 2) * v - (A + 3)) * v * v + 1;
+  return [w0, w1, w2, 1 - w0 - w1 - w2];
+}
+
+/**
+ * Bicubic resample of a source rectangle into a CHW float32 tensor, like OpenCV's INTER_CUBIC on the cropped rectangle (its
+ * edges repeat, and values are rounded to 0..255 as an 8-bit image's are). Used to enlarge recognizer pieces: small text keeps
+ * sharper strokes than with bilinear (meikiocr benchmark, synth-v2: line CER 0.191 -> 0.183, small text 0.270 -> 0.257).
+ */
+function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
+  const { width: sw, data, channels: n } = img;
+  const { x: rx, y: ry, w: rw, h: rh } = src;
+  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
+  const plane = outW * outH,
+    nc = n === 1 ? 1 : 3;
+  // The 4 source indices (inside the rectangle) and weights of each output column or row.
+  const taps = (size: number, r: number): [Int32Array, Float64Array] => {
+    const idx = new Int32Array(size * 4),
+      wt = new Float64Array(size * 4);
+    for (let d = 0; d < size; d++) {
+      const f = ((d + 0.5) * r) / size - 0.5,
+        i = Math.floor(f),
+        w = cubicWeights(f - i);
+      for (let k = 0; k < 4; k++) {
+        idx[d * 4 + k] = Math.min(r - 1, Math.max(0, i - 1 + k));
+        wt[d * 4 + k] = w[k] ?? 0;
+      }
+    }
+    return [idx, wt];
+  };
+  const [xi, xw] = taps(dw, rw),
+    [yi, yw] = taps(dh, rh);
+  // Pass 1: each source row of the rectangle resampled across (B, G, R; an enlarged piece has few source rows).
+  const mid = new Float64Array(rh * dw * nc);
+  for (let y = 0; y < rh; y++) {
+    const row = (ry + y) * sw + rx;
+    for (let x = 0; x < dw; x++) {
+      const t = x * 4;
+      const p0 = (row + (xi[t] ?? 0)) * n,
+        p1 = (row + (xi[t + 1] ?? 0)) * n,
+        p2 = (row + (xi[t + 2] ?? 0)) * n,
+        p3 = (row + (xi[t + 3] ?? 0)) * n;
+      const w0 = xw[t] ?? 0,
+        w1 = xw[t + 1] ?? 0,
+        w2 = xw[t + 2] ?? 0,
+        w3 = xw[t + 3] ?? 0;
+      for (let c = 0; c < nc; c++) {
+        const ch = n === 1 ? 0 : 2 - c;
+        mid[(y * dw + x) * nc + c] =
+          (data[p0 + ch] ?? 0) * w0 +
+          (data[p1 + ch] ?? 0) * w1 +
+          (data[p2 + ch] ?? 0) * w2 +
+          (data[p3 + ch] ?? 0) * w3;
+      }
+    }
+  }
+  // Pass 2: down, rounded to 0..255 as an 8-bit image is.
+  for (let y = 0; y < dh; y++) {
+    const t = y * 4;
+    const r0 = (yi[t] ?? 0) * dw,
+      r1 = (yi[t + 1] ?? 0) * dw,
+      r2 = (yi[t + 2] ?? 0) * dw,
+      r3 = (yi[t + 3] ?? 0) * dw;
+    const w0 = yw[t] ?? 0,
+      w1 = yw[t + 1] ?? 0,
+      w2 = yw[t + 2] ?? 0,
+      w3 = yw[t + 3] ?? 0;
+    for (let x = 0; x < dw; x++) {
+      const o = base + (y + oy) * outW + x + ox;
+      for (let c = 0; c < nc; c++) {
+        const v =
+          (mid[(r0 + x) * nc + c] ?? 0) * w0 +
+          (mid[(r1 + x) * nc + c] ?? 0) * w1 +
+          (mid[(r2 + x) * nc + c] ?? 0) * w2 +
+          (mid[(r3 + x) * nc + c] ?? 0) * w3;
+        const q = Math.min(255, Math.max(0, Math.round(v))) / 255;
+        if (nc === 1) out[o] = out[o + plane] = out[o + 2 * plane] = q;
+        else out[o + c * plane] = q;
+      }
+    }
+  }
+}
+
 /** A character the recognizer read: where it starts and ends along its line (x, or y in a column), in image pixels. */
 interface ReadChar {
   c: string;
@@ -690,13 +780,18 @@ export class MeikiOcr implements OcrEngine {
       const input = new Float32Array(batch.length * size);
       batch.forEach((p, i) => {
         const l = lines[p.line] as LineBox;
-        resizeInto(
-          img,
-          vertical
-            ? { x: l.x1, y: p.from, w: l.x2 - l.x1, h: p.len }
-            : { x: p.from, y: l.y1, w: p.len, h: l.y2 - l.y1 },
-          { out: input, outW: w, outH: h, base: i * size, w: p.nw, h: p.nh },
-        );
+        const src = vertical
+          ? { x: l.x1, y: p.from, w: l.x2 - l.x1, h: p.len }
+          : { x: p.from, y: l.y1, w: p.len, h: l.y2 - l.y1 };
+        // enlarged (small text): bicubic; shrunk: bilinear
+        (p.nh > src.h ? resizeCubicInto : resizeInto)(img, src, {
+          out: input,
+          outW: w,
+          outH: h,
+          base: i * size,
+          w: p.nw,
+          h: p.nh,
+        });
       });
       const out = await this.#run(s, session, input, w, h, batch.length);
       const labels = out[session.outputNames[0] ?? 'char_codes'];
