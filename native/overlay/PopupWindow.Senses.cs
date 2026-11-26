@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Text;
 
 partial class PopupWindow
@@ -91,9 +90,7 @@ partial class PopupWindow
                     continue;
                 }
                 if (sb.Length > 0) { list.Add(sb.ToString()); sb.Length = 0; }
-                sb.Append(ch);
-                // a wide character is a token of its own, unless closing punctuation follows (handled above on the next round)
-                list.Add(sb.ToString()); sb.Length = 0;
+                list.Add(ch); // a token of its own (closing punctuation after it joins it, above)
                 continue;
             }
             sb.Append(c);
@@ -207,7 +204,7 @@ partial class PopupWindow
     }
 
     /// <summary>A box under a sense: a coloured rule down its left side and the flowed runs beside it. Returns the y below it.</summary>
-    float Box(Graphics g, List<Run> runs, Color rule, float left, float right, float y, float lineH, bool draw)
+    float RuledBox(Graphics g, List<Run> runs, Color rule, float left, float right, float y, float lineH, bool draw)
     {
         float top = y + 2 * u;
         float bottom = Flow(g, runs, left + 9 * u, right, left + 9 * u, top, lineH, draw);
@@ -242,7 +239,7 @@ partial class PopupWindow
                 var line = new List<Run>();
                 object[] own = Dict.Arr(s, "tags");
                 if (own != null) foreach (object t in own) { var tag = t as Dictionary<string, object>; if (tag != null) line.Add(Chip(tag)); }
-                line.Add(new Run(Join(Dict.Arr(s, "glosses"), "; "), fBody, pal.Ink2));
+                line.Add(new Run(Dict.Join(Dict.Arr(s, "glosses"), "; "), fBody, pal.Ink2));
                 y = Flow(g, line, tx, right, tx, y, lineH, draw) + 1 * u;
                 y = PaintExtras(g, s, tx, right, y, small, draw);
             }
@@ -254,19 +251,18 @@ partial class PopupWindow
     /// <summary>The boxes under one sense, in Jitendex's order: explanations, notes, origin, cross-references, examples.</summary>
     float PaintExtras(Graphics g, Dictionary<string, object> s, float left, float right, float y, float small, bool draw)
     {
-        foreach (var info in Dicts(s, "info"))
-            y = Box(g, Label(Dict.Str(info, "label"), pal.BoxInfo, new Run(Dict.Str(info, "text"), fSmall, pal.Ink2)), pal.BoxInfo, left, right, y, small, draw);
+        foreach (var info in Dict.Objects(s, "info"))
+            y = RuledBox(g, Label(Dict.Str(info, "label"), pal.BoxInfo, new Run(Dict.Str(info, "text"), fSmall, pal.Ink2)), pal.BoxInfo, left, right, y, small, draw);
         object[] notes = Dict.Arr(s, "notes");
         if (notes != null)
-            foreach (object o in notes) y = Box(g, Label("Note", pal.BoxNote, new Run(o == null ? "" : o.ToString(), fSmall, pal.Ink2)), pal.BoxNote, left, right, y, small, draw);
-        foreach (var origin in Dicts(s, "origin"))
+            foreach (object o in notes) y = RuledBox(g, Label("Note", pal.BoxNote, new Run(Dict.Text(o), fSmall, pal.Ink2)), pal.BoxNote, left, right, y, small, draw);
+        foreach (var origin in Dict.Objects(s, "origin"))
         {
             var runs = Label("From", pal.BoxOrigin, new Run(Dict.Str(origin, "text"), fSmall, pal.Ink2));
-            object wasei;
-            if (origin.TryGetValue("wasei", out wasei) && wasei is bool && (bool)wasei) runs.Add(Chip("wasei", Palette.TagWasei, Palette.OnTagWasei));
-            y = Box(g, runs, pal.BoxOrigin, left, right, y, small, draw);
+            if (Dict.Bool(origin, "wasei")) runs.Add(Chip("wasei", Palette.TagWasei, Palette.OnTagWasei));
+            y = RuledBox(g, runs, pal.BoxOrigin, left, right, y, small, draw);
         }
-        foreach (var r in Dicts(s, "refs"))
+        foreach (var r in Dict.Objects(s, "refs"))
         {
             bool antonym = Dict.Str(r, "kind") == "antonym";
             Color c = antonym ? pal.BoxAntonym : pal.BoxSee;
@@ -274,17 +270,14 @@ partial class PopupWindow
             var runs = Label(antonym ? "Antonym" : "See also", c, new Run(term, fRef, c) { Link = true, Term = term, Reading = reading });
             if (reading.Length > 0 && reading != term) runs.Add(new Run(" " + reading, fJpSmall, pal.Muted));
             if (gloss.Length > 0) runs.Add(new Run("  " + gloss, fSmall, pal.Muted));
-            y = Box(g, runs, c, left, right, y, Math.Max(small, fRef.GetHeight(g) + 3 * u), draw);
+            y = RuledBox(g, runs, c, left, right, y, Math.Max(small, fRef.GetHeight(g) + 3 * u), draw);
         }
-        foreach (var ex in Dicts(s, "examples"))
+        foreach (var ex in Dict.Objects(s, "examples"))
         {
             // The Japanese with the looked-up word under the highlighter (no furigana here), then the English.
             var ja = new List<Run>();
-            foreach (var run in Dicts(ex, "ja"))
-            {
-                object k;
-                ja.Add(new Run(Dict.Str(run, "t"), fExample, pal.Ink) { Mark = run.TryGetValue("k", out k) && k is bool && (bool)k });
-            }
+            foreach (var run in Dict.Objects(ex, "ja"))
+                ja.Add(new Run(Dict.Str(run, "t"), fExample, pal.Ink) { Mark = Dict.Bool(run, "k") });
             float top = y + 2 * u, x = left + 9 * u;
             float mid = Flow(g, ja, x, right, x, top, fExample.GetHeight(g) + 4 * u, draw);
             float bottom = Flow(g, new List<Run> { new Run(Dict.Str(ex, "en"), fSmall, pal.Muted) }, x, right, x, mid, small, draw);
@@ -298,22 +291,6 @@ partial class PopupWindow
     List<Run> Label(string label, Color c, Run content)
     {
         return new List<Run> { new Run(label + "  ", fSmallItalic, c), content };
-    }
-
-    /// <summary>The objects in an array field (a missing field gives none).</summary>
-    static IEnumerable<Dictionary<string, object>> Dicts(Dictionary<string, object> d, string key)
-    {
-        object[] arr = Dict.Arr(d, key);
-        if (arr == null) yield break;
-        foreach (object o in arr) { var x = o as Dictionary<string, object>; if (x != null) yield return x; }
-    }
-
-    static string Join(object[] arr, string sep)
-    {
-        if (arr == null) return "";
-        var parts = new List<string>();
-        foreach (object o in arr) if (o != null) parts.Add(o.ToString());
-        return string.Join(sep, parts.ToArray());
     }
 
     /// <summary>The mark for a spelling/reading pair in the forms table: its glyph and colour (Jitendex's).</summary>
@@ -346,9 +323,9 @@ partial class PopupWindow
         var label = Chip("forms", Palette.TagPos, Palette.OnTag);
         object[] list = Dict.Arr(f, "list");
         if (list != null && list.Length > 0)
-            return Flow(g, new List<Run> { label, new Run(Join(list, "、"), fBody, pal.Ink2) }, pad, right, pad, y, lineH, draw);
+            return Flow(g, new List<Run> { label, new Run(Dict.Join(list, "、"), fBody, pal.Ink2) }, pad, right, pad, y, lineH, draw);
         object[] kanji = Dict.Arr(f, "kanji");
-        var rows = new List<Dictionary<string, object>>(Dicts(f, "rows"));
+        var rows = new List<Dictionary<string, object>>(Dict.Objects(f, "rows"));
         if (kanji == null || kanji.Length == 0 || rows.Count == 0) return y;
         y = Flow(g, new List<Run> { label }, pad, right, pad, y, 20 * u, draw) + 3 * u;
 
@@ -367,7 +344,7 @@ partial class PopupWindow
         float total = sensesW + readW;
         for (int i = 0; i < kanji.Length; i++)
         {
-            colW[i] = Math.Max(TextW(g, kanji[i] == null ? "" : kanji[i].ToString(), fHead), 18 * u) + 2 * cellPad;
+            colW[i] = Math.Max(TextW(g, Dict.Text(kanji[i]), fHead), 18 * u) + 2 * cellPad;
             total += colW[i];
         }
 
@@ -381,7 +358,7 @@ partial class PopupWindow
                 for (int i = 0; cells != null && i < cells.Length && i < kanji.Length; i++)
                 {
                     string glyph; Color fill, text;
-                    if (!FormMark(cells[i] == null ? "" : cells[i].ToString(), pal, out glyph, out fill, out text)) continue;
+                    if (!FormMark(Dict.Text(cells[i]), pal, out glyph, out fill, out text)) continue;
                     runs.Add(new Run(kanji[i] + " ", fBody, pal.Ink));
                     runs.Add(new Run(glyph, fMark, text) { Fill = fill });
                 }
@@ -400,7 +377,7 @@ partial class PopupWindow
                 float cx = x0 + sensesW + readW;
                 for (int i = 0; i < kanji.Length; i++)
                 {
-                    string k = kanji[i] == null ? "" : kanji[i].ToString();
+                    string k = Dict.Text(kanji[i]);
                     Txt(g, k, fHead, ink, cx + (colW[i] - TextW(g, k, fHead)) / 2, y + (rowH - fHead.GetHeight(g)) / 2, sfLine);
                     cx += colW[i];
                 }
@@ -416,7 +393,7 @@ partial class PopupWindow
                     for (int i = 0; i < kanji.Length; i++)
                     {
                         string glyph; Color fill, text;
-                        if (cells != null && i < cells.Length && FormMark(cells[i] == null ? "" : cells[i].ToString(), pal, out glyph, out fill, out text))
+                        if (cells != null && i < cells.Length && FormMark(Dict.Text(cells[i]), pal, out glyph, out fill, out text))
                         {
                             float s = 18 * u, mx = cx + (colW[i] - s) / 2, my = ry + (rowH - s) / 2;
                             Gfx.FillRounded(g, fill, new RectangleF(mx, my, s, s), 2 * u);
@@ -453,30 +430,23 @@ partial class PopupWindow
     List<Piece> MetaPieces(Graphics g, Dictionary<string, object> en)
     {
         var list = new List<Piece>();
-        foreach (var b in Dicts(en, "badges"))
+        foreach (var b in Dict.Objects(en, "badges"))
         {
             string label = Dict.Str(b, "label");
             if (label == "★") label = "★ common";
             list.Add(new Piece { Text = label, Kind = Dict.Str(b, "cat") == "popular" ? 1 : 0, W = TextW(g, label, fBadge) + 10 * u });
         }
-        string how = Reasons(en);
+        string how = Dict.Join(Dict.Arr(en, "reasons"), " ← ");
         if (how.Length > 0) list.Add(new Piece { Text = how, Kind = 2, W = TextW(g, how, fSmallItalic) });
         object viaObj;
         var via = en.TryGetValue("via", out viaObj) ? viaObj as Dictionary<string, object> : null;
         if (via != null)
         {
-            string tags = Join(Dict.Arr(via, "tags"), ", ");
+            string tags = Dict.Join(Dict.Arr(via, "tags"), ", ");
             string text = "from " + Dict.Str(via, "form") + (tags.Length > 0 ? " · " + tags : "");
             list.Add(new Piece { Text = text, Kind = 2, W = TextW(g, text, fSmallItalic) });
         }
         return list;
-    }
-
-    float PiecesWidth(List<Piece> list)
-    {
-        float w = 0;
-        for (int i = 0; i < list.Count; i++) w += list[i].W + (i == 0 ? 0 : Gap(list[i - 1], list[i]));
-        return w;
     }
 
     float Gap(Piece a, Piece b) { return a.Kind <= 1 && b.Kind <= 1 ? 4 * u : 12 * u; }

@@ -65,7 +65,7 @@ static class Gfx
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine("[overlay] font: " + e.Message);
+            Console.Error.WriteLine("font: " + e.Message); // the server logs it as "[overlay stderr]"
             return null;
         }
     }

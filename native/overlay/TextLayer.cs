@@ -5,6 +5,14 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 
+/// <summary>One recognized character, in pixels of the area that was read; `Line` numbers the OCR line it came from.</summary>
+class Box
+{
+    public string C;
+    public int X, Y, W, H, Line;
+    public Rectangle Rect { get { return new Rectangle(X, Y, W, H); } }
+}
+
 /// <summary>The invisible hover layer over the game's text.</summary>
 class TextLayer : LayeredForm
 {
@@ -13,7 +21,7 @@ class TextLayer : LayeredForm
     public Action<int> OnHover;
     /// <summary>Screen points where hover is ignored (the lookup popup sits over the text, and the mouse has to cross it).</summary>
     public Func<Point, bool> Ignore;
-    /// <summary>True only while the overlay key is held. Boxes are kept while hidden, so the next hold shows them.</summary>
+    /// <summary>True only while the hold key is down. Boxes are kept while hidden, so the next hold shows them.</summary>
     public bool Held;
 
     // The window itself is click-through (WS_EX_TRANSPARENT); hover follows raw mouse input, watched only while boxes are on
@@ -35,7 +43,7 @@ class TextLayer : LayeredForm
         Flat.AddRange(boxes);
         ResetHover();
         Redraw();
-        if (Held) HoverUnderCursor();
+        if (Held) MouseMoved(Cursor.Position); // the mouse may be resting on a box already: no move will announce it
     }
 
     void MouseMoved(Point pt)
@@ -98,12 +106,4 @@ class TextLayer : LayeredForm
     }
 
     void ResetHover() { Hover = -1; HoverLen = 0; lastHit = -1; }
-
-    /// <summary>The mouse may already be resting on a box, and no WM_MOUSEMOVE will announce it.</summary>
-    void HoverUnderCursor()
-    {
-        var p = Cursor.Position;
-        int i = HitTest(p.X - area.X, p.Y - area.Y);
-        if (i >= 0 && i != lastHit) { lastHit = i; if (OnHover != null) OnHover(i); }
-    }
 }

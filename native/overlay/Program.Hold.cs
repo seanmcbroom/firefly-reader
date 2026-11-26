@@ -105,10 +105,8 @@ static partial class Program
 
     static void Toast(string msg)
     {
-        Send("log", "msg", "toast: " + msg);
-        var p = Cursor.Position;
-        var scr = Screen.FromPoint(p).Bounds;
-        popups.Root.ShowToast(msg, new Point(Math.Max(scr.Left, Math.Min(p.X + 16, scr.Right - 380)), Math.Min(p.Y + 24, scr.Bottom - 60)));
+        Log("toast: " + msg);
+        popups.Root.ShowToast(msg, Cursor.Position);
     }
 
     static void HideForCapture()
@@ -144,8 +142,8 @@ static partial class Program
         int seq = ++ocrSeq;
         string file = Path.Combine(Path.GetTempPath(), "hotaru-" + Pid + "-" + seq + ".gray");
         File.WriteAllBytes(file, gray);
-        Send("log", "msg", "read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
-        Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "scale", 1, "seq", seq);
+        Log("read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
+        Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "seq", seq);
     }
 
     /// <summary>Remove frames a server never picked up (it deletes each one it reads), from this or an earlier run.</summary>

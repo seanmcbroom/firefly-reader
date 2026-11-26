@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 
 /// <summary>
-/// The popups, level 0 at the bottom. Holding the read key over a popup's Japanese opens the next level for the word there
+/// The popups, level 0 at the bottom. Holding the hold key over a popup's Japanese opens the next level for the word there
 /// (Program.OnScan). A click outside every popup closes them all; a click inside one closes the ones above it. The windows are
 /// made when first needed and reused. Each is kept just under the one above it (LayeredForm.Below), or a redraw (scrolling,
 /// a hover) would bring it back on top.
@@ -20,8 +20,8 @@ class PopupStack
     public Action<PopupWindow> OnCreated;
     /// <summary>The first popup went away (a click outside, a new read, a toast): so did every nested one.</summary>
     public Action OnRootDismissed;
-    /// <summary>A nested popup went away (its level is passed).</summary>
-    public Action<int> OnLevelDismissed;
+    /// <summary>A nested popup went away.</summary>
+    public Action OnLevelDismissed;
 
     public PopupStack(RawMouse mouse)
     {
@@ -95,7 +95,7 @@ class PopupStack
             var parent = windows[level - 1];
             parent.Below = IntPtr.Zero;
             parent.ClearMark();
-            if (OnLevelDismissed != null) OnLevelDismissed(level);
+            if (OnLevelDismissed != null) OnLevelDismissed();
         }
         else if (OnRootDismissed != null) OnRootDismissed();
     }

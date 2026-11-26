@@ -98,11 +98,13 @@ partial class PopupWindow : LayeredForm
         if (!was && OnPinChanged != null) OnPinChanged();
     }
 
-    void Unpin()
+    /// <summary>Stop being a lookup popup (no more click-off). Returns whether it was one.</summary>
+    bool Unpin()
     {
         bool was = up;
         up = false;
         if (was && OnPinChanged != null) OnPinChanged();
+        return was;
     }
 
     /// <summary>True while a lookup popup is up and this screen point is on it (the hover layer ignores boxes under it).</summary>
@@ -114,10 +116,9 @@ partial class PopupWindow : LayeredForm
     public Action OnDismissed;
 
     /// <summary>Hides the popup and stops watching for clicks.</summary>
-    public new void HideWindow()
+    public override void HideWindow()
     {
-        bool was = Showing;
-        Unpin();
+        bool was = Unpin();
         base.HideWindow();
         if (was && OnDismissed != null) OnDismissed();
     }
@@ -131,11 +132,10 @@ partial class PopupWindow : LayeredForm
     }
 
     // ---- toast ----
+    /// <summary>A short message by the cursor (`at`), kept on its screen. It replaces any popup and goes away by itself.</summary>
     public void ShowToast(string msg, Point at)
     {
-        bool was = Showing;
-        Unpin(); // a toast replaces any popup and goes away by itself
-        if (was && OnDismissed != null) OnDismissed(); // as when a popup is hidden: the free cursor must not stay up
+        if (Unpin() && OnDismissed != null) OnDismissed(); // as when a popup is hidden: the free cursor must not stay up
         pal = Theme.Current();
         float k = Gfx.Ui();
         using (var font = new Font(UiFont, 13 * k, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -153,7 +153,8 @@ partial class PopupWindow : LayeredForm
                 Gfx.DrawRounded(g, pal.Line, new RectangleF(0.5f, 0.5f, box.Width - 1, box.Height - 1), 2 * k);
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 using (var fg = new SolidBrush(pal.ToastFg)) g.DrawString(msg, font, fg, 16 * k, 8 * k, sfLine);
-                Present(bmp, at.X, at.Y);
+                var scr = Screen.FromPoint(at).Bounds;
+                Present(bmp, Math.Max(scr.Left, Math.Min(at.X + 16, scr.Right - w)), Math.Min(at.Y + 24, scr.Bottom - h));
             }
         }
         toastTimer.Stop();
@@ -322,7 +323,7 @@ partial class PopupWindow : LayeredForm
             {
                 float th = Math.Max(24 * u, viewH * (float)viewH / contentH);
                 float ty = shadow + scrollY * (viewH - th - 8 * u) / (contentH - viewH) + 4 * u;
-                using (var b = new SolidBrush(Color.FromArgb(150, pal.Muted))) g.FillRectangle(b, shadow + cardW - 7 * u, ty, 3 * u, th);
+                using (var b = new SolidBrush(pal.Thumb)) g.FillRectangle(b, shadow + cardW - 7 * u, ty, 3 * u, th);
             }
             Present(bmp, cardOrigin.X - shadow, cardOrigin.Y - shadow);
         }
@@ -338,7 +339,8 @@ partial class PopupWindow : LayeredForm
         recording = draw;
         if (draw) textRuns.Clear();
         using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
-        using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1)) using (var penPitch = new Pen(pal.Red, 1.5f * u))        {
+        using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1)) using (var penPitch = new Pen(pal.Red, 1.5f * u))
+        {
             if (BackTo != null)
             {
                 // Reached through a cross-reference: a row back to the word before.
@@ -415,19 +417,15 @@ partial class PopupWindow : LayeredForm
                 // After the headword: its tags (★ common, rarely used form…) and how it was reached (inflections, an old spelling),
                 // on a row of their own under the headword.
                 var pieces = MetaPieces(g, en);
-                float metaW = PiecesWidth(pieces);
                 float metaX = pad + headW + 12 * u;
                 // Pitch accent sits right after the headword on its line when it fits, else on a line of its own below.
                 var pitchPos = PitchPositions(en);
                 var pitchMorae = Morae(reading.Length > 0 ? reading : term);
                 float pitchW = pitchPos.Count > 0 ? PitchWidth(g, pitchMorae, pitchPos.Count) : 0;
                 bool pitchInline = pitchW > 0 && metaX + pitchW <= (hasReading ? right : dictLeft - 12 * u);
-                if (pitchInline)
-                {
-                    if (draw) DrawPitch(g, pitchMorae, pitchPos, metaX, termY + termH - 24 * u + 3 * u, ink, penPitch);
-                }
+                if (pitchInline && draw) DrawPitch(g, pitchMorae, pitchPos, metaX, termY + termH - 24 * u + 3 * u, ink, penPitch);
                 y = termY + termH - (ReadFont != null ? 2 : 6) * u; // a little of the line box's descent (deep in Yu Mincho) is spare
-                if (metaW > 0) y = DrawPieces(g, pieces, pad, pad + inner, pad, y + 4 * u, draw);
+                if (pieces.Count > 0) y = DrawPieces(g, pieces, pad, pad + inner, pad, y + 4 * u, draw);
                 if (pitchW > 0 && !pitchInline)
                 {
                     if (draw) DrawPitch(g, pitchMorae, pitchPos, pad, y + 3 * u, ink, penPitch);
@@ -498,7 +496,7 @@ partial class PopupWindow : LayeredForm
                 if (ls != null)
                     foreach (object lo in ls)
                     {
-                        string line = lo == null ? "" : lo.ToString();
+                        string line = Dict.Text(lo);
                         float h = g.MeasureString(line, fSmall, (int)(inner - 16 * u), sfWrap).Height + 3 * u;
                         lines.Add(line);
                         heights.Add(h);
@@ -535,7 +533,7 @@ partial class PopupWindow : LayeredForm
         float h = 20 * u;
         if (draw)
         {
-            using (var band = new SolidBrush(Color.FromArgb(pal == Palette.Dark ? 24 : 16, pal.Ink))) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
+            using (var band = new SolidBrush(pal.Band)) g.FillRectangle(band, pad - 6 * u, y, inner + 12 * u, h);
             using (var bar = new SolidBrush(pal.Line)) g.FillRectangle(bar, pad - 6 * u, y, 2 * u, h);
             using (var text = new SolidBrush(pal.Ink2)) Txt(g, name, fSmallBold, text, pad + 2 * u, y + 3 * u, sfLine);
         }
@@ -549,7 +547,7 @@ partial class PopupWindow : LayeredForm
         foreach (object o in glosses)
         {
             n++;
-            string gloss = o == null ? "" : o.ToString(), tags = "", text = gloss;
+            string gloss = Dict.Text(o), tags = "", text = gloss;
             if (gloss.StartsWith("["))
             {
                 int close = gloss.IndexOf(']');
@@ -558,24 +556,16 @@ partial class PopupWindow : LayeredForm
             float tx = pad + 24 * u;
             if (tags.Length > 0)
             {
-                // Tag chips in Jitendex's colours (part of speech, misc, field, dialect): flush left with the sense
-                // numbers, filled, white bold labels, wrapping when they run out of room.
-                float cx = pad;
+                // Tag chips in Jitendex's colours (part of speech, misc, field, dialect) on a row of their own, flush left with
+                // the sense numbers.
+                var chips = new List<Run>();
                 foreach (string raw in tags.Split(new string[] { ", " }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     string tag;
                     Color c = Palette.TagKind(raw, out tag);
-                    var tsz = LineSize(g, tag, fTag);
-                    float chipW = tsz.Width + 10 * u;
-                    if (cx > pad && cx + chipW > pad + inner) { cx = pad; y += 20 * u; }
-                    if (draw)
-                    {
-                        Gfx.FillRounded(g, c, new RectangleF(cx, y + 2 * u, chipW, 16 * u), 2 * u);
-                        using (var label = new SolidBrush(Palette.OnTag)) g.DrawString(tag, fTag, label, cx + 5 * u, y + 3 * u, sfLine);
-                    }
-                    cx += chipW + 6 * u;
+                    chips.Add(Chip(tag, c, Palette.OnTag));
                 }
-                y += 20 * u;
+                y = Flow(g, chips, pad, pad + inner, pad, y, 20 * u, draw);
             }
             var size = g.MeasureString(text, fBody, (int)(inner - 24 * u), sfWrap);
             if (draw)
@@ -593,10 +583,12 @@ partial class PopupWindow : LayeredForm
     {
         int state = i < addState.Length ? addState[i] : CanAdd;
         bool hot = state == CanAdd && hover != null && hover.Kind == HitAdd && hover.Entry == i;
-        Color edge = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : pal.Line;
-        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.Page : pal.Ink;
+        // As the page's .anki-add: outlined; filled with --primary under the mouse; green once added; red, on a wash, if it failed.
+        Color edge = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.Primary : pal.Line;
+        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.OnPrimary : pal.Ink;
         var key = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-        Gfx.FillRounded(g, hot ? pal.Ink : pal.Page, key, 2 * u);
+        Gfx.FillRounded(g, hot ? pal.Primary : pal.Page, key, 2 * u);
+        if (state == AddFailed) Gfx.FillRounded(g, pal.RedWash, key, 2 * u);
         Gfx.DrawRounded(g, edge, key, 2 * u);
         using (var pen = new Pen(glyph, Math.Max(1.5f, 1.8f * u)) { StartCap = LineCap.Square, EndCap = LineCap.Square, LineJoin = LineJoin.Miter })
         {
@@ -606,14 +598,5 @@ partial class PopupWindow : LayeredForm
             else if (state == AddFailed) { g.DrawLine(pen, cx - k * 0.6f, cy - k * 0.6f, cx + k * 0.6f, cy + k * 0.6f); g.DrawLine(pen, cx + k * 0.6f, cy - k * 0.6f, cx - k * 0.6f, cy + k * 0.6f); }
             else { g.DrawLine(pen, cx - k, cy, cx + k, cy); g.DrawLine(pen, cx, cy - k, cx, cy + k); }
         }
-    }
-
-    static string Reasons(Dictionary<string, object> e)
-    {
-        object[] reasons = Dict.Arr(e, "reasons");
-        if (reasons == null) return "";
-        var parts = new List<string>();
-        foreach (object o in reasons) parts.Add(o == null ? "" : o.ToString());
-        return string.Join(" ← ", parts.ToArray());
     }
 }

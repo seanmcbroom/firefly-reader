@@ -29,6 +29,9 @@ static class Native
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
     public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+    /// <summary>The parent that makes a window message-only (no window on screen, it only gets messages).</summary>
+    public static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
+    public const int WS_EX_TOOLWINDOW = 0x00000080; // no taskbar button, no Alt+Tab entry
 
     // ---- cursor ----
     [DllImport("user32.dll")] public static extern bool ClipCursor(IntPtr rect);
@@ -39,6 +42,8 @@ static class Native
     // ---- raw mouse and keyboard input (no low-level hooks: Windows waits for those before it moves the pointer) ----
     [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
     [DllImport("user32.dll")] public static extern uint GetRawInputData(IntPtr input, uint command, byte[] data, ref uint size, uint headerSize);
+    public const int WM_INPUT = 0x00FF;
+    public const uint RID_INPUT = 0x10000003, RIDEV_INPUTSINK = 0x100, RIDEV_REMOVE = 0x1;
 
     // ---- layered windows (GDI) ----
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);

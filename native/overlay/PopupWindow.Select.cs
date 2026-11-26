@@ -2,7 +2,7 @@
 // Txt(), which records it (its text and where it sits, in content coordinates). Dragging picks a caret in a recorded string at
 // each end, in drawing order (top to bottom, left to right); the span between is highlighted and copied on release. The window
 // never takes focus, so Ctrl+C can't reach it: releasing the button copies, as a terminal does.
-// The same records serve nested lookups: while the read key is down, the Japanese character under the mouse and the text after
+// The same records serve nested lookups: while the hold key is down, the Japanese character under the mouse and the text after
 // it are looked up (OnScan), and the word a nested popup shows is painted under the highlighter here (MarkScanned).
 using System;
 using System.Collections.Generic;
@@ -191,10 +191,7 @@ partial class PopupWindow
     static bool IsCjk(char c) { return c >= 0x3000 && c <= 0x9fff || c >= 0xff00 && c <= 0xffef; }
 
     // ---- nested lookups ----
-    /// <summary>Text looked up from the character pointed at: as much as the page's popup asks for.</summary>
-    const int MaxQuery = 16;
-    const string Stops = "\u3002\uFF01\uFF1F!?";
-    /// <summary>True while the read key is down: pointing at Japanese in this popup looks the word there up.</summary>
+    /// <summary>True while the hold key is down: pointing at Japanese in this popup looks the word there up.</summary>
     public Func<bool> Scanning;
     /// <summary>
     /// Raised with this popup, the text from the character pointed at on, that character's bounds on screen, the sentence around
@@ -259,10 +256,10 @@ partial class PopupWindow
         // The text: this run from the character on, then the runs that carry its line on.
         var q = new StringBuilder();
         scanned.Clear();
-        for (int r = run, from = ch; r >= 0 && q.Length < MaxQuery; r = NextOnLine(r), from = 0)
+        for (int r = run, from = ch; r >= 0 && q.Length < Sentence.MaxQuery; r = NextOnLine(r), from = 0)
         {
             string t = textRuns[r].Text;
-            int to = Math.Min(t.Length, from + MaxQuery - q.Length);
+            int to = Math.Min(t.Length, from + Sentence.MaxQuery - q.Length);
             q.Append(t, from, to - from);
             scanned.Add(new int[] { r, from, to });
         }
@@ -277,15 +274,13 @@ partial class PopupWindow
             if (r == run) at = para.Length + ch;
             para.Append(textRuns[r].Text);
         }
-        string text = para.ToString();
-        int s0 = 0, e0 = text.Length;
-        for (int k = at - 1; k >= 0; k--) if (Stops.IndexOf(text[k]) >= 0) { s0 = k + 1; break; }
-        for (int k = at; k < text.Length; k++) if (Stops.IndexOf(text[k]) >= 0) { e0 = k + 1; break; }
+        int start;
+        string sentence = Sentence.Cut(para.ToString(), at, at, out start);
 
         RectangleF c = Chars(textRuns[run])[ch];
         var onScreen = new Rectangle(cardOrigin.X + (int)c.X, cardOrigin.Y + (int)c.Y - scrollY,
             Math.Max(1, (int)Math.Ceiling(c.Width)), Math.Max(1, (int)Math.Ceiling(c.Height)));
-        OnScan(this, q.ToString(), onScreen, text.Substring(s0, e0 - s0), at - s0);
+        OnScan(this, q.ToString(), onScreen, sentence, start);
     }
 
     /// <summary>The Japanese character exactly under a point (content coordinates), not merely the nearest one.</summary>

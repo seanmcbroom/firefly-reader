@@ -227,13 +227,12 @@ export class Overlay {
     }
     this.#send({
       type: 'boxes',
-      scale: m.scale,
       seq: m.seq,
       lines: out.boxes.map(l => ({ chars: l.chars })),
     });
   }
 
-  /** A word under the cursor, or (`exact`) a click on a cross-reference in the popup; `ref` is echoed back for the latter. */
+  /** A word under the cursor, or (`exact`) a click on a cross-reference in a popup. */
   #lookup(m: Msg): void {
     const { dict, config } = this.#deps;
     const res = popupEntries(dict, config.dictionary, {
@@ -247,7 +246,6 @@ export class Overlay {
       id: m.id,
       length: res.length,
       entries: res.entries,
-      ...(m.ref ? { ref: true } : {}),
     });
   }
 
