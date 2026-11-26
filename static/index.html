@@ -5,7 +5,7 @@
   <title>Hotaru Reader</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
-    // Apply a saved Light / Dark choice before first paint (Auto = no attribute, the stylesheet follows the system).
+    // Apply the saved theme before first paint (Auto = no attribute: the stylesheet follows the system's light or dark).
     try { var t = JSON.parse(localStorage.getItem('theme')); if (t === 'light' || t === 'cocoa' || t === 'dark' || t === 'hanami') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
     // In the launcher's own window (WebView2, no title bar) the app bar is the title bar: see .own-window in style.css.
     if (window.chrome && window.chrome.webview) document.documentElement.classList.add('own-window');
@@ -122,7 +122,12 @@
     </aside>
   </main>
 
-  <div id="keys-panel" class="sheet" hidden></div>
+  <div id="keys-panel" class="sheet" hidden>
+    <div class="sheet-title">Hotkeys</div>
+    <div id="keys-rows"></div>
+    <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels; Backspace turns the desktop key off.</span>
+      <button data-reset class="btn secondary small">Reset all</button></div>
+  </div>
   <div id="dict-panel" class="sheet" hidden>
     <div class="sheet-title">Dictionaries</div>
     <div id="dict-offer" hidden>
@@ -191,12 +196,12 @@
         </div>
       </div>
     </section>
-    <section class="setting">
+    <section id="popup-settings" class="setting">
       <header><h3>Dictionary popup</h3></header>
       <div class="form">
         <div class="row">
           <span class="lbl"><label for="popup-size">Text size</label><button type="button" class="tip" aria-label="About text size" data-tip="Scales the whole popup, on the desktop and in this window.">?</button></span>
-          <select id="popup-size">
+          <select id="popup-size" data-setting="textSize">
             <option value="80">80%</option>
             <option value="90">90%</option>
             <option value="100">100%</option>
@@ -207,7 +212,7 @@
         </div>
         <div class="row">
           <label class="lbl" for="popup-width">Width</label>
-          <select id="popup-width">
+          <select id="popup-width" data-setting="width">
             <option value="narrow">Narrow</option>
             <option value="normal">Normal</option>
             <option value="wide">Wide</option>
@@ -215,7 +220,7 @@
         </div>
         <div class="row">
           <span class="lbl"><label for="popup-height">Height</label><button type="button" class="tip" aria-label="About the height" data-tip="How much of the screen the popup takes before it scrolls.">?</button></span>
-          <select id="popup-height">
+          <select id="popup-height" data-setting="maxHeight">
             <option value="40">40% of the screen</option>
             <option value="60">60% of the screen</option>
             <option value="80">80% of the screen</option>
@@ -223,7 +228,7 @@
         </div>
         <div class="row">
           <span class="lbl"><label for="popup-entries">Words</label><button type="button" class="tip" aria-label="About the number of words" data-tip="How many words a lookup lists at most. On the desktop, a word found in several dictionaries counts once.">?</button></span>
-          <select id="popup-entries">
+          <select id="popup-entries" data-setting="entries">
             <option value="3">Up to 3</option>
             <option value="5">Up to 5</option>
             <option value="10">Up to 10</option>
@@ -232,10 +237,10 @@
         <div class="row top">
           <span class="lbl">Show<button type="button" class="tip" aria-label="About these parts" data-tip="Parts of entries. Turn them off for a shorter popup. Pitch accent needs a pitch dictionary in Dictionaries.">?</button></span>
           <div class="checks" role="group" aria-label="Show in the popup">
-            <label class="check"><input id="dict-examples" type="checkbox" checked> Example sentences</label>
-            <label class="check"><input id="dict-forms" type="checkbox" checked> Other spellings and readings</label>
-            <label class="check"><input id="dict-furigana" type="checkbox" checked> Furigana over kanji</label>
-            <label class="check"><input id="dict-pitch" type="checkbox" checked> Pitch accent</label>
+            <label class="check"><input type="checkbox" data-setting="examples" checked> Example sentences</label>
+            <label class="check"><input type="checkbox" data-setting="forms" checked> Other spellings and readings</label>
+            <label class="check"><input type="checkbox" data-setting="furigana" checked> Furigana over kanji</label>
+            <label class="check"><input type="checkbox" data-setting="pitch" checked> Pitch accent</label>
           </div>
         </div>
       </div>

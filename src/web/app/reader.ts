@@ -3,18 +3,18 @@ import {
   errorMessage,
   type DescribeRequest,
   type DescribeResult,
-  type ErrorResponse,
   type OcrResult,
 } from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
 import {
   DESKTOP_SOURCE,
   canvasToBlob,
+  jpegBase64,
   type Capture,
 } from '../capture/capture.ts';
 import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
-import { flash, getJson, ok, postJson, store } from '../lib/util.ts';
+import { api, flash, store } from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
 import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
@@ -37,7 +37,7 @@ const AUTO_KEY = 'autoOcr:camera';
 export const MARK_REGION_FULLSCREEN =
   'Mark the text region first (leave fullscreen with Esc)';
 
-const inFullscreen = (): boolean => document.body.classList.contains('fs');
+const inFullscreen = (): boolean => document.fullscreenElement !== null;
 
 export interface ReaderDeps {
   video: HTMLVideoElement;
@@ -78,9 +78,7 @@ export class Reader {
     // Card screenshots exist for text read from the video (not for old lines in the Lines pane).
     popup.screenshot = block =>
       block.closest('#video-text') && this.#lastFrame
-        ? this.#lastFrame
-            .toDataURL('image/jpeg', CARD_JPEG_QUALITY)
-            .split(',')[1]
+        ? jpegBase64(this.#lastFrame, CARD_JPEG_QUALITY)
         : undefined;
   }
 
@@ -112,13 +110,7 @@ export class Reader {
         this.#lastFrame = capture.grab({ maxLong: CARD_FRAME_LONG }); // the card screenshot: the frame the text was read from
       const png = await canvasToBlob(canvas, 'image/png');
       const t1 = performance.now();
-      const out = ok(
-        await getJson<OcrResult | ErrorResponse>('/api/ocr', {
-          method: 'POST',
-          body: png,
-          headers: { 'Content-Type': 'image/png' },
-        }),
-      );
+      const out = await api<OcrResult>('/api/ocr', { body: png });
       const t2 = performance.now();
       // The text moved on (or the region changed) while we were reading: drop this result, the next settle reads again.
       if (
@@ -149,17 +141,15 @@ export class Reader {
     buttons.describe.disabled = true;
     scene.loading();
     try {
-      const dataUrl = capture
-        .grab({ maxLong: DESCRIBE_LONG })
-        .toDataURL('image/jpeg', DESCRIBE_JPEG_QUALITY);
       const body: DescribeRequest = {
-        image: dataUrl.split(',')[1] ?? '',
+        image: jpegBase64(
+          capture.grab({ maxLong: DESCRIBE_LONG }),
+          DESCRIBE_JPEG_QUALITY,
+        ),
         mediaType: 'image/jpeg',
         context: history.lastText,
       };
-      const out = ok(
-        await postJson<DescribeResult | ErrorResponse>('/api/describe', body),
-      );
+      const out = await api<DescribeResult>('/api/describe', { json: body });
       scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
     } catch (e) {
       scene.error(errorMessage(e));
@@ -169,7 +159,7 @@ export class Reader {
     }
   }
 
-  /** Auto OCR runs only for a capture card; the desktop overlay has its own. */
+  /** Auto-read follows the saved choice, for a capture card only (Desktop mode has none). */
   syncAuto(): void {
     const { capture, buttons } = this.#d;
     buttons.auto.classList.toggle('on', this.#autoPref);

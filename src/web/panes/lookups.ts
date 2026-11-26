@@ -1,18 +1,24 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
 import {
   errorMessage,
-  type ErrorResponse,
   type LookupItem,
+  type LookupsResponse,
   type ServerEvent,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { lookupCount, rubyTerm } from '../lib/count.ts';
-import { $, flash, getJson, ok } from '../lib/util.ts';
+import { $, api, flash } from '../lib/util.ts';
+import { rubyTerm } from '../text/entry.ts';
 
 type Sort = 'recent' | 'most';
 
 /** "Clear all" waits this long for the confirming second click. */
 const CONFIRM_MS = 4000;
+
+/** "3×", with "Looked up 3 times" for screen readers and as its tooltip. */
+function lookupCount(n: number): string {
+  const label = `Looked up ${n} ${n === 1 ? 'time' : 'times'}`;
+  return `<span class="times" title="${label}" aria-label="${label}">${n}×</span>`;
+}
 
 function ago(t: number): string {
   const s = Math.max(0, (Date.now() - t) / 1000);
@@ -56,7 +62,7 @@ export class LookupList {
 
   async load(): Promise<void> {
     try {
-      const { items } = await getJson<{ items: LookupItem[] }>('/api/lookups');
+      const { items } = await api<LookupsResponse>('/api/lookups');
       this.#items.clear();
       for (const it of items) this.#items.set(it.key, it);
       this.#render();
@@ -65,15 +71,14 @@ export class LookupList {
     }
   }
 
-  /** Apply a server event; returns true when it concerned the lookup list. */
-  apply(ev: ServerEvent): boolean {
+  /** A word counted, or words removed (in this window or another). */
+  apply(
+    ev: Extract<ServerEvent, { type: 'lookup' | 'lookups-removed' }>,
+  ): void {
     if (ev.type === 'lookup') this.#items.set(ev.item.key, ev.item);
-    else if (ev.type === 'lookups-removed') {
-      if (ev.key) this.#items.delete(ev.key);
-      else this.#items.clear();
-    } else return false;
+    else if (ev.key) this.#items.delete(ev.key);
+    else this.#items.clear();
     this.#render();
-    return true;
   }
 
   /** Redraw (the relative times go stale while the tab is hidden). */
@@ -83,11 +88,11 @@ export class LookupList {
 
   async #remove(key: string): Promise<void> {
     try {
-      ok(
-        await getJson<object | ErrorResponse>(
-          `/api/lookups?key=${encodeURIComponent(key)}`,
-          { method: 'DELETE' },
-        ),
+      await api<LookupsResponse>(
+        `/api/lookups?key=${encodeURIComponent(key)}`,
+        {
+          method: 'DELETE',
+        },
       );
     } catch (e) {
       flash(`Could not remove: ${errorMessage(e)}`, true);
@@ -103,11 +108,9 @@ export class LookupList {
       return;
     }
     this.#disarm();
-    getJson<object | ErrorResponse>('/api/lookups', { method: 'DELETE' })
-      .then(ok)
-      .catch((e: unknown) =>
-        flash(`Could not clear: ${errorMessage(e)}`, true),
-      );
+    api<LookupsResponse>('/api/lookups', { method: 'DELETE' }).catch(
+      (e: unknown) => flash(`Could not clear: ${errorMessage(e)}`, true),
+    );
   }
 
   #disarm(): void {
@@ -131,7 +134,7 @@ export class LookupList {
           .map(
             r => `
         <div class="lookup">
-          <div class="lk-head"><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
+          <div><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
           <div class="lk-side">
             <button class="lk-x" data-remove="${escapeHtml(r.key)}" title="Remove from history" aria-label="Remove ${escapeHtml(r.term)}">✕</button>
             ${lookupCount(r.count)}

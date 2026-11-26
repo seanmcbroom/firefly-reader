@@ -8,6 +8,9 @@ export type Tab = 'lines' | 'lookups';
 const TAB_KEY = 'tab';
 
 export class Tabs {
+  /** Desktop mode is on (Sources sets it): a tab shown then is not remembered for camera mode. */
+  desktop = false;
+
   readonly #lookups: LookupList;
   readonly #tabs = document.querySelectorAll<HTMLElement>('.tab');
   readonly #badge = $('#lookup-count');
@@ -25,10 +28,6 @@ export class Tabs {
           : null;
       if (t) this.show(t.dataset.tab === 'lookups' ? 'lookups' : 'lines');
     });
-    lookups.onCount = n => {
-      this.#badge.textContent = String(n);
-      this.#badge.hidden = n === 0;
-    };
   }
 
   /** The tab camera mode last showed. */
@@ -36,8 +35,14 @@ export class Tabs {
     return this.#cameraTab;
   }
 
+  /** The number on the Lookups tab: how many different words are in the history. */
+  setCount(n: number): void {
+    this.#badge.textContent = String(n);
+    this.#badge.hidden = n === 0;
+  }
+
   show(tab: Tab): void {
-    if (!document.body.classList.contains('desktop-mode')) {
+    if (!this.desktop) {
       this.#cameraTab = tab;
       store.set(TAB_KEY, tab);
     }

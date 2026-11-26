@@ -16,11 +16,15 @@ import type {
 } from '../../shared/api.ts';
 import { escapeHtml, rubyHtml } from '../../shared/html.ts';
 import { parseTag, splitTags } from '../../shared/tags.ts';
-import { rubyTerm } from '../lib/count.ts';
 import { pitchHtml } from './pitch.ts';
 
+/** The inside of a <ruby>: the word, with its reading as furigana when it differs from the word. */
+export function rubyTerm(term: string, reading: string): string {
+  return `${escapeHtml(term)}${reading && reading !== term ? `<rt>${escapeHtml(reading)}</rt>` : ''}`;
+}
+
 /** Sense numbers as Jitendex writes them: ① to ⑳, then (21), (22)… */
-export function senseNumber(n: number): string {
+function senseNumber(n: number): string {
   return n >= 1 && n <= 20 ? String.fromCodePoint(0x245f + n) : `(${n})`;
 }
 
@@ -143,13 +147,8 @@ function badge(b: DictBadge): string {
 const block = (b: DictBlock): string =>
   `<details class="blk"><summary>${escapeHtml(b.summary)}</summary><div class="blk-body">${b.lines.map(l => `<p>${escapeHtml(l)}</p>`).join('')}</div></details>`;
 
-/** The senses (and forms) of an entry or of one dictionary's section of it. */
-function body(part: {
-  glosses: string[];
-  senses?: DictSense[];
-  blocks?: DictBlock[];
-  forms?: DictForms;
-}): string {
+/** The senses, drop-downs and forms of an entry. (The page shows each dictionary's entry on its own: only the native popup merges them into sections.) */
+function body(part: DictEntry): string {
   const senses = part.senses
     ? part.senses.map((s, i) => richSense(s, i + 1))
     : part.glosses.map((g, i) => plainSense(g, i + 1));

@@ -1,17 +1,16 @@
-// Rebindable hotkeys: loaded from / saved to the server (config.json), editable from the Keys panel. The desktop hold key (Shift
-// or Ctrl held alone, saved with the Desktop mode settings) and the apps it ignores sit right under the hold-to-read key, so
-// the two hold keys are seen together.
+// The Hotkeys sheet: rebindable hotkeys, saved in config.json. The desktop hold key (Shift or Ctrl held alone, saved with the
+// Desktop mode settings) and the programs it ignores sit right under the hold-to-read key, so the two hold keys are seen
+// together. Also keeps every keycap on the page (kbd[data-key], kbd[data-desktop-key]) showing the current keys.
 import {
   DEFAULT_HOTKEYS,
   errorMessage,
   type DesktopKey,
-  type ErrorResponse,
   type Hotkeys,
   type OverlaySettings,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { flash, getJson, ok, postJson } from '../lib/util.ts';
-import { registerSheet, toggleSheet } from './sheets.ts';
+import { $, api, flash } from '../lib/util.ts';
+import { registerSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
 
@@ -25,6 +24,13 @@ const LABELS: Record<Action, string> = {
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;
 
+/** The keys (KeyboardEvent.code) each desktop hold key is. */
+export const DESKTOP_KEY_CODES: Record<DesktopKey, RegExp | null> = {
+  off: null,
+  shift: /^Shift(Left|Right)$/,
+  ctrl: /^Control(Left|Right)$/,
+};
+
 /** The desktop hold key as it reads on its keycap. */
 const DESKTOP_LABEL: Record<DesktopKey, string> = {
   off: 'Off',
@@ -34,8 +40,8 @@ const DESKTOP_LABEL: Record<DesktopKey, string> = {
 
 /** The desktop hold key a keydown picks while that row listens: Shift or Ctrl, Backspace or Delete for off. */
 function desktopKeyOf(code: string): DesktopKey | null {
-  if (/^Shift(Left|Right)$/.test(code)) return 'shift';
-  if (/^Control(Left|Right)$/.test(code)) return 'ctrl';
+  if (DESKTOP_KEY_CODES.shift?.test(code)) return 'shift';
+  if (DESKTOP_KEY_CODES.ctrl?.test(code)) return 'ctrl';
   if (code === 'Backspace' || code === 'Delete') return 'off';
   return null;
 }
@@ -62,7 +68,7 @@ const KEY_SYMBOLS: Record<string, string> = {
 };
 
 /** How a stored combo reads on a keycap: "Alt+Backquote" -> "Alt+`". */
-export function prettyCombo(combo: string): string {
+function prettyCombo(combo: string): string {
   const parts = combo.split('+');
   const last = parts.pop() ?? '';
   return [...parts, KEY_SYMBOLS[last] ?? last].join('+');
@@ -83,23 +89,23 @@ function comboOf(e: KeyboardEvent): string | null {
 
 export class Keybinds {
   binds: Hotkeys = { ...DEFAULT_HOTKEYS };
-  /** The desktop hold key (Settings is Desktop mode's; the page treats it as a hold key too). */
+  /** The desktop hold key. It is Desktop mode's, but the page treats it as a hold key too (app/hotkeys.ts). */
   desktop: DesktopKey = 'off';
-  /** Called after bindings load or change, so labels can re-render. */
-  onChange: (() => void) | null = null;
 
-  readonly #panel: HTMLElement;
+  readonly #rows = $('#keys-rows');
   #listening: Action | 'desktop' | null = null;
   /** The programs the desktop key does nothing in ("game.exe"). */
   #ignore: string[] = [];
 
-  constructor(panel: HTMLElement, opener: HTMLElement) {
-    this.#panel = panel;
-    // Closing mid-rebind must stop listening, or match() would ignore every hotkey.
-    registerSheet(panel, opener, () => {
-      this.#listening = null;
+  constructor() {
+    const panel = $('#keys-panel');
+    registerSheet(panel, $('#btn-keys'), {
+      onOpen: () => this.#render(),
+      // Closing mid-rebind must stop listening, or match() would ignore every hotkey.
+      onClose: () => {
+        this.#listening = null;
+      },
     });
-    opener.addEventListener('click', () => this.toggle());
     panel.addEventListener('click', e => {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
@@ -124,20 +130,12 @@ export class Keybinds {
 
   async load(): Promise<void> {
     try {
-      this.binds = await getJson<Hotkeys>('/api/hotkeys');
-      this.#showDesktop(
-        await getJson<OverlaySettings>('/api/overlay/settings'),
-      );
+      this.binds = await api<Hotkeys>('/api/hotkeys');
+      this.#showDesktop(await api<OverlaySettings>('/api/overlay/settings'));
     } catch (e) {
       flash(`Could not load hotkeys: ${errorMessage(e)}`, true);
     }
-    this.#render();
-    this.onChange?.();
-  }
-
-  /** The desktop hold key as it reads on a keycap ("Shift"), or null when it is off. */
-  get desktopLabel(): string | null {
-    return this.desktop === 'off' ? null : DESKTOP_LABEL[this.desktop];
+    this.#changed();
   }
 
   /** Which action (if any) a keydown triggers. */
@@ -149,10 +147,6 @@ export class Keybinds {
         a => this.binds[a] === combo,
       ) ?? null
     );
-  }
-
-  toggle(): void {
-    if (toggleSheet(this.#panel)) this.#render();
   }
 
   #onBindKey(e: KeyboardEvent): void {
@@ -177,38 +171,42 @@ export class Keybinds {
 
   async #save(next: Hotkeys): Promise<void> {
     try {
-      this.binds = ok(
-        await postJson<Hotkeys | ErrorResponse>('/api/hotkeys', next),
-      );
+      this.binds = await api<Hotkeys>('/api/hotkeys', { json: next });
     } catch (e) {
       flash(errorMessage(e), true); // e.g. "Each action needs a different key."
     }
-    this.#render();
-    this.onChange?.();
+    this.#changed();
   }
 
-  async #saveDesktop(
-    patch: Partial<Record<keyof OverlaySettings, unknown>>,
-  ): Promise<void> {
+  async #saveDesktop(patch: Partial<OverlaySettings>): Promise<void> {
     try {
       this.#showDesktop(
-        ok(
-          await postJson<OverlaySettings | ErrorResponse>(
-            '/api/overlay/settings',
-            patch,
-          ),
-        ),
+        await api<OverlaySettings>('/api/overlay/settings', { json: patch }),
       );
     } catch (e) {
       flash(`Could not save: ${errorMessage(e)}`, true);
     }
-    this.#render();
-    this.onChange?.();
+    this.#changed();
   }
 
   #showDesktop(o: OverlaySettings): void {
     this.desktop = o.desktopKey;
     this.#ignore = o.desktopKeyIgnore;
+  }
+
+  /** The keys changed: redraw the sheet and every keycap on the page. */
+  #changed(): void {
+    this.#render();
+    document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach(k => {
+      k.textContent = prettyCombo(this.binds[k.dataset.key as Action]);
+    });
+    const desktop = this.desktop === 'off' ? '' : DESKTOP_LABEL[this.desktop];
+    document
+      .querySelectorAll<HTMLElement>('kbd[data-desktop-key]')
+      .forEach(k => {
+        k.textContent = desktop;
+        k.hidden = !desktop;
+      });
   }
 
   /** The desktop hold key's row, and (when it is on) the programs it ignores. */
@@ -230,15 +228,14 @@ export class Keybinds {
   }
 
   #render(): void {
-    const rows = (Object.keys(LABELS) as Action[]).map(
-      a => `
+    this.#rows.innerHTML = (Object.keys(LABELS) as Action[])
+      .map(
+        a => `
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${escapeHtml(LABELS[a])}</span>
         <kbd>${this.#listening === a ? 'press a key…' : escapeHtml(prettyCombo(this.binds[a]))}</kbd>
       </button>${a === 'hold' ? this.#desktopRows() : ''}`,
-    );
-    this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}
-      <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels; Backspace turns the desktop key off.</span>
-      <button data-reset class="btn secondary small">Reset all</button></div>`;
+      )
+      .join('');
   }
 }

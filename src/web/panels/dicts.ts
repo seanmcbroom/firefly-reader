@@ -3,16 +3,17 @@
 import {
   JITENDEX_ID,
   errorMessage,
+  type DictAddResponse,
   type DictBuild,
   type DictInfo,
+  type DictOrderRequest,
   type DictPref,
   type DictUpdateResponse,
   type DictsResponse,
-  type ErrorResponse,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { $, flash, getJson, ok, postJson } from '../lib/util.ts';
-import { openSheet, registerSheet, toggleSheet } from './sheets.ts';
+import { $, api, flash } from '../lib/util.ts';
+import { openSheet, registerSheet } from './sheets.ts';
 
 /** How a dictionary being downloaded or built is named before it is installed. */
 const nameOf = (id: string): string => (id === JITENDEX_ID ? 'Jitendex' : id);
@@ -39,10 +40,11 @@ export class DictPanel {
   #uploading: string[] = [];
   /** Dictionaries whose update check is under way. */
   #checking = new Set<string>();
+  /** The sheet opened by itself once, on a first run with nothing installed. */
+  #prompted = false;
 
   constructor() {
     registerSheet(this.#panel, this.#button);
-    this.#button.addEventListener('click', () => this.toggle());
     this.#bannerAdd.addEventListener('click', () => this.open());
     this.#bannerGet.addEventListener('click', () => {
       void this.#getJitendex();
@@ -99,28 +101,25 @@ export class DictPanel {
   open(): void {
     openSheet(this.#panel);
   }
-  toggle(): void {
-    toggleSheet(this.#panel);
-  }
-
-  get empty(): boolean {
-    return this.#state.items.length === 0 && this.#state.building.length === 0;
-  }
 
   set(state: DictsResponse): void {
     this.#state = state;
     this.#render();
   }
 
+  /** On a first run (nothing installed or on its way), open the sheet once: it is where the fix is. */
+  promptIfEmpty(): void {
+    const { items, building } = this.#state;
+    if (this.#prompted || items.length || building.length) return;
+    this.#prompted = true;
+    this.open();
+  }
+
   /** Download and install the default dictionary. Progress comes back as `dict` events. */
   async #getJitendex(): Promise<void> {
     this.#get.disabled = this.#bannerGet.disabled = true;
     try {
-      ok(
-        await getJson<{ id: string } | ErrorResponse>('/api/dicts/jitendex', {
-          method: 'POST',
-        }),
-      );
+      await api<DictAddResponse>('/api/dicts/jitendex', { method: 'POST' });
     } catch (e) {
       flash(`Could not download Jitendex: ${errorMessage(e)}`, true);
     } finally {
@@ -133,11 +132,9 @@ export class DictPanel {
     this.#render();
     const title = this.#state.items.find(d => d.id === id)?.title ?? id;
     try {
-      const r = ok(
-        await getJson<DictUpdateResponse | ErrorResponse>(
-          `/api/dicts/update?id=${encodeURIComponent(id)}`,
-          { method: 'POST' },
-        ),
+      const r = await api<DictUpdateResponse>(
+        `/api/dicts/update?id=${encodeURIComponent(id)}`,
+        { method: 'POST' },
       );
       flash(
         r.status === 'updating'
@@ -161,11 +158,9 @@ export class DictPanel {
       this.#uploading.push(file.name);
       this.#render();
       try {
-        ok(
-          await getJson<{ id: string } | ErrorResponse>(
-            `/api/dicts?name=${encodeURIComponent(file.name)}`,
-            { method: 'POST', body: file },
-          ),
+        await api<DictAddResponse>(
+          `/api/dicts?name=${encodeURIComponent(file.name)}`,
+          { body: file },
         );
       } catch (e) {
         flash(`${file.name}: ${errorMessage(e)}`, true);
@@ -196,11 +191,9 @@ export class DictPanel {
   async #arrange(prefs: DictPref[]): Promise<void> {
     try {
       this.set(
-        ok(
-          await postJson<DictsResponse | ErrorResponse>('/api/dicts/order', {
-            dicts: prefs,
-          }),
-        ),
+        await api<DictsResponse>('/api/dicts/order', {
+          json: { dicts: prefs } satisfies DictOrderRequest,
+        }),
       );
     } catch (e) {
       flash(`Could not change the dictionaries: ${errorMessage(e)}`, true);
@@ -211,12 +204,9 @@ export class DictPanel {
   async #remove(id: string): Promise<void> {
     try {
       this.set(
-        ok(
-          await getJson<DictsResponse | ErrorResponse>(
-            `/api/dicts?id=${encodeURIComponent(id)}`,
-            { method: 'DELETE' },
-          ),
-        ),
+        await api<DictsResponse>(`/api/dicts?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
       );
     } catch (e) {
       flash(`Could not remove: ${errorMessage(e)}`, true);
