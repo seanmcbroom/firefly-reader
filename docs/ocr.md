@@ -78,8 +78,10 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
      the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
-     Lines with confidence > 0.4 are kept, mapped back to image pixels, sorted top to bottom. With vertical text on,
-     `layoutLines` then decides which are columns and puts them in reading order (see below).
+     Lines with confidence > 0.4 are kept and mapped back to image pixels. The detector sometimes finds a line twice (a near
+     copy, or a piece of it): `dropDuplicateLines` drops a line lying more than 80% inside a larger one about as thick
+     (within 1.5×; a much thicker box is a bad one across several lines). The rest are sorted top to bottom. With vertical
+     text on, `layoutLines` then decides which are columns and puts them in reading order (see below).
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.

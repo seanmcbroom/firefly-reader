@@ -80,6 +80,10 @@ const VREC_W = 32,
   VREC_OVERLAP = 64;
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
+// A detected line mostly (this fraction of its area) inside a larger one about as thick (within this factor) is the same line
+// found twice; a much thicker one is a bad box spanning several lines, so the line inside it stays
+const DUPLICATE_INSIDE = 0.8,
+  DUPLICATE_THICKNESS = 1.5;
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
@@ -599,9 +603,10 @@ export class MeikiOcr implements OcrEngine {
     const out = await this.#run(s, det, input, DET_W, DET_H);
     const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
     const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
-    const lines: LineBox[] = [];
+    const lines: ScoredLine[] = [];
     for (let i = 0; i < scores.length; i++) {
-      if (Number(scores[i]) <= DET_THRESHOLD) continue;
+      const conf = Number(scores[i]);
+      if (conf <= DET_THRESHOLD) continue;
       const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
       const y1 = Math.max(
         0,
@@ -615,9 +620,9 @@ export class MeikiOcr implements OcrEngine {
         img.height,
         Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy),
       );
-      if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2 });
+      if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2, conf });
     }
-    return lines.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+    return dropDuplicateLines(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
   }
 
   /**
@@ -828,6 +833,37 @@ export function planVerticalPieces(l: LineBox, line: number): Piece[] {
     });
   }
   return out;
+}
+
+type ScoredLine = LineBox & { conf: number };
+
+/**
+ * The detected lines without the ones found twice: the detector sometimes returns a line again, as a near copy or as a piece of
+ * it. Largest (then most confident) first, a line mostly inside one already kept and about as thick is dropped.
+ */
+export function dropDuplicateLines(lines: ScoredLine[]): LineBox[] {
+  const area = (l: LineBox): number =>
+    Math.max(0, l.x2 - l.x1) * Math.max(0, l.y2 - l.y1);
+  const thickness = (l: LineBox): number =>
+    Math.max(1, Math.min(l.x2 - l.x1, l.y2 - l.y1));
+  const kept: LineBox[] = [];
+  for (const l of [...lines].sort(
+    (a, b) => area(b) - area(a) || b.conf - a.conf,
+  )) {
+    const inside = (k: LineBox): boolean => {
+      const w = Math.min(l.x2, k.x2) - Math.max(l.x1, k.x1),
+        h = Math.min(l.y2, k.y2) - Math.max(l.y1, k.y1);
+      return (
+        w > 0 &&
+        h > 0 &&
+        (w * h) / area(l) > DUPLICATE_INSIDE &&
+        thickness(k) < DUPLICATE_THICKNESS * thickness(l)
+      );
+    };
+    if (!kept.some(inside))
+      kept.push({ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 });
+  }
+  return kept;
 }
 
 /** A box this close to square (1 or 2 characters) could be a row or a column: its neighbours decide. */
