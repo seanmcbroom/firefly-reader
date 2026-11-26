@@ -5,11 +5,15 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 
-/// <summary>One recognized character, in pixels of the area that was read; `Line` numbers the OCR line it came from.</summary>
+/// <summary>
+/// One recognized character, in pixels of the area that was read; `Line` numbers the OCR line it came from, and `Vertical`
+/// says that line is a column (read top to bottom).
+/// </summary>
 class Box
 {
     public string C;
     public int X, Y, W, H, Line;
+    public bool Vertical;
     public Rectangle Rect { get { return new Rectangle(X, Y, W, H); } }
 }
 
@@ -74,7 +78,9 @@ class TextLayer : LayeredForm
                 {
                     var r = new RectangleF(Flat[i].X - u.X, Flat[i].Y - u.Y, Flat[i].W, Flat[i].H);
                     g.FillRectangle(hl, r);
-                    g.DrawLine(line, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
+                    // The marker underlines a row; in a column it runs down the right side, as sidelines do in vertical text.
+                    if (Flat[i].Vertical) g.DrawLine(line, r.Right - 1, r.Top, r.Right - 1, r.Bottom);
+                    else g.DrawLine(line, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
                 }
             }
             Present(bmp, area.X + u.X, area.Y + u.Y);

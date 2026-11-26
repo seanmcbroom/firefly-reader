@@ -16,11 +16,13 @@ static partial class Program
         int lineNo = 0;
         foreach (Dictionary<string, object> line in (object[])m["lines"])
         {
+            object v;
+            bool vertical = line.TryGetValue("vertical", out v) && v is bool && (bool)v; // a column, read top to bottom
             foreach (Dictionary<string, object> c in (object[])line["chars"])
             {
                 boxes.Add(new Box
                 {
-                    C = (string)c["c"], Line = lineNo,
+                    C = (string)c["c"], Line = lineNo, Vertical = vertical,
                     X = (int)Math.Floor(Convert.ToDouble(c["x"])), Y = (int)Math.Floor(Convert.ToDouble(c["y"])),
                     W = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["w"]))), H = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["h"])))
                 });
@@ -43,26 +45,40 @@ static partial class Program
         Send("lookup", "id", lookupId, "q", QueryFrom(i));
     }
 
-    /// <summary>Is `below` (the first box of a line) directly under `above` (the last box of the line before) and starting at about the same x?</summary>
-    static bool Stacked(Box above, int aboveStartX, Box below)
+    /// <summary>
+    /// Does `next` (the first box of a line) continue the line before, whose last box is `prev` and which starts at `start`
+    /// (LineStart)? Rows: directly below, starting at about the same x. Columns: directly to the left, starting at about the
+    /// same y. A row never runs into a column or the other way round.
+    /// </summary>
+    static bool Follows(Box prev, int start, Box next)
     {
-        bool directlyBelow = below.Y >= above.Y && below.Y - (above.Y + above.H) < above.H;
-        return directlyBelow && Math.Abs(below.X - aboveStartX) <= above.H * 2;
+        if (prev.Vertical != next.Vertical) return false;
+        if (next.Vertical)
+        {
+            bool directlyLeft = next.X <= prev.X && prev.X - (next.X + next.W) < prev.W;
+            return directlyLeft && Math.Abs(next.Y - start) <= prev.W * 2;
+        }
+        bool directlyBelow = next.Y >= prev.Y && next.Y - (prev.Y + prev.H) < prev.H;
+        return directlyBelow && Math.Abs(next.X - start) <= prev.H * 2;
     }
+
+    /// <summary>Where the line of box `first` (its first box) starts along the way lines follow each other: x for rows, y for columns.</summary>
+    static int LineStart(Box first) { return first.Vertical ? first.Y : first.X; }
 
     static int LineFirst(int idx) { var f = layer.Flat; int k = idx; while (k > 0 && f[k - 1].Line == f[idx].Line) k--; return k; }
     static int LineLast(int idx) { var f = layer.Flat; int k = idx; while (k + 1 < f.Count && f[k + 1].Line == f[idx].Line) k++; return k; }
 
     /// <summary>
-    /// The sentence around box i for a card: the hovered line plus lines stacked directly above and below it (wrapped dialogue),
-    /// cut at the nearest 。！？ on either side. `start` is where the match begins inside the returned text.
+    /// The sentence around box i for a card: the hovered line plus the lines it follows on from and that follow on from it
+    /// (wrapped dialogue: rows below, columns to the left), cut at the nearest 。！？ on either side. `start` is where the match
+    /// begins inside the returned text.
     /// </summary>
     static string SentenceAround(int i, int len, out int start)
     {
         var f = layer.Flat;
         int lo = LineFirst(i), hi = LineLast(i);
-        while (lo > 0) { int pl = LineFirst(lo - 1); if (Stacked(f[lo - 1], f[pl].X, f[lo])) lo = pl; else break; }
-        while (hi + 1 < f.Count) { if (Stacked(f[hi], f[LineFirst(hi)].X, f[hi + 1])) hi = LineLast(hi + 1); else break; }
+        while (lo > 0) { int pl = LineFirst(lo - 1); if (Follows(f[lo - 1], LineStart(f[pl]), f[lo])) lo = pl; else break; }
+        while (hi + 1 < f.Count) { if (Follows(f[hi], LineStart(f[LineFirst(hi)]), f[hi + 1])) hi = LineLast(hi + 1); else break; }
         var sb = new StringBuilder();
         for (int k = lo; k <= hi; k++) sb.Append(f[k].C);
         string text = sb.ToString();
@@ -71,21 +87,22 @@ static partial class Program
     }
 
     /// <summary>
-    /// Text from box i onward. It runs on into the next line only when that line sits directly below and starts at about the same
-    /// x (wrapped dialogue), so on a busy screen one UI label does not run into an unrelated one.
+    /// Text from box i onward. It runs on into the next line only when that line follows on from it (Follows: directly below a
+    /// row, or directly left of a column, starting at about the same place: wrapped dialogue), so on a busy screen one UI label
+    /// does not run into an unrelated one.
     /// </summary>
     static string QueryFrom(int i)
     {
         var flat = layer.Flat;
-        int startX = flat[LineFirst(i)].X;
+        int start = LineStart(flat[LineFirst(i)]);
         var sb = new StringBuilder(flat[i].C);
         for (int j = i + 1; j < flat.Count && sb.Length < Sentence.MaxQuery; j++)
         {
             var prev = flat[j - 1]; var b = flat[j];
             if (b.Line != prev.Line)
             {
-                if (!Stacked(prev, startX, b)) break;
-                startX = b.X;
+                if (!Follows(prev, start, b)) break;
+                start = LineStart(b);
             }
             sb.Append(b.C);
         }

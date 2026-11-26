@@ -228,7 +228,10 @@ export class Overlay {
     this.#send({
       type: 'boxes',
       seq: m.seq,
-      lines: out.boxes.map(l => ({ chars: l.chars })),
+      lines: out.boxes.map(l => ({
+        chars: l.chars,
+        ...(l.vertical ? { vertical: true } : {}),
+      })),
     });
   }
 

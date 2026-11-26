@@ -25,7 +25,7 @@
 //              {type:"lookup",id,q,exact:true,reading} (a click on a cross-reference: entries for exactly that word)
 //              {type:"seen",term,reading,gloss} (a popup stayed up: count a lookup) {type:"describe",jpeg} {type:"log",msg}
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
-//   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…]}
+//   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}],vertical?}]} (vertical: a column) {type:"lookupResult",id,length,entries:[…]}
 //              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              settings, at start and when they change: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
 //              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px}

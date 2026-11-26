@@ -43,7 +43,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 
 | Message | Meaning |
 | --- | --- |
-| `{type:"boxes", seq, lines:[{chars:[{c,x,y,w,h}]}]}` | the characters read, in pixels of the area that was read; dropped if `seq` isn't the latest read |
+| `{type:"boxes", seq, lines:[{chars:[{c,x,y,w,h}], vertical?}]}` | the characters read, in pixels of the area that was read, in reading order (`vertical: true`: a column, its characters top to bottom); dropped if `seq` isn't the latest read |
 | `{type:"lookupResult", id, length, entries}` | entries (merged by headword: `sections`), trimmed to the popup settings; dropped if `id` isn't the latest lookup |
 | `{type:"toast", msg}` | a short message by the cursor |
 | `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** shows ✓) |
@@ -75,10 +75,11 @@ to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#settin
 2. **While held**: `RegisterHotKey` reports only presses, so `holdTimer` polls `GetAsyncKeyState` every 30 ms for the
    release, **only while held**. When `boxes` arrive, `TextLayer` (a click-through, per-pixel-alpha topmost window) gets a box
    per character; raw mouse input (`RawMouse`, registered only while needed) moves the hover. Pointing at a character sends
-   `lookup` with up to 16 characters from there (`Sentence.MaxQuery`), continuing onto the next OCR line when it starts
-   right below.
+   `lookup` with up to 16 characters from there (`Sentence.MaxQuery`), continuing onto the next OCR line when it follows on
+   (`Follows`): a row that starts right below at about the same x, or, in vertical text, a column that starts right to the
+   left at about the same y. A row never runs into a column. The card's sentence (`SentenceAround`) joins lines the same way.
 3. **The popup**: `lookupResult` shows the root `PopupWindow` beside the word (placement as the page's popup) and draws the
-   matched characters under the highlighter. After 700 ms up (`seenTimer`) it sends `seen`. The popup stays up after the key
+   matched characters under the highlighter (its line under a row, down the right side of a column). After 700 ms up (`seenTimer`) it sends `seen`. The popup stays up after the key
    is released, until a click outside it, a new lookup or a new press.
 4. **Release**: the hover layer hides (boxes are kept until the next read). If the boxes hadn't come back yet, `ocrCancel`.
    The free cursor is released unless a popup is up (its buttons must stay clickable).
