@@ -1,4 +1,4 @@
-// Base class for the helper's per-pixel-alpha windows, and the per-character hover box.
+// Base class for the helper's per-pixel-alpha windows: the hover layer (TextLayer) and the popups (PopupWindow).
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -8,7 +8,11 @@ using System.Windows.Forms;
 class LayeredForm : Form
 {
     readonly bool clickThrough;
-    public bool Excluded; // hidden from screen capture when Windows allows it (best effort; not required)
+    /// <summary>
+    /// Hidden from screen capture (WDA_EXCLUDEFROMCAPTURE), when Windows allows it: then a read needn't hide the hover layer
+    /// first. Best effort: on some systems the call fails (error 8), and the layer is hidden before each capture instead.
+    /// </summary>
+    public bool Excluded;
     /// <summary>
     /// When set, the window is kept just under that one instead of on top of every window (a popup under the nested popup opened
     /// from it: every redraw would otherwise bring it back on top).
@@ -35,7 +39,7 @@ class LayeredForm : Form
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= 0x00080000 | 0x00000008 | 0x00000080 | 0x08000000; // LAYERED | TOPMOST | TOOLWINDOW | NOACTIVATE
+            cp.ExStyle |= 0x00080000 | 0x00000008 | Native.WS_EX_TOOLWINDOW | 0x08000000; // LAYERED | TOPMOST | TOOLWINDOW | NOACTIVATE
             if (clickThrough) cp.ExStyle |= 0x00000020; // TRANSPARENT
             return cp;
         }
@@ -63,13 +67,5 @@ class LayeredForm : Form
         Native.SetWindowPos(Handle, Below != IntPtr.Zero ? Below : Native.HWND_TOPMOST, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010); // NOSIZE|NOMOVE|NOACTIVATE
     }
 
-    public void HideWindow() { Native.ShowWindow(Handle, 0); } // SW_HIDE
-}
-
-/// <summary>One recognized character, in pixels of the area that was read; `Line` numbers the OCR line it came from.</summary>
-class Box
-{
-    public string C;
-    public int X, Y, W, H, Line;
-    public Rectangle Rect { get { return new Rectangle(X, Y, W, H); } }
+    public virtual void HideWindow() { Native.ShowWindow(Handle, 0); } // SW_HIDE
 }

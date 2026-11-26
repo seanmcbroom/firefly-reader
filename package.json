@@ -8,7 +8,7 @@
     "node": ">=23.6"
   },
   "scripts": {
-    "build": "tsc -p src/web",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p src/web",
     "start": "npm run build && node src/server/main.ts",
     "package": "node scripts/package.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p src/web --noEmit",

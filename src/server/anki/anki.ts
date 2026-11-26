@@ -2,19 +2,23 @@
 // Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button.
 // Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
 // dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
-import type {
-  AnkiBackfillPreview,
-  AnkiBackfillProgress,
-  AnkiCardRequest,
-  AnkiConfig,
-  AnkiStatusResponse,
-  DictEntry,
+import {
+  errorMessage,
+  type AnkiBackfillPreview,
+  type AnkiBackfillProgress,
+  type AnkiCardRequest,
+  type AnkiConfig,
+  type AnkiStatusResponse,
+  type DictEntry,
 } from '../../shared/api.ts';
 import {
   furiganaHtml,
   furiganaPlain,
   hasKanji,
 } from '../../shared/furigana.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { parseTag, splitTags } from '../../shared/tags.ts';
+import type { Config } from '../config.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
 import {
@@ -27,52 +31,20 @@ const API_VERSION = 6;
 /** How long to wait for AnkiConnect before giving up (Anki may be busy syncing). */
 const ANKI_TIMEOUT_MS = 8000;
 
-export const DEFAULT_ANKI: AnkiConfig = {
-  url: 'http://127.0.0.1:8765',
-  deck: '',
-  model: '',
-  fields: {},
-  tags: ['hotaru'],
-  allowDuplicates: false,
-};
-
-/** An add button is only shown once a deck, a note type and at least one field template are set. */
-export function ankiConfigured(c: AnkiConfig): boolean {
-  return Boolean(
-    c.deck && c.model && Object.values(c.fields).some(t => t.trim()),
-  );
-}
-
-const escapeHtml = (s: string): string =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-/** A gloss like "[v1, vi] to be late" -> tags and text. (Jitendex puts the part of speech in square brackets.) */
-function splitGloss(g: string): { tags: string; text: string } {
-  const m = /^\[([^\]]*)\]\s*(.*)$/s.exec(g);
-  // Drop the kind prefixes plainGlosses() gives misc, field, dialect and kana tags ("u:kana" -> "kana"; dictionary/jitendex.ts).
-  const tags = (m?.[1] ?? '')
-    .split(', ')
-    .map(t => (/^[mfdu]:/.test(t) ? t.slice(2) : t))
-    .join(', ');
-  return m ? { tags, text: m[2] ?? '' } : { tags: '', text: g };
-}
-
-/** The plain numbered glosses: the glossary when the dictionary's own rows can't be read back. */
+/** The plain numbered glosses ("[noun, m:colloquial] pistol" -> <i>(noun, colloquial)</i> pistol): the glossary when the
+ * dictionary's own rows can't be read back. */
 function plainList(glosses: string[]): string {
   return `<ol>${glosses
     .map(g => {
-      const { tags, text } = splitGloss(g);
-      return `<li>${tags ? `<i>(${escapeHtml(tags)})</i> ` : ''}${escapeHtml(text)}</li>`;
+      const { tags, text } = splitTags(g);
+      const labels = tags.map(t => parseTag(t).label).join(', ');
+      return `<li>${labels ? `<i>(${escapeHtml(labels)})</i> ` : ''}${escapeHtml(text)}</li>`;
     })
     .join('')}</ol>`;
 }
 
 /** The headword's kanji spelling: the headword itself when it has kanji, else the first kanji spelling of its forms. */
-function kanjiOf(entry: Omit<DictEntry, 'seen'>): string {
+function kanjiOf(entry: DictEntry): string {
   if (hasKanji(entry.term)) return entry.term;
   const spellings = [
     ...(entry.forms?.kanji ?? []),
@@ -201,10 +173,23 @@ function backfillFields(c: AnkiConfig): {
   };
 }
 
+/** Why a backfill can't run with these card settings, or null. */
+function backfillProblem(
+  c: AnkiConfig,
+  f: ReturnType<typeof backfillFields>,
+): string | null {
+  if (!c.model) return 'Choose a note type first.';
+  if (!c.tags.length) return 'Set a tag first: only notes with it are changed.';
+  if (!f.glossary.length) return 'No field uses {glossary}.';
+  if (!f.expression || !f.reading)
+    return 'Notes are matched by two fields: one set to {expression} and one set to {reading}.';
+  return null;
+}
+
 /** One note a backfill will rewrite, with the entry that gives it a glossary. */
 interface BackfillJob {
   noteId: number;
-  entry: Omit<DictEntry, 'seen'>;
+  entry: DictEntry;
 }
 
 interface Note {
@@ -216,12 +201,13 @@ interface Note {
 }
 
 export class Anki {
-  readonly #config: () => AnkiConfig;
+  readonly #app: Config;
   readonly #dict: Dictionary;
   #backfilling = false;
 
-  constructor(config: () => AnkiConfig, dict: Dictionary) {
-    this.#config = config;
+  /** `app` is the running config: its `anki` part is read at each call, so a change in Settings applies at once. */
+  constructor(app: Config, dict: Dictionary) {
+    this.#app = app;
     this.#dict = dict;
   }
 
@@ -231,7 +217,7 @@ export class Anki {
   ): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(this.#config().url, {
+      res = await fetch(this.#app.anki.url, {
         method: 'POST',
         body: JSON.stringify({ action, version: API_VERSION, params }),
         signal: AbortSignal.timeout(ANKI_TIMEOUT_MS),
@@ -242,7 +228,7 @@ export class Anki {
       );
     }
     // Something else on that address (another program, a wrong port) answers, but not like AnkiConnect.
-    const notAnki = `${this.#config().url} is not AnkiConnect`;
+    const notAnki = `${this.#app.anki.url} is not AnkiConnect`;
     if (!res.ok) throw new Error(`${notAnki} (HTTP ${res.status})`);
     let out: { result: T; error: string | null };
     try {
@@ -272,7 +258,7 @@ export class Anki {
         connected: false,
         decks: [],
         models: [],
-        error: (e as Error).message,
+        error: errorMessage(e),
       };
     }
   }
@@ -287,7 +273,7 @@ export class Anki {
     shot: string | null,
     media: GlossaryMedia,
   ): { note: Note; used: Set<string> } {
-    const c = this.#config();
+    const c = this.#app.anki;
     let rows: OriginalRow[] | undefined;
     const { entry } = card;
     const originals = (): OriginalRow[] =>
@@ -357,7 +343,7 @@ export class Anki {
     preview: AnkiBackfillPreview;
     jobs: BackfillJob[];
   }> {
-    const c = this.#config();
+    const c = this.#app.anki;
     const preview: AnkiBackfillPreview = {
       notes: 0,
       matched: 0,
@@ -368,17 +354,9 @@ export class Anki {
       model: c.model,
     };
     const f = backfillFields(c);
-    const problem = !c.model
-      ? 'Choose a note type first.'
-      : !c.tags.length
-        ? 'Set a tag first: only notes with it are changed.'
-        : !f.glossary.length
-          ? 'No field uses {glossary}.'
-          : !f.expression || !f.reading
-            ? 'Notes are matched by two fields: one set to {expression} and one set to {reading}.'
-            : '';
+    const problem = backfillProblem(c, f);
     if (problem || !f.expression || !f.reading)
-      return { preview: { ...preview, problem }, jobs: [] };
+      return { preview: { ...preview, problem: problem ?? '' }, jobs: [] };
     const query = [
       `note:"${searchValue(c.model)}"`,
       ...c.tags.map(t => `tag:"${searchValue(t)}"`),
@@ -417,10 +395,9 @@ export class Anki {
           continue;
         }
         const src = same.flatMap(e => e.src ?? []);
-        const { seen: _seen, ...entry } = first;
         jobs.push({
           noteId: n.noteId,
-          entry: { ...entry, ...(src.length ? { src } : {}) },
+          entry: { ...first, ...(src.length ? { src } : {}) },
         });
         preview.matched++;
       }
@@ -436,11 +413,11 @@ export class Anki {
   /**
    * Rebuilds the glossary fields of the notes `backfillPreview` counts as matched, from the dictionaries loaded now, replacing
    * what they hold. Other fields are left alone, and a note whose glossary would come out empty is skipped, not blanked.
+   * Resolves with the final progress (its `error` set when it stopped part way); one run at a time (see `backfilling`).
    */
   async backfill(
     progress: (p: AnkiBackfillProgress) => void,
   ): Promise<AnkiBackfillProgress> {
-    if (this.#backfilling) throw new Error('A backfill is already running.');
     this.#backfilling = true;
     const p: AnkiBackfillProgress = {
       done: 0,
@@ -451,7 +428,7 @@ export class Anki {
     try {
       const { jobs } = await this.#scan();
       p.total = jobs.length;
-      const glossary = backfillFields(this.#config()).glossary;
+      const glossary = backfillFields(this.#app.anki).glossary;
       const stored = new Set<string>();
       progress({ ...p });
       for (const job of jobs) {
@@ -484,8 +461,8 @@ export class Anki {
       p.finished = true;
       return p;
     } catch (e) {
-      p.error = (e as Error).message;
-      throw Object.assign(new Error(p.error), { progress: p });
+      p.error = errorMessage(e);
+      return p;
     } finally {
       this.#backfilling = false;
     }

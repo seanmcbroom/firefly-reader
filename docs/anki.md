@@ -1,0 +1,89 @@
+# Anki cards
+
+`src/server/anki/`. Hotaru adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
+add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, so cards
+made by either look alike. Nothing runs until a **+** is clicked; every call to AnkiConnect times out after 8 s.
+
+## Settings (`config.json` `anki`)
+
+Settings > Anki: the deck, the note type, a **template per field**, the tags, and whether duplicates are allowed
+([config.md](config.md#anki)). The card settings show only while AnkiConnect answers (a note type's fields can't be listed
+otherwise, and saving would clear them). Anki counts as configured once a deck, a note type and at least one template are
+set; only then do the popups show **+** (the page learns it from `/api/status` and `anki` events, the helper from
+`ankiConfig`).
+
+## Adding a card
+
+1. A popup opens: it asks which of its words can be added (`POST /api/anki/check`, the helper's `ankiCheck` →
+   AnkiConnect `canAddNotes` with the deck as duplicate scope). Words already in the deck show ✓.
+2. **+** sends `AnkiCardRequest`: the entry, the sentence it was read in with where the word is (`start`, `len`), and a
+   screenshot (base64 JPEG):
+   - Page: the sentence is the text around the word in its block, cut after the nearest 。！？!? before it and at the first
+     one after (stacked OCR lines count as one block). The screenshot is the frame that was read, only for a word on the
+     text over the video (not for older lines in the Lines pane).
+   - Helper: the same cut over the OCR'd text (`Sentence.Cut`); the screenshot is the screen captured when the key was
+     pressed.
+   - From a nested popup: the popup's text around the word, and no screenshot. From a cross-reference: neither.
+3. `Anki.add` fills each field's template, stores the pictures first (`storeMediaFile`: the glossary's, and the screenshot
+   only if a field uses `{screenshot}`), then `addNote`. Errors answer 502 with AnkiConnect's message.
+
+## Templates and tokens
+
+A template is text with `{tokens}`, Yomitan's names. **A token is worked out only if a template uses it** (`renderTemplate`
+caches each), so `canAdd` and a card without `{glossary}` never read a zip. An unknown token is left as typed, so a typo
+shows on the card.
+
+| Token | Value |
+| --- | --- |
+| `{expression}` | the headword |
+| `{reading}` | its reading |
+| `{furigana}` | the headword with `<ruby>` over each kanji run (`src/shared/furigana.ts`) |
+| `{furigana-plain}` | Anki's plain furigana: `食[た]べる`, `お 勧[すす]め` |
+| `{kanji}` | the kanji spelling (the headword, or the first kanji spelling in its forms) |
+| `{glossary}` | the dictionary's own formatting, as Yomitan writes it (below) |
+| `{glossary-brief}` | the same without the "(tags, dictionary)" line before each row |
+| `{glossary-first}` | only the first dictionary's rows |
+| `{sentence}` | the sentence with the word in `<b>` |
+| `{sentence-plain}` | the sentence without markup |
+| `{screenshot}` | `<img>` of the screenshot (`hotaru_<random>.jpg` in Anki's media) |
+| `{dictionary}` | the dictionary's name (names, for a merged entry) |
+
+Everything is HTML-escaped.
+
+## The Yomitan glossary (`glossary.ts`)
+
+`{glossary}` re-renders the entry's **original rows** from the dictionary zip, not the popup's version:
+
+- The cache keeps only where each row is (`k`: bank and row number; `DictEntry.src` carries them as opaque refs).
+  `Dictionary.originals(refs, term)` (`original.ts`) opens the zip, inflates the one term bank, parses the one row.
+- Rows are rendered as Yomitan's Anki output: `<div class="yomitan-glossary"><ol><li data-dictionary="…">`, structured
+  content with `data` → `data-sc-*`, style objects inline, tables and pictures wrapped and styled the way Yomitan inlines its
+  own classes, internal links as `#`.
+- The dictionary's `styles.css` is added once per dictionary, every selector scoped under
+  `.yomitan-glossary [data-dictionary="<title>"]` (inside `@media` and `@supports` too).
+- Pictures are stored as `yomitan_dictionary_media_<sha1 of the bytes>.<ext>`, Yomitan's own names, so a picture Yomitan
+  already stored is reused rather than duplicated.
+- When the rows can't be read back (the zip was removed, an old ref), it falls back to the plain numbered glosses, tags in
+  italics, wrapped the same way.
+
+## Glossary backfill
+
+Settings > Anki can rebuild the glossary fields of cards made earlier (with an older dictionary, or by another tool):
+`POST /api/anki/backfill/preview`, then `POST /api/anki/backfill`.
+
+- **Only notes of the card note type that carry every card tag** are looked at (`findNotes` with `note:` and `tag:`, checked
+  again before writing). No tags set means nothing runs.
+- Notes are matched by the fields whose template is exactly `{expression}` and `{reading}`: the word must be in a loaded
+  dictionary (`lookupExact`) with that reading. The preview counts notes, matched, not found, reading mismatch, unreadable,
+  and says why nothing can run (no note type, no tag, no glossary field, no expression or reading field).
+- A run replaces **every** field whose template uses a `{glossary…}` token, and nothing else. A note whose new glossary would
+  be empty is **skipped, never blanked**.
+- The page shows the counts and a data-loss warning before it starts. Progress arrives as `anki-backfill` events every 5
+  notes and at the end. One run at a time (409).
+
+## Testing
+
+Anki can't be assumed. Use a fake AnkiConnect: a small Node HTTP server that answers `version`, `deckNames`, `modelNames`,
+`modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes`, `notesInfo` and `updateNoteFields`, and logs
+every request. Point a scratch config's `anki.url` at it and compare the logged payloads before and after a change
+([development.md](development.md)). The backfill has only ever been tested this way.

@@ -1,9 +1,6 @@
-// Small helpers shared by every module: element lookup, HTML escaping, storage, the toolbar flash, and JSON requests.
-import {
-  isError,
-  type ErrorResponse,
-  type OcrEngineName,
-} from '../../shared/api.ts';
+// Small helpers shared by the page's modules: element lookup, requests to the server, storage, the toolbar flash, the status
+// chips and note lines of headings, a placeholder line, and the engines' names. HTML escaping is src/shared/html.ts.
+import { isError, type OcrEngineName } from '../../shared/api.ts';
 
 /** How long a flash message stays in the toolbar. */
 const FLASH_MS = 2500;
@@ -21,23 +18,45 @@ export function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   return el;
 }
 
-const ESC: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-/** `s` as text that is safe inside HTML, both as content and in a quoted attribute. */
-export function esc(s: unknown): string {
-  return String(s).replace(/[&<>"']/g, c => ESC[c] ?? c);
+export interface RequestOptions {
+  /** GET by default, POST when there is a body. */
+  method?: 'GET' | 'POST' | 'DELETE';
+  /** A request body sent as JSON (a request type from src/shared/api.ts). */
+  json?: unknown;
+  /** A raw body: an uploaded file, a PNG. */
+  body?: BodyInit;
 }
 
-/** A muted placeholder paragraph (trusted HTML). */
-export function muted(html: string): HTMLElement {
+/**
+ * Call the server and parse its JSON answer. A failure (the server answers { error } with a 4xx/5xx status, or it can't be
+ * reached) throws an Error with its message.
+ */
+export async function api<T>(
+  url: string,
+  opts: RequestOptions = {},
+): Promise<T> {
+  const hasBody = opts.json !== undefined || opts.body !== undefined;
+  const res = await fetch(url, {
+    method: opts.method ?? (hasBody ? 'POST' : 'GET'),
+    ...(opts.json !== undefined
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(opts.json),
+        }
+      : opts.body !== undefined
+        ? { body: opts.body }
+        : {}),
+  });
+  const out = (await res.json()) as object;
+  if (isError(out)) throw new Error(out.error);
+  return out as T;
+}
+
+/** The line a pane or list shows while it has nothing else (.placeholder in style.css). */
+export function placeholder(text: string): HTMLElement {
   const p = document.createElement('p');
-  p.className = 'muted';
-  p.innerHTML = html;
+  p.className = 'placeholder';
+  p.textContent = text;
   return p;
 }
 
@@ -73,26 +92,36 @@ export function flash(msg: string, bad = false): void {
   }, FLASH_MS);
 }
 
-/** Fetch `url` and parse its JSON. It does not check `res.ok`: the server answers failures with an ErrorResponse body. */
-export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  return (await res.json()) as T;
+/** The state a status chip shows by its colour; '' is neutral. */
+export type ChipState = 'ok' | 'wait' | 'bad' | '';
+
+/** Show a status chip: its state's colour, a word or two, and the details as its tooltip. */
+export function setChip(
+  el: HTMLElement,
+  state: ChipState,
+  text: string,
+  title = '',
+): void {
+  el.className = state ? `chip ${state}` : 'chip';
+  el.textContent = text;
+  el.title = title;
+  el.hidden = false;
 }
 
-/** POST `body` as JSON and parse the JSON answer. */
-export function postJson<T>(url: string, body: unknown): Promise<T> {
-  return getJson<T>(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+/** Show a settings section's note line, or hide it when there is nothing to say. */
+export function setNote(
+  el: HTMLElement,
+  text: string,
+  tone: 'bad' | 'warn' | '' = '',
+): void {
+  el.className = tone ? `note ${tone}` : 'note';
+  el.textContent = text;
+  el.hidden = !text;
 }
 
-/** The server's answer, or a thrown Error carrying its message when it is an ErrorResponse. */
-export function ok<T extends object>(res: T | ErrorResponse): T {
-  if (isError(res)) throw new Error(res.error);
-  return res;
+/** Select `value`, adding it as an option first when it isn't one (a value set by hand in config.json). */
+export function selectValue(select: HTMLSelectElement, value: string): void {
+  if (![...select.options].some(o => o.value === value))
+    select.add(new Option(value, value));
+  select.value = value;
 }
-
-export const errorMessage = (e: unknown): string =>
-  e instanceof Error ? e.message : String(e);

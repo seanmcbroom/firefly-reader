@@ -1,0 +1,89 @@
+# The page (web client)
+
+`src/web/`, compiled by `tsc -p src/web` into native ES modules in `dist/` (no bundler), loaded by `static/index.html`. No
+framework: modules build their DOM with template strings and `document.createElement`, and the page's HTML structure is
+`static/index.html`.
+
+## main.ts: building and wiring
+
+`main.ts` only builds the controllers, connects them, and connects the page to the server:
+
+- It constructs every controller once, passing each the elements and collaborators it needs (`Reader`, `Sources`, the
+  popup, the panels…).
+- `status.onStatus`: what follows the server's status. Lookups need a loaded dictionary (`popup.enabled`), the **+** needs
+  Anki configured, the Dictionaries panel and its "no dictionary" prompt, and `body.no-ai` (hides every `.ai-only` part when
+  there is no Claude key).
+- **Server events**: one `EventSource('/api/events')`, one `switch` over `ServerEvent` with a `never` default, so adding an
+  event type to `api.ts` is a type error here until it is handled.
+- **Hotkeys**: `PageHotkeys` (`app/hotkeys.ts`) gets the actions as a record, the hold handler, Esc, and whether Desktop mode
+  is on.
+- The few buttons that belong to no controller (fullscreen, clear region, clear lines).
+
+A new feature gets its own module in the right folder and a few lines of wiring here, not logic.
+
+## Folders
+
+| Folder | What |
+| --- | --- |
+| `app/` | page-level controllers: `reader.ts` (read the region, auto-read, describe), `sources.ts` (the source picker: Desktop or a capture card), `status.ts` (the status chips; `refresh()` asks `/api/status`), `tabs.ts` (Lines and Lookups), `theme.ts` (the theme button), `window.ts` (the app window's caption buttons), `hotkeys.ts` |
+| `capture/` | `capture.ts` (the `<video>` source, frame grabs, `jpegBase64`), `region.ts` (the text region drawn on a canvas, one per source), `auto-ocr.ts` (reads when the region's text has changed and settled, on video frames only), `video-text.ts` (the invisible hoverable copy of the text over the video) |
+| `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels), `entry.ts` (an entry's HTML), `pitch.ts` |
+| `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events), `scene.ts` (scene notes) |
+| `panels/` | the sheets: `dicts.ts` (Dictionaries), `keys.ts` (Hotkeys), `about.ts` (Credits), `settings/` (one module per section), `sheets.ts` |
+| `lib/` | `util.ts` (`$`, `api`, `store`, `flash`, `setChip`/`setNote`, `placeholder`), `tip.ts` (the `?` tooltips) |
+
+The shared helpers `escapeHtml`/`rubyHtml` (`src/shared/html.ts`), tag parsing (`src/shared/tags.ts`) and furigana
+(`src/shared/furigana.ts`) come from `src/shared/`.
+
+## Talking to the server
+
+`api<T>(url, { method?, json?, body? })` in `lib/util.ts` is the one request helper: GET by default, POST when there is a
+body, the JSON header for `json`, and it **throws** an `Error` with the server's message for `{ error }` answers or an
+unreachable server. Type `T` and the `json` body with the types from `src/shared/api.ts`. Don't call `fetch` directly.
+
+## Sheets
+
+Dictionaries, Settings, Hotkeys and Credits are sheets (`.sheet`). `registerSheet(panel, opener, { onOpen, onClose })`
+(`panels/sheets.ts`) wires the opener's click; one sheet is open at a time; a press outside a sheet and its button, or Esc,
+closes them. `onOpen` usually reloads what the sheet shows, so it is current even if another window changed it.
+
+## Settings
+
+`panels/settings/index.ts` builds one section per heading: `ocr.ts` (Text reader), `hold.ts` (Hold to read), `popup.ts`
+(Dictionary popup), `anki.ts`, `claude.ts` (Scene description), `startup.ts`. Each has `refresh()` (load from the server)
+and takes the events it concerns through `SettingsPanel.apply`. `section.ts` has the shared `load(url, render)` (a failure
+leaves what is shown) and `save(url, json, render, failed?)` (flashes the server's reason on failure).
+
+The popup section's controls carry `data-setting="<DictSettings key>"`; one listener saves whichever changed.
+
+### Conventions for settings rows
+
+- One `.row` per control, with a short label and short option text.
+- A longer explanation goes in a `?` mark: `<button type="button" class="tip" data-tip="…">`.
+- A section's state is the **chip** in its heading (`setChip`: ok, warn, bad…); its `.note` line (`setNote`) shows only when
+  something needs doing.
+- Colours and radii only from the design tokens ([look-and-feel.md](look-and-feel.md)).
+
+## Hotkeys in the page
+
+`app/hotkeys.ts`, while the window has the focus:
+
+- In capture-card mode the page handles read (Alt+Q), describe (Alt+W), hold to read (Alt+E), region (Alt+R) and auto-read
+  (Alt+A). In Desktop mode read, describe and auto-read are left alone (`HELPER_ACTIONS`): the helper owns describe and hold
+  globally, and there is no video to read. Hold to read still opens nested lookups in the page's own popup when the page gets
+  the key.
+- The desktop hold key (Shift or Ctrl held alone) is a hold key in the page too, ended by any other key.
+- Esc closes the popups and the sheets.
+- The Hotkeys sheet (`panels/keys.ts`) rebinds them, sets the desktop key under hold to read, and keeps every keycap on the
+  page (`kbd[data-key]`, `kbd[data-desktop-key]`) showing the current keys.
+
+## The app window
+
+When the page runs inside the launcher's WebView2 window, `window.chrome.webview` exists and `html.own-window` is set: the app
+bar becomes the window's drag region (CSS `app-region: drag`) and shows `#caption` (minimize, maximize, close), which post
+messages to the window ([packaging.md](packaging.md#the-app-window-nativelauncherappwindowcs)). In a plain Edge window they stay hidden.
+
+## Before first paint
+
+An inline script in `index.html` applies the saved theme from `localStorage` before the stylesheet paints, so a dark theme
+never flashes white. The page's favicon is `/icon.ico?v=N` (bump `N` when the icon changes).

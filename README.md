@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/mark.svg" width="175" alt=""></p>
+<p align="center"><img src="docs/images/mark.svg" width="175" alt=""></p>
 <h1 align="center">Hotaru Reader</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
@@ -7,30 +7,25 @@ Hotaru Reader (蛍 *hotaru*, "firefly") is a popup dictionary for your whole Win
 https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
 <p align="center">
-  <img src="docs/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
-  <img src="docs/popup-dark.png" width="49%" alt="The same popup in the dark theme">
+  <img src="docs/images/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
+  <img src="docs/images/popup-dark.png" width="49%" alt="The same popup in the dark theme">
 </p>
 <p align="center"><sub>食べたかった is found as 食べる (past ← want to), with example sentences.</sub></p>
 
-## Beyond the browser
+## What it does
 
 Browser popup dictionaries are great until the Japanese isn't on a web page. Hotaru brings the same point-and-read habit to the rest of your PC:
 
 - **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
 - **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
-- **The dictionaries you already have:** Hotaru reads the same dictionary `.zip` files, and Jitendex is one click away on first start.
-- **Your Anki note types keep working:** the field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout. Each card also gets the sentence from the screen and a screenshot.
+- **A full dictionary:** Jitendex, a free Japanese–English dictionary, one click away on first start, with grouped senses, notes, example sentences, other spellings and pitch accent (with a pitch dictionary). Conjugated words are found too.
+- **The dictionaries you already have:** Hotaru reads Yomitan's dictionary `.zip` files, bilingual or Japanese–Japanese. Put them in your order and turn them on or off.
+- **Words inside the popup:** hold the key over a popup and point at its Japanese to look those words up too.
+- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout, so your note types keep working.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
-
-## Features
-
-- **A full dictionary:** Jitendex, a free Japanese–English dictionary, with grouped senses, notes, example sentences and other spellings. Conjugated words are found too. You can add more dictionaries, bilingual or Japanese–Japanese, put them in your order and turn them on or off.
-- **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence and a screenshot.
-- **Light on your PC:** nothing runs until you press the key. There's no Electron: the window uses the Edge engine already built into Windows.
-- **Two text readers:** Windows' own, and MeikiOCR (CPU or GPU).
-- **Games and consoles too:** MeikiOCR was trained on game text, Hotaru can free the mouse in games that lock it, and a capture-card mode reads console games.
+- **Games and consoles too:** two text readers (Windows' own, and MeikiOCR, trained on game text, on the CPU or GPU), a free mouse in games that lock it, and a capture-card mode for console games.
 - **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
-- Light and dark themes.
+- Five themes: Light, Cocoa, Dark, Hanami, and Auto (follows Windows).
 
 ## Light on your PC
 
@@ -39,23 +34,19 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 - **Idle means idle.** There's no polling and no background work. With no key held, the app used 0.000 s of CPU over a 30-second sample.
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
 - **Pay only for what you pick.** The MeikiOCR runtime isn't loaded unless you choose that reader, and your graphics card is used only if you set **Runs on: GPU**.
-  
-| Measured                              | Result                            |
-| ------------------------------------- | --------------------------------- |
-| Server memory, idle, no dictionary    | about 75 MB                       |
-| Reading a 4-line screen, Windows' reader | about 35 ms                    |
-| Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                   |
-| Reading a 60-line page, MeikiOCR      | about 0.47 s on GPU, 1.2 s on CPU |
+
+| Measured                                 | Result                            |
+| ---------------------------------------- | --------------------------------- |
+| Server memory, idle, no dictionary       | about 75 MB                       |
+| Reading a 4-line screen, Windows' reader | about 35 ms                       |
+| Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                      |
+| Reading a 60-line page, MeikiOCR         | about 0.47 s on GPU, 1.2 s on CPU |
 
 <sub>Measured on a Ryzen 5 1600 with a GTX 1070.</sub>
 
-<!-- Screenshot (record later): the popup over a video with Japanese subtitles, or over an image or PDF.
-<p align="center"><img src="docs/video.png" alt="Looking up a word in a video's subtitles"></p>
--->
-
 ## Install
 
-Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/yomiberry/releases/latest):
+Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/hotaru/releases/latest):
 
 - **Installer** (`Hotaru-<version>-setup.exe`) installs for your user only, with no admin rights needed.
 - **Portable** (`Hotaru-<version>-portable.zip`): unzip it anywhere and run `Hotaru.exe`.
@@ -66,29 +57,25 @@ On first start, click **Download Jitendex** (about 40 MB). Hotaru lives in the t
 
 **On your screen:** hold <kbd>Alt</kbd>+<kbd>E</kbd> and point at a word. The popup stays until you click somewhere else. Click a "See also" word to open it, and the **+** to send the word to Anki.
 
-**Capture card:** select it from the list under the video, drag over the text region once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to automatically read new text as it appears). Look up words by hovering over the recognized text in the sidebar, or use the usual <kbd>Alt</kbd>+<kbd>E</kbd> hotkey directly over the fullscreen mode to show the popup.
+**Capture card:** select it from the list under the video, drag over the text region once, then press <kbd>Alt</kbd>+<kbd>Q</kbd> to read it (or <kbd>Alt</kbd>+<kbd>A</kbd> to read new text automatically as it appears). Look words up by pointing at the recognized text in the sidebar, or hold <kbd>Alt</kbd>+<kbd>E</kbd> over the video, in fullscreen too.
 
-| Hotkey                      | Does                                      |
-| --------------------------- | ----------------------------------------- |
-| <kbd>Alt</kbd>+<kbd>E</kbd> | Hold to read the screen and look up words |
-| <kbd>Alt</kbd>+<kbd>W</kbd> | Describe the scene                        |
-| <kbd>Alt</kbd>+<kbd>Q</kbd> | Read text (capture card)                  |
-| <kbd>Alt</kbd>+<kbd>A</kbd> | Auto-read on/off (capture card)           |
-| <kbd>Alt</kbd>+<kbd>R</kbd> | Pick the text region (capture card)       |
+| Hotkey                                          | Does                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| <kbd>Alt</kbd>+<kbd>E</kbd>                     | Hold to read the screen and look up words                  |
+| <kbd>Shift</kbd> or <kbd>Ctrl</kbd> (optional)  | Hold on its own to read in desktop apps, as in Yomitan     |
+| <kbd>Alt</kbd>+<kbd>W</kbd>                     | Describe the scene                                         |
+| <kbd>Alt</kbd>+<kbd>Q</kbd>                     | Read text (capture card)                                   |
+| <kbd>Alt</kbd>+<kbd>A</kbd>                     | Auto-read on/off (capture card)                            |
+| <kbd>Alt</kbd>+<kbd>R</kbd>                     | Pick the text region (capture card)                        |
 
 Change them under **Hotkeys**.
 
-<p align="center"><img src="docs/app.png" alt="The Hotaru Reader window with the lookup history"></p>
-
-<!-- Screenshot (record later): a card Hotaru added, open in Anki.
-<p align="center"><img src="docs/anki.png" alt="A card made with Hotaru, in Anki"></p>
--->
+<p align="center"><img src="docs/images/app.png" alt="The Hotaru Reader window with the lookup history"></p>
 
 ### Tips
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
-- **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds a second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
-- **Words inside the popup:** hold the read key over a popup and point at its Japanese to look those words up too.
+- **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
 - **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
@@ -99,19 +86,11 @@ Change them under **Hotkeys**.
 - **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
 - Your settings, history and dictionaries live in `%APPDATA%\Hotaru`. Upgrading or uninstalling leaves them alone.
 
-## Development
+## Build from source
 
-Install [Node.js](https://nodejs.org) 24+, then run `npm install` and `npm start`. Run from a checkout, Hotaru keeps `config.json`, `data/` and `dict/` in the repo folder.
+Install [Node.js](https://nodejs.org) 24+, then `npm ci` and `npm start`. From a checkout, Hotaru keeps `config.json`, `data/` and `dict/` in the repo folder. `npm run package` builds the portable zip and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php), the installer.
 
-| Command             | What it does                                                                     |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `npm start`         | Build the web client and start the server (`-- --no-browser` to skip the window) |
-| `npm run build`     | Compile `src/web` into `dist/`                                                   |
-| `npm run typecheck` | Type-check the server and the web client                                         |
-| `npm run lint`      | ESLint (typescript-eslint, type-aware) with Prettier                             |
-| `npm run package`   | Build the portable zip and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php), the installer |
-
-How it fits together, and how to check a change: [CLAUDE.md](CLAUDE.md).
+How it all fits together is in [docs/](docs/README.md); how to contribute is in [CONTRIBUTING](.github/CONTRIBUTING.md).
 
 ## Credits
 

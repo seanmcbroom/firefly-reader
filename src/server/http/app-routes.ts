@@ -1,88 +1,77 @@
-// App-wide routes: the status summary, the event stream, and settings shared by the page and the overlay helper.
+// App-wide routes: the status summary, the event stream, and settings shared by the page and the overlay helper (hotkeys,
+// theme, start with Windows).
 import {
   THEME_MODES,
+  ankiConfigured,
+  errorMessage,
   type AboutResponse,
   type Hotkeys,
+  type StartupRequest,
   type StatusResponse,
+  type ThemeRequest,
 } from '../../shared/api.ts';
-import { ankiConfigured } from '../anki/anki.ts';
-import { updateConfig } from '../config.ts';
 import type { Routes } from './context.ts';
-import { json, readJson } from './server.ts';
+import { HttpError, json, readJson } from './server.ts';
+import { bool, oneOf } from './validate.ts';
+
+/** A key combo as the page writes it ("Ctrl+Shift+F8", "Alt+Backquote"); see Hotkeys in src/shared/api.ts. */
+const COMBO = /^((Ctrl|Alt|Shift)\+)*[A-Za-z0-9]+$/;
 
 export const appRoutes: Routes = {
-  'GET /api/status': ({ config, ocr, dict, overlay, apiKey }, _req, res) => {
+  'GET /api/status': ({ config, ocr, dict, apiKey }, _req, res) => {
     const status: StatusResponse = {
-      ocr: {
-        ready: ocr.ready,
-        error: ocr.error,
-        maxDim: ocr.maxDim,
-        engine: ocr.engine,
-      },
-      dict: {
-        loaded: dict.loaded,
-        titles: dict.titles,
-        entries: dict.entryCount,
-        ...dict.list(),
-      },
-      describe: { available: apiKey.available, model: config.describe.model },
-      overlay: { running: overlay.running },
+      ocr: ocr.status(),
+      dict: { loaded: dict.loaded, titles: dict.titles, ...dict.list() },
+      describe: { available: apiKey.available },
       anki: { configured: ankiConfigured(config.anki) },
     };
     json(res, 200, status);
   },
 
-  'GET /api/about': ({ version }, _req, res) => {
-    const about: AboutResponse = { version };
-    json(res, 200, about);
-  },
+  'GET /api/about': ({ version }, _req, res) =>
+    json(res, 200, { version } satisfies AboutResponse),
 
   'GET /api/events': ({ events }, _req, res) => events.subscribe(res),
 
   'GET /api/hotkeys': ({ config }, _req, res) => json(res, 200, config.hotkeys),
 
-  'POST /api/hotkeys': async ({ config, dataDir, overlay }, req, res) => {
-    const body = await readJson<Partial<Hotkeys>>(req);
+  // Any of the hotkeys; the others keep theirs. Every action needs its own key.
+  'POST /api/hotkeys': async ({ config, saveConfig, overlay }, req, res) => {
+    const b = await readJson<Partial<Record<keyof Hotkeys, unknown>>>(req);
     const next = { ...config.hotkeys };
     for (const k of Object.keys(next) as (keyof Hotkeys)[]) {
-      const v = body[k];
-      if (
-        typeof v === 'string' &&
-        /^((Ctrl|Alt|Shift)\+)*[A-Za-z0-9]+$/.test(v)
-      )
-        next[k] = v;
+      const v = b[k];
+      if (v === undefined) continue;
+      if (typeof v !== 'string' || !COMBO.test(v))
+        throw new HttpError(400, `${k} must be a key combo like "Alt+Q"`);
+      next[k] = v;
     }
-    if (new Set(Object.values(next)).size !== Object.keys(next).length) {
-      return json(res, 400, { error: 'Each action needs a different key.' });
-    }
-    updateConfig(config, dataDir, { hotkeys: next });
-    overlay.setHotkeys(next);
+    if (new Set(Object.values(next)).size !== Object.keys(next).length)
+      throw new HttpError(400, 'Each action needs a different key.');
+    saveConfig({ hotkeys: next });
+    overlay.update('hotkeys');
     json(res, 200, next);
   },
 
-  'POST /api/theme': async ({ config, dataDir, overlay }, req, res) => {
-    const b = await readJson<{ theme?: unknown }>(req);
-    const theme = THEME_MODES.find(t => t === b.theme);
-    if (!theme)
-      return json(res, 400, {
-        error: `theme must be one of ${THEME_MODES.join(', ')}`,
-      });
-    updateConfig(config, dataDir, { theme });
-    overlay.setTheme(theme);
-    json(res, 200, { theme });
+  'POST /api/theme': async ({ saveConfig, overlay }, req, res) => {
+    const b = await readJson<Partial<Record<keyof ThemeRequest, unknown>>>(req);
+    const theme = oneOf('theme', THEME_MODES, b.theme);
+    saveConfig({ theme });
+    overlay.update('theme');
+    json(res, 200, { theme } satisfies ThemeRequest);
   },
 
   'GET /api/startup': ({ startup }, _req, res) =>
     json(res, 200, startup.settings()),
 
   'POST /api/startup': async ({ startup }, req, res) => {
-    const b = await readJson<{ enabled?: unknown }>(req);
-    if (typeof b.enabled !== 'boolean')
-      return json(res, 400, { error: 'enabled must be true or false' });
+    const b =
+      await readJson<Partial<Record<keyof StartupRequest, unknown>>>(req);
+    const enabled = bool('enabled', b.enabled);
     try {
-      startup.set(b.enabled);
+      startup.set(enabled);
     } catch (e) {
-      return json(res, 400, { error: (e as Error).message });
+      throw new HttpError(400, errorMessage(e)); // a source checkout has no Hotaru.exe to start
     }
     json(res, 200, startup.settings());
   },

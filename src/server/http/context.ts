@@ -11,11 +11,12 @@ import type { Overlay } from '../overlay/overlay.ts';
 import type { Startup } from '../startup.ts';
 
 export interface AppContext {
-  /** User data: config.json, data/, dict/. The repo root in dev, %APPDATA%\Hotaru when packaged. */
-  dataDir: string;
   /** The app's version, from package.json. */
   version: string;
+  /** The running config. Change it only through saveConfig. */
   config: Config;
+  /** Apply a change to the config and save it in config.json (only the keys in `patch` are written). */
+  saveConfig: (patch: Partial<Config>) => void;
   ocr: OcrManager;
   dict: Dictionary;
   overlay: Overlay;
@@ -30,7 +31,7 @@ export interface AppContext {
   staticDirs: Record<string, string>;
 }
 
-export type Handler = (
+type Handler = (
   ctx: AppContext,
   req: http.IncomingMessage,
   res: http.ServerResponse,

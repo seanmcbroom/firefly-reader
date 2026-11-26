@@ -2,23 +2,18 @@
 // "no dictionary" banner.
 import {
   JITENDEX_ID,
+  errorMessage,
+  type DictAddResponse,
   type DictBuild,
   type DictInfo,
+  type DictOrderRequest,
   type DictPref,
   type DictUpdateResponse,
   type DictsResponse,
-  type ErrorResponse,
 } from '../../shared/api.ts';
-import {
-  $,
-  errorMessage,
-  esc,
-  flash,
-  getJson,
-  ok,
-  postJson,
-} from '../lib/util.ts';
-import { openSheet, registerSheet, toggleSheet } from './sheets.ts';
+import { escapeHtml } from '../../shared/html.ts';
+import { $, api, flash } from '../lib/util.ts';
+import { openSheet, registerSheet } from './sheets.ts';
 
 /** How a dictionary being downloaded or built is named before it is installed. */
 const nameOf = (id: string): string => (id === JITENDEX_ID ? 'Jitendex' : id);
@@ -45,10 +40,11 @@ export class DictPanel {
   #uploading: string[] = [];
   /** Dictionaries whose update check is under way. */
   #checking = new Set<string>();
+  /** The sheet opened by itself once, on a first run with nothing installed. */
+  #prompted = false;
 
   constructor() {
     registerSheet(this.#panel, this.#button);
-    this.#button.addEventListener('click', () => this.toggle());
     this.#bannerAdd.addEventListener('click', () => this.open());
     this.#bannerGet.addEventListener('click', () => {
       void this.#getJitendex();
@@ -105,28 +101,25 @@ export class DictPanel {
   open(): void {
     openSheet(this.#panel);
   }
-  toggle(): void {
-    toggleSheet(this.#panel);
-  }
-
-  get empty(): boolean {
-    return this.#state.items.length === 0 && this.#state.building.length === 0;
-  }
 
   set(state: DictsResponse): void {
     this.#state = state;
     this.#render();
   }
 
+  /** On a first run (nothing installed or on its way), open the sheet once: it is where the fix is. */
+  promptIfEmpty(): void {
+    const { items, building } = this.#state;
+    if (this.#prompted || items.length || building.length) return;
+    this.#prompted = true;
+    this.open();
+  }
+
   /** Download and install the default dictionary. Progress comes back as `dict` events. */
   async #getJitendex(): Promise<void> {
     this.#get.disabled = this.#bannerGet.disabled = true;
     try {
-      ok(
-        await getJson<{ id: string } | ErrorResponse>('/api/dicts/jitendex', {
-          method: 'POST',
-        }),
-      );
+      await api<DictAddResponse>('/api/dicts/jitendex', { method: 'POST' });
     } catch (e) {
       flash(`Could not download Jitendex: ${errorMessage(e)}`, true);
     } finally {
@@ -139,11 +132,9 @@ export class DictPanel {
     this.#render();
     const title = this.#state.items.find(d => d.id === id)?.title ?? id;
     try {
-      const r = ok(
-        await getJson<DictUpdateResponse | ErrorResponse>(
-          `/api/dicts/update?id=${encodeURIComponent(id)}`,
-          { method: 'POST' },
-        ),
+      const r = await api<DictUpdateResponse>(
+        `/api/dicts/update?id=${encodeURIComponent(id)}`,
+        { method: 'POST' },
       );
       flash(
         r.status === 'updating'
@@ -167,11 +158,9 @@ export class DictPanel {
       this.#uploading.push(file.name);
       this.#render();
       try {
-        ok(
-          await getJson<{ id: string } | ErrorResponse>(
-            `/api/dicts?name=${encodeURIComponent(file.name)}`,
-            { method: 'POST', body: file },
-          ),
+        await api<DictAddResponse>(
+          `/api/dicts?name=${encodeURIComponent(file.name)}`,
+          { body: file },
         );
       } catch (e) {
         flash(`${file.name}: ${errorMessage(e)}`, true);
@@ -202,11 +191,9 @@ export class DictPanel {
   async #arrange(prefs: DictPref[]): Promise<void> {
     try {
       this.set(
-        ok(
-          await postJson<DictsResponse | ErrorResponse>('/api/dicts/order', {
-            dicts: prefs,
-          }),
-        ),
+        await api<DictsResponse>('/api/dicts/order', {
+          json: { dicts: prefs } satisfies DictOrderRequest,
+        }),
       );
     } catch (e) {
       flash(`Could not change the dictionaries: ${errorMessage(e)}`, true);
@@ -217,12 +204,9 @@ export class DictPanel {
   async #remove(id: string): Promise<void> {
     try {
       this.set(
-        ok(
-          await getJson<DictsResponse | ErrorResponse>(
-            `/api/dicts?id=${encodeURIComponent(id)}`,
-            { method: 'DELETE' },
-          ),
-        ),
+        await api<DictsResponse>(`/api/dicts?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        }),
       );
     } catch (e) {
       flash(`Could not remove: ${errorMessage(e)}`, true);
@@ -241,8 +225,8 @@ export class DictPanel {
     busy: DictBuild | undefined,
     frozen: boolean,
   ): string {
-    const id = esc(d.id),
-      title = esc(d.title);
+    const id = escapeHtml(d.id),
+      title = escapeHtml(d.title);
     const on = d.enabled || busy !== undefined;
     const toggle =
       `<input type="checkbox" class="dicton" data-toggle="${id}" ${d.enabled ? 'checked' : ''} ${busy ? 'disabled' : ''}` +
@@ -257,10 +241,10 @@ export class DictPanel {
       : `${d.enabled && d.updatable ? `<button class="btn ghost small" data-update="${id}" ${this.#checking.has(d.id) ? 'disabled' : ''} title="Check for a newer revision">${this.#checking.has(d.id) ? 'Checking…' : 'Update'}</button>` : ''}` +
         `<button class="btn ghost small" data-remove="${id}" title="Remove ${title}">Remove</button>`;
     const credits = d.attribution
-      ? `<details class="credits"><summary>Credits</summary><p>${esc(d.attribution)}</p></details>`
+      ? `<details class="credits"><summary>Credits</summary><p>${escapeHtml(d.attribution)}</p></details>`
       : '';
     const size = on
-      ? `${d.entries.toLocaleString()} entries${d.revision && !d.title.includes(d.revision) ? ` · ${esc(d.revision)}` : ''}`
+      ? `${d.entries.toLocaleString()} entries${d.revision && !d.title.includes(d.revision) ? ` · ${escapeHtml(d.revision)}` : ''}`
       : 'off, not loaded';
     return `
       <div class="dictrow item${on ? '' : ' off'}">
@@ -290,11 +274,11 @@ export class DictPanel {
         .filter(b => !installed.has(b.id))
         .map(
           b => `
-        <div class="dictrow"><div class="dictname"><span>${esc(nameOf(b.id))}</span></div><span class="muted">${progress(b)}</span></div>`,
+        <div class="dictrow"><div class="dictname"><span>${escapeHtml(nameOf(b.id))}</span></div><span class="muted">${progress(b)}</span></div>`,
         ),
       ...this.#uploading.map(
         n =>
-          `<div class="dictrow"><div class="dictname"><span>${esc(n)}</span></div><span class="muted">uploading…</span></div>`,
+          `<div class="dictrow"><div class="dictname"><span>${escapeHtml(n)}</span></div><span class="muted">uploading…</span></div>`,
       ),
     ];
     // The default dictionary is offered until it is installed (or on its way).
@@ -307,7 +291,7 @@ export class DictPanel {
     this.#list.innerHTML =
       rows.join('') ||
       (this.#offer.hidden
-        ? '<p class="muted">No dictionaries installed.</p>'
+        ? '<p class="placeholder">No dictionaries installed.</p>'
         : '');
     this.#note.hidden = items.length === 0;
 

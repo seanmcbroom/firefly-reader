@@ -1,10 +1,10 @@
-// History of looked-up words with a counter, so words that keep coming back stand out.
-// One small JSON file (data/lookups.json), rewritten shortly after each change; nothing runs while idle.
-import fs from 'node:fs';
-import path from 'node:path';
-import type { DictEntry, LookupItem } from '../../shared/api.ts';
+// History of looked-up words with a counter, so words that keep coming back stand out. A lookup is counted when a popup (the
+// page's or the helper's) stays up long enough. One small JSON file (data/lookups.json), rewritten shortly after each change;
+// nothing runs while idle.
+import { errorMessage, type LookupItem } from '../../shared/api.ts';
+import { readJsonFile, writeJsonFile } from '../files.ts';
 
-/** The same word reported again this soon is hover jitter, not a new lookup. */
+/** The same word as the last one, reported again this soon, is hover jitter, not a new lookup. */
 const REPEAT_WINDOW_MS = 3000;
 const SAVE_DELAY_MS = 300;
 
@@ -13,6 +13,9 @@ function lookupKey(term: string, reading: string): string {
 }
 
 export class LookupStore {
+  /** Called with each lookup that was counted. */
+  onRecord: ((item: LookupItem) => void) | null = null;
+
   readonly #file: string;
   readonly #items = new Map<string, LookupItem>();
   #lastKey = '';
@@ -22,12 +25,10 @@ export class LookupStore {
   constructor(file: string) {
     this.#file = file;
     try {
-      for (const it of JSON.parse(
-        fs.readFileSync(file, 'utf8'),
-      ) as LookupItem[])
+      for (const it of readJsonFile<LookupItem[]>(file) ?? [])
         this.#items.set(it.key, it);
     } catch {
-      /* no history yet, or an unreadable file: start empty */
+      /* an unreadable file: start empty */
     }
   }
 
@@ -35,24 +36,13 @@ export class LookupStore {
     return [...this.#items.values()];
   }
 
-  #count(term: string, reading: string): number {
-    return this.#items.get(lookupKey(term, reading))?.count ?? 0;
-  }
-
-  /** Tell each entry how often it has been looked up before (`seen`). The popups don't show it; the Lookups tab lists the counts. */
-  annotate(entries: DictEntry[]): DictEntry[] {
-    return entries.map(e => {
-      const seen = this.#count(e.term, e.reading);
-      return seen ? { ...e, seen } : e;
-    });
-  }
-
-  /** Count one lookup. Returns the updated item, or null when it was a repeat inside the jitter window. */
+  /** Count one lookup. Returns the updated item, or null for no word or a repeat inside the jitter window. */
   record(word: {
     term: string;
     reading: string;
     gloss: string;
   }): LookupItem | null {
+    if (!word.term) return null;
     const key = lookupKey(word.term, word.reading);
     const now = Date.now();
     if (key === this.#lastKey && now - this.#lastAt < REPEAT_WINDOW_MS)
@@ -73,6 +63,7 @@ export class LookupStore {
     if (word.gloss) item.gloss = word.gloss;
     this.#items.set(key, item);
     this.#save();
+    this.onRecord?.(item);
     return item;
   }
 
@@ -102,10 +93,9 @@ export class LookupStore {
 
   #write(): void {
     try {
-      fs.mkdirSync(path.dirname(this.#file), { recursive: true });
-      fs.writeFileSync(this.#file, JSON.stringify(this.list()));
+      writeJsonFile(this.#file, this.list());
     } catch (e) {
-      console.error(`[lookups] could not save: ${(e as Error).message}`);
+      console.error(`[lookups] could not save: ${errorMessage(e)}`);
     }
   }
 }

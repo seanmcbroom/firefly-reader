@@ -1,5 +1,6 @@
 // The Claude API key for scene descriptions: one saved from Settings, else ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) from the
-// environment. The saved key lives in its own file under data/ (gitignored), never in config.json, which a dev checkout commits.
+// environment. The saved key lives in its own file, data/anthropic-key, never in config.json (which people share when asking
+// for help).
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ApiKeyResponse } from '../../shared/api.ts';
@@ -29,11 +30,7 @@ export class ApiKeyStore {
 
   /** Is there any key to describe scenes with? */
   get available(): boolean {
-    return Boolean(
-      this.#saved ??
-      process.env.ANTHROPIC_API_KEY ??
-      process.env.ANTHROPIC_AUTH_TOKEN,
-    );
+    return this.status().source !== null;
   }
 
   status(): ApiKeyResponse {

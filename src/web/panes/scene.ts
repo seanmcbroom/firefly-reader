@@ -1,5 +1,5 @@
 // The scene panel: Claude's description of the current frame. Its pane stays hidden until a description is asked for.
-import { muted } from '../lib/util.ts';
+import { placeholder } from '../lib/util.ts';
 import { jpBlock } from '../text/jp-block.ts';
 
 export class ScenePanel {
@@ -12,7 +12,7 @@ export class ScenePanel {
   }
 
   loading(): void {
-    this.#set(muted('Looking at the scene…'));
+    this.#set(placeholder('Looking at the scene…'));
   }
 
   show(text: string): void {

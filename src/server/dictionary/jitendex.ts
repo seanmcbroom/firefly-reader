@@ -3,7 +3,8 @@
 // Jitendex marks every part of an entry with data-sc-content: sense-group > [tag spans, sense > [tag spans, glossary,
 // extra-info > example-sentence | xref | antonym | info-gloss | sense-note | lang-source | graphic]], then forms and
 // attribution. This walks that structure instead of flattening it to text, so the popups can draw it like Jitendex does
-// (without its HTML). Entries without it (other dictionaries) give null and are flattened as before (build.ts).
+// (without its HTML). Content without it (other dictionaries) gives null: build.ts flattens it to text lines, with its
+// <details> lifted into drop-downs.
 import type {
   DictEntry,
   DictForms,
@@ -15,6 +16,7 @@ import type {
   RubyRun,
   TagKind,
 } from '../../shared/api.ts';
+import { TAG_LETTER, tagText } from '../../shared/tags.ts';
 
 // --- Yomitan structured content ---
 export interface Node {
@@ -77,13 +79,20 @@ const find = (n: ContentNode | undefined, content: string): Node[] =>
   findAll(n, k => k.data?.content === content);
 const first = (n: ContentNode | undefined, content: string): Node | undefined =>
   find(n, content)[0];
-const firstTag = (n: ContentNode | undefined, tag: string): Node | undefined =>
-  findAll(n, k => k.tag === tag)[0];
+/** The first `tag` element under `n`. */
+export const firstTag = (
+  n: ContentNode | undefined,
+  tag: string,
+): Node | undefined => findAll(n, k => k.tag === tag)[0];
+
+/** The query of a link to another entry: "?query=悪どい&primary_reading=あくどい". */
+export const linkQuery = (href: string | undefined): URLSearchParams =>
+  new URLSearchParams((href ?? '').replace(/^\?/, ''));
 
 // --- tags ---
 
 /** A tag as the cache stores it ("p:n", "m:col", "u:uk") and what it stands for, kept once per dictionary in meta.json. */
-export interface TagInfo {
+interface TagInfo {
   kind: TagKind;
   label: string;
   title?: string;
@@ -96,13 +105,6 @@ const TAG_KIND: Record<string, TagKind> = {
   'field-info': 'field',
   'dialect-info': 'dialect',
 };
-const KIND_PREFIX: Record<TagKind, string> = {
-  pos: 'p',
-  misc: 'm',
-  field: 'f',
-  dialect: 'd',
-  kana: 'u',
-};
 
 /** The stored code of a tag span, registering it in `tags`; null when `n` is not a tag. JMdict "uk" is a kind of its own. */
 function tagOf(n: Node, tags: TagTable): string | null {
@@ -111,7 +113,7 @@ function tagOf(n: Node, tags: TagTable): string | null {
   const label = tidy(text(n));
   const code = n.data?.code || label;
   const kind: TagKind = base === 'misc' && code === 'uk' ? 'kana' : base;
-  const key = `${KIND_PREFIX[kind]}:${code}`;
+  const key = `${TAG_LETTER[kind]}:${code}`;
   tags[key] ??= {
     kind,
     label,
@@ -127,7 +129,7 @@ export type StoredSense = Omit<DictSense, 'group' | 'tags'> & {
   group?: string[];
   tags?: string[];
 };
-export interface Structured {
+interface Structured {
   sn: StoredSense[];
   fm?: DictForms;
 }
@@ -236,7 +238,7 @@ function parseExtras(info: Node, out: StoredSense, ctx: ParseContext): void {
       case 'antonym': {
         const kind = data.content;
         const a = firstTag(first(box, `${kind}-content`), 'a');
-        const q = new URLSearchParams((a?.href ?? '').replace(/^\?/, ''));
+        const q = linkQuery(a?.href);
         const term = q.get('query') || tidy(text(a));
         if (!term) break;
         const reading = q.get('primary_reading');
@@ -371,8 +373,8 @@ function resolveTag(code: string, tags: TagTable): DictTag {
   const known = tags[code];
   if (known) return known;
   const kind =
-    (Object.keys(KIND_PREFIX) as TagKind[]).find(k =>
-      code.startsWith(`${KIND_PREFIX[k]}:`),
+    (Object.keys(TAG_LETTER) as TagKind[]).find(k =>
+      code.startsWith(`${TAG_LETTER[k]}:`),
     ) ?? 'pos';
   return { kind, label: code.slice(2) };
 }
@@ -393,23 +395,14 @@ export function resolveSenses(
   }));
 }
 
-/** Kind prefixes in the plain gloss lines ("m:colloquial"); see src/web/text/pos.ts. */
-const LINE_PREFIX: Record<TagKind, string> = {
-  pos: '',
-  misc: 'm:',
-  field: 'f:',
-  dialect: 'd:',
-  kana: 'u:',
-};
-
 /**
  * The senses as plain gloss lines, "[noun, m:colloquial] pistol": what Anki's {glossary}, the lookup history and the merged
  * entries use. A sense carries its group's tags (on the group's first sense) and then its own.
  */
 export function plainGlosses(senses: DictSense[]): string[] {
   return senses.map(s => {
-    const tags = [...(s.group ?? []), ...(s.tags ?? [])].map(
-      t => LINE_PREFIX[t.kind] + t.label,
+    const tags = [...(s.group ?? []), ...(s.tags ?? [])].map(t =>
+      tagText(t.kind, t.label),
     );
     const text = s.glosses.join('; ');
     return tags.length ? `[${tags.join(', ')}] ${text}` : text;

@@ -48,7 +48,6 @@ export function mergeByHeadword(entries: DictEntry[]): DictEntry[] {
       group.seqs.get(e.dict) !== e.seq;
     if (group && !separate) {
       addSection(group, e, e.seq);
-      group.seen ??= e.seen;
     } else {
       const fresh: Group = {
         ...e,

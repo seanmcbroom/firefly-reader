@@ -18,7 +18,7 @@
   --read: "Noto Serif JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
   --ar: 1.7778; /* video aspect ratio, set from the page once the capture card reports its size */
   --chrome: 148px; /* app bar + dock + gaps; what the video must leave room for */
-  /* gloss tag chips: Jitendex's own colours, one per kind of tag, the same in light and dark (src/web/text/pos.ts;
+  /* gloss tag chips: Jitendex's own colours, one per kind of tag, the same in every theme (src/shared/tags.ts;
      the native popup's Palette.Tag* match) */
   --tag-pos: #565656;
   --tag-misc: #a52a2a; /* brown */
@@ -29,7 +29,7 @@
   --on-tag: #fff;
   --tag-wasei: #f0a020; /* Jitendex's orange "wasei" chip (a loanword coined in Japan), with dark text */
   --on-tag-wasei: #1c1c1c;
-  /* the video well and what sits on it: dark in both themes, since it frames video */
+  /* the video well and what sits on it: dark in every theme, since it frames video */
   --stage: #121110;
   --letterbox: #000;
   --on-stage: #e9e7e1;
@@ -71,7 +71,8 @@
   --toast-bg: #1c1e21;
   --toast-fg: #ffffff;
   --shadow: 3px 3px 0 rgba(28, 30, 33, .14);
-  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs) */
+  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs). Cocoa and Hanami
+     share these; only Dark has its own. */
   --box-info: #3f6a2b; /* Explanation, Literally */
   --box-note: #86560a; /* Note */
   --box-origin: #7a3a78; /* language of origin */
@@ -105,15 +106,10 @@
   --toast-bg: #3a281e;
   --toast-fg: #f7efe1;
   --shadow: 3px 3px 0 rgba(58, 40, 30, .18);
-  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs) */
-  --box-info: #3f6a2b; /* Explanation, Literally */
-  --box-note: #86560a; /* Note */
-  --box-origin: #7a3a78; /* language of origin */
-  --box-see: #3f5794; /* See also */
-  --box-antonym: #8a4420; /* Antonym */
 }
 
-/* ---------- dark: ink at night (near-black, warm grey, cream; no orange) ---------- */
+/* ---------- dark: ink at night (near-black, warm grey, cream; no orange or brown; Palette.Dark in Theme.cs mirrors it,
+   and so does the Auto copy under prefers-color-scheme below) ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #0e0d0c;
@@ -171,11 +167,6 @@
   --toast-bg: #3d2230;
   --toast-fg: #fdf0f2;
   --shadow: 3px 3px 0 rgba(61, 34, 48, .18);
-  --box-info: #3f6a2b;
-  --box-note: #86560a;
-  --box-origin: #7a3a78;
-  --box-see: #3f5794;
-  --box-antonym: #8a4420;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -275,7 +266,7 @@ select:hover { background: var(--hover); }
 .own-window #appbar { padding-right: 0; -webkit-app-region: drag; app-region: drag; }
 .own-window #appbar :is(button, select, input, a), .own-window #status > * { -webkit-app-region: no-drag; app-region: no-drag; }
 .own-window .caption { display: flex; align-self: stretch; margin: -8px 0 -8px -10px; }
-.caption button { display: grid; place-items: center; width: 46px; border: 0; border-radius: 0; background: none; color: var(--ink); }
+.caption button { display: grid; place-items: center; width: 46px; color: var(--ink); }
 .caption button:hover { background: var(--hover); }
 .caption .close:hover { background: var(--red); color: var(--page); }
 .caption button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -340,14 +331,18 @@ body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none 
 /* ---------- the reading column ---------- */
 .pane { display: flex; flex-direction: column; min-height: 0; }
 .pane > header { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin-bottom: 6px; }
-h2 { margin: 0; font: 700 16px/1.2 var(--display); color: var(--ink); }
+/* headings in the display face: the panes', the tabs, Settings' sections, the Jitendex offer */
+h2, .tab, .setting h3, .offer-head h3 { font: 700 16px/1.2 var(--display); }
+h2 { margin: 0; color: var(--ink); }
 #lines-pane { flex: 1 1 60%; }
 #scene-pane { flex: 0 1 34%; }
 #history, #lookups, #scene { flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); }
 #lookups { display: flex; flex-direction: column; }
 #scene { padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
-.muted { margin: 0; padding: 10px 14px; color: var(--muted); }
-#scene .muted { padding: 0; }
+.muted { color: var(--muted); }
+/* a pane's or list's line while it has nothing to show (placeholder() in src/web/lib/util.ts) */
+.placeholder { margin: 0; padding: 10px 14px; color: var(--muted); }
+#scene .placeholder { padding: 0; }
 .error { color: var(--red); }
 
 /* the lines you have read: a notebook page with a red margin rule, the newest line marked with the highlighter */
@@ -367,16 +362,16 @@ h2 { margin: 0; font: 700 16px/1.2 var(--display); color: var(--ink); }
 .line:first-child .meta { display: block; }
 .line:first-child .jp span { background: linear-gradient(transparent 64%, var(--hl-soft) 64%); }
 .line .jp span.hl { background: linear-gradient(transparent 10%, var(--hl) 10%, var(--hl) 95%, transparent 95%); color: var(--on-hl); }
-#history > .muted { padding-left: 50px; }
+#history > .placeholder { padding-left: 50px; }
 @keyframes arrive { from { background-color: var(--hl-soft); } to { background-color: transparent; } }
 
 /* ---------- tabs and the lookup list ---------- */
 .tabs { display: flex; gap: 16px; }
-.tab { padding: 2px 0 4px; border-bottom: 2px solid transparent; font: 700 16px/1.2 var(--display); color: var(--muted); }
+.tab { padding: 2px 0 4px; border-bottom: 2px solid transparent; color: var(--muted); }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); border-bottom-color: var(--ink); }
 .count { margin-left: 5px; padding: 0 5px; border: 1px solid var(--line); border-radius: var(--r); font: 600 11px/16px var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; vertical-align: 2px; }
-body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: none; }
+body.desktop-mode #tab-lines { display: none; }
 
 .listbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
@@ -398,10 +393,12 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 /* how many times a word has been looked up: "3×" */
 .times { font: 700 13px/1 var(--ui); color: var(--ink); font-variant-numeric: tabular-nums; }
 
-/* ---------- sheets (hotkeys, dictionaries, settings) ---------- */
+/* ---------- sheets (hotkeys, dictionaries, settings, credits) ---------- */
+/* a sheet of paper on the desk: the sheets and the popups */
+.sheet, .popup { border: 1px solid var(--line); border-radius: var(--r); background: var(--page); box-shadow: var(--shadow); }
 .sheet {
   position: fixed; z-index: 20; top: 60px; right: 16px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto;
-  padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); box-shadow: var(--shadow);
+  padding: 16px;
 }
 .sheet.wide { width: min(460px, calc(100vw - 32px)); }
 .sheet-title { margin-bottom: 10px; font: 700 20px/1.2 var(--display); }
@@ -409,8 +406,8 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
    The longer explanations are "?" tips (src/web/lib/tip.ts); a .note under the heading shows only when something needs doing. */
 .setting + .setting { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .setting > header { display: flex; align-items: center; min-height: 24px; margin-bottom: 8px; }
-.setting h3 { margin: 0; font: 700 16px/1.2 var(--display); }
-.setting > header > :is(.chip, kbd, .keys) { margin-left: auto; }
+.setting h3 { margin: 0; }
+.setting > header > :is(.chip, .keys) { margin-left: auto; }
 .setting > header > .keys { display: flex; gap: 4px; } /* both hold keys */
 .setting a, #about-panel a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
 .setting a:hover, #about-panel a:hover { color: var(--ink); }
@@ -459,11 +456,9 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
   border: 1px solid var(--muted); border-radius: var(--r); color: var(--muted); font: 700 10px/1 var(--ui); cursor: help;
 }
 .tip:hover, .tip[aria-describedby] { border-color: var(--ink); color: var(--ink); }
-#tip {
-  position: fixed; z-index: 50; max-width: min(280px, calc(100vw - 16px)); padding: 6px 9px;
-  border: 1px solid var(--line); border-radius: var(--r); background: var(--toast-bg); box-shadow: var(--shadow);
-  color: var(--toast-fg); font-size: 12px; line-height: 1.45; pointer-events: none;
-}
+/* the dark note: a "?" tip (#tip) and the toolbar's flash message (#flash) */
+#tip, #flash { border: 1px solid var(--line); border-radius: var(--r); background: var(--toast-bg); box-shadow: var(--shadow); color: var(--toast-fg); }
+#tip { position: fixed; z-index: 50; max-width: min(280px, calc(100vw - 16px)); padding: 6px 9px; font-size: 12px; line-height: 1.45; pointer-events: none; }
 .keyrow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 8px; margin-bottom: 1px; border-radius: var(--r); text-align: left; color: var(--ink-2); }
 .keyrow:hover { background: var(--hover); color: var(--ink); }
 .keyrow.listening { color: var(--ink); background: var(--hover); }
@@ -478,7 +473,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .dictrow + .dictrow { border-top: 1px solid var(--hair); }
 .dictname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .dictname > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dictrow .muted { padding: 0; font-size: 12px; white-space: nowrap; }
+.dictrow .muted { font-size: 12px; white-space: nowrap; }
 /* An installed dictionary: its on/off switch, its name (cut short if need be) with ↑ ↓ on the right, its size with Update /
    Remove below them, its credits under all that. One that is off reads muted. */
 .dictrow.item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
@@ -499,9 +494,9 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 /* the default dictionary, offered until it is installed */
 #dict-offer { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); }
 .offer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.offer-head h3 { margin: 0; font: 700 16px/1.2 var(--display); }
-#dict-offer .muted { padding: 6px 0 0; font-size: 12.5px; }
-#dict-list > .muted { padding: 4px; }
+.offer-head h3 { margin: 0; }
+#dict-offer .muted { margin: 0; padding-top: 6px; font-size: 12.5px; }
+#dict-list > .placeholder { padding: 4px; }
 #dict-drop {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 16px;
   border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); font-size: 13px; text-align: center;
@@ -516,7 +511,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
   --popup-size: 1; --popup-w: 460px; --popup-maxh: 60vh;
   position: fixed; z-index: 10; width: max-content; max-width: min(calc(var(--popup-w) * var(--popup-size)), calc(100vw - 16px));
   max-height: var(--popup-maxh); overflow-y: auto; padding: calc(9px * var(--popup-size)) calc(16px * var(--popup-size)) calc(12px * var(--popup-size));
-  border: 1px solid var(--line); border-radius: var(--r); background: var(--page); box-shadow: var(--shadow); font-size: 13.5px; color: var(--ink);
+  font-size: 13.5px; color: var(--ink);
 }
 .popup .pz { zoom: var(--popup-size); }
 .popup .entry { position: relative; }
@@ -524,7 +519,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .popup .entry:has(.anki-add) .dict { margin-right: 34px; }
 .popup .term { font: 700 26px/1.3 var(--read); }
 .popup .term rt { font: 500 13px/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
-/* pitch accent: a line over the high morae, a mark where it drops, the downstep number after */
+/* pitch accent: a line over the high morae and a mark where it drops (the downstep number is in the tooltip) */
 .popup .pitch { margin-left: 14px; font: 500 15px/1.25 var(--read); color: var(--ink); white-space: nowrap; }
 .popup .pat { display: inline-block; white-space: nowrap; }
 .popup .pat + .pat { margin-left: 12px; }
@@ -567,22 +562,20 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 .popup .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
 .popup .blk-body p { margin: 3px 0; white-space: pre-wrap; }
 .popup .gloss .tag { margin-right: 6px; vertical-align: 1px; }
-.popup .x { margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box-info); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
-.popup .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box-info); }
-.popup .x-note { border-color: var(--box-note); }
-.popup .x-note .xl { color: var(--box-note); }
-.popup .x-origin { border-color: var(--box-origin); }
-.popup .x-origin .xl { color: var(--box-origin); }
-.popup .x-see { border-color: var(--box-see); }
-.popup .x-see .xl, .popup .x-see .ref { color: var(--box-see); }
-.popup .x-antonym { border-color: var(--box-antonym); }
-.popup .x-antonym .xl, .popup .x-antonym .ref { color: var(--box-antonym); }
+/* a sense's boxes (Explanation, Note, origin, See also, Antonym, an example): a rule and a label in the box's colour, --box */
+.popup .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.popup .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box); }
+.popup .x-note { --box: var(--box-note); }
+.popup .x-origin { --box: var(--box-origin); }
+.popup .x-see { --box: var(--box-see); }
+.popup .x-antonym { --box: var(--box-antonym); }
+.popup :is(.x-see, .x-antonym) .ref { color: var(--box); }
 .popup .ref { font: 600 15px/1.3 var(--read); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .popup .ref:hover { text-decoration-thickness: 2px; }
 .popup .ref rt { font: 500 9.5px/1.2 var(--read); }
 .popup .xg { margin-left: 8px; font-size: 12px; color: var(--muted); }
 .popup .tag.k-wasei { margin-left: 6px; background: var(--tag-wasei); color: var(--on-tag-wasei); }
-.popup .x-example { border-color: var(--line); }
+.popup .x-example { --box: var(--line); }
 .popup .ex-ja { font: 500 15px/1.9 var(--read); color: var(--ink); }
 .popup .ex-ja rt { font: 500 9.5px/1.2 var(--read); color: var(--muted); }
 .popup .kw { background: linear-gradient(transparent 60%, var(--hl-soft) 60%); }
@@ -634,8 +627,7 @@ body.desktop-mode #tab-lines, body.desktop-mode #btn-clear-history { display: no
 /* ---------- toast ---------- */
 #flash {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; max-width: min(560px, calc(100vw - 32px));
-  padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--toast-bg); box-shadow: var(--shadow);
-  color: var(--toast-fg); font-size: 13.5px;
+  padding: 8px 16px; font-size: 13.5px;
 }
 #flash.bad { border-color: var(--red); border-left-width: 4px; }
 

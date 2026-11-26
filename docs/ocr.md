@@ -1,0 +1,100 @@
+# OCR: reading text from the screen
+
+`src/server/ocr/`. Two engines read Japanese text and return one box per character; `OcrManager` holds both and passes
+reads to the one chosen in Settings > Text reader (`config.json` `ocrEngine`), switching live without a restart.
+
+## Where images come from
+
+- **Capture card** (the page): the text region is cropped from the `<video>`, upscaled so it is at least 240 px high (160 px
+  for Auto-read, where speed matters more; never past the engine's `maxDim`), and sent as a PNG body to `POST /api/ocr`
+  (`src/web/app/reader.ts`, `capture/capture.ts`).
+- **Desktop mode** (the helper): the screen under the cursor (or a `readHeight` strip) is written as raw 8-bit gray to
+  `%TEMP%\hotaru-<pid>-<seq>.gray` and announced with `{type:"ocr", raw, w, h, seq}`. `overlay.ts` reads it (only files named
+  like that, then deletes it) into a `Raster` (`image.ts` `grayRaster`): a quarter of the bytes of a colour frame.
+
+`image.ts` has no dependencies: `decodePng` (8-bit RGB/RGBA, through the built-in zlib) for MeikiOCR, and `encodeGrayBmp`,
+which turns a gray raster into an 8-bit palette BMP for the Windows worker.
+
+## The engine interface (`engine.ts`)
+
+```ts
+interface OcrEngine {
+  ready: boolean; error: string | null; maxDim: number;
+  onChange: (() => void) | null;          // ready or error changed
+  start(): void; stop(): void;
+  recognize(image: Buffer | Raster, signal?: AbortSignal): Promise<OcrResult | ErrorResponse>;
+}
+```
+
+A result (`OcrResult` in `api.ts`) is the text (lines joined by `\n`), `boxes` (per line, per character: `{ c, x, y, w, h }`
+in pixels of the submitted image), the image size, `ms` and, when known, `engineMs`. Errors are values, not throws; a read
+stopped through its signal answers `{ error: CANCELLED }`.
+
+## OcrManager (`manager.ts`)
+
+Looks like an engine itself, so the rest of the server just calls `ocr.recognize(...)`.
+
+- `use(engine)` stops the old engine (freeing its memory: MeikiOCR's models, the worker process) and starts the new one.
+- `useDevice(device)` moves MeikiOCR between CPU and GPU (now, if it is the engine in use).
+- `onChange` fires when the engine changes or the one in use becomes ready or fails; `main.ts` turns that into the `ocr`
+  event, so the page never polls for it. `status()` is what `/api/status` and the event carry.
+- `downloadMeikiModels(onProgress)` fetches the two models into `models/meiki/` when they are missing, with whole-percent
+  progress (`ocr-models` events), then loads them if MeikiOCR is in use.
+
+## Windows OCR (`windows.ts`, `native/ocr.ps1`)
+
+The default. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerShell 5.1 process
+(`powershell -File native/ocr.ps1 <lang>`, started through `spawnJsonLines`).
+
+- **Protocol**: the worker's first line is its status: `{"ready":true,"lang","maxDim"}`, or `{"ready":false,"error"}` when
+  the Windows language pack isn't installed. Then one base64 image (PNG or BMP) per line on stdin gets one JSON line back:
+  `{width, height, lines:[{text, words:[{t,x,y,w,h}]}], engineMs}` or `{error}`. Answers are matched to requests **in order**
+  (FIFO), per worker.
+- **Clean-up on the server**: Windows puts spaces between Japanese characters; `cleanLine` removes spaces next to CJK
+  characters (Latin spacing stays). `charBoxes` splits each word box evenly into per-character boxes and gives every box the
+  line's full height, so the hover boxes are even.
+- **Can't be stopped part way**: a request sent to the worker runs to the end, so this engine ignores the abort signal.
+- **Crashes**: pending reads fail with "OCR worker crashed" and the worker restarts after 1 s. After 3 exits in a row within
+  10 s of starting, it stops restarting and says so (`error`), instead of looping forever.
+- Test it alone: pipe one base64 PNG per line into `powershell -File native/ocr.ps1 ja`.
+
+## MeikiOCR (`meiki.ts`)
+
+[MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer trained on Japanese game text,
+run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds; horizontal text only.
+
+- **Lazy**: `onnxruntime-node` is imported only when MeikiOCR starts (`meikiRuntime()`); the server runs without it.
+- **Models** (`MEIKI_MODELS`, LGPL-3.0, ~31 MB): `models/meiki/detect.onnx` (960×544 input) and `recognize.onnx` (960×32),
+  committed and packaged; downloaded from Hugging Face only if missing.
+- **A read**, queued one at a time:
+  1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
+     the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
+     Lines with confidence > 0.4 are kept, mapped back to image pixels, sorted top to bottom.
+  2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
+     half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
+     GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
+  3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
+     more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
+     and height, the same shape as the Windows engine's boxes.
+- **Warm-up**: the first inference is slow (setup; shader compiles on the GPU), so it runs one detection and one full batch
+  at load time. "Ready" is announced after that.
+
+### CPU or GPU (`config.json` `ocrDevice`)
+
+- **CPU** (default): 4 threads (`intraOpNumThreads`), so a read doesn't starve the game.
+- **GPU**: ONNX Runtime's **WebGPU** provider (Dawn on Direct3D 12), which needs `dxcompiler.dll` beside `onnxruntime.dll`
+  (the package keeps it). **Not DirectML**: with these models DirectML finds no lines and misreads characters, at every
+  optimization level, so the package deletes `DirectML.dll`.
+- A GPU that can't start (no D3D12 adapter, a missing DLL) loads on the CPU instead and reports why as `gpuFallback`
+  (Settings shows it).
+- A GPU run can't be cancelled, so one that takes over 15 s (60 s during warm-up) is taken as stuck: the read fails with "The
+  GPU stopped responding: MeikiOCR moved to the CPU", and MeikiOCR reloads on the CPU. The stuck session isn't released (it
+  may still be running).
+- Measured on a GTX 1070 (comment in `meiki.ts`): detection 58 ms against 115 ms on the CPU, a 60-line page 0.47 s against
+  1.2 s, 630–670 MB of GPU memory.
+
+## Testing OCR
+
+Render synthetic screens with known Japanese text (System.Drawing, game-like fonts and outlines), `POST /api/ocr` them to a
+scratch server with each engine, and compare the text and boxes ([development.md](development.md)). A MeikiOCR change
+should give identical text and boxes before and after unless it means to change them.

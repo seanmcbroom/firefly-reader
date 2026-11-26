@@ -14,9 +14,8 @@ for style, weight in (("Regular", 400), ("Bold", 700)):
     font.flavor = None  # plain TTF
     bold = style == "Bold"
     names = font["name"]
-    for rec in list(names.names):
-        if rec.nameID in (16, 17, 21, 22, 25):  # typographic / WWS names would split the family again
-            names.removeNames(nameID=rec.nameID)
+    for nid in (16, 17, 21, 22, 25):  # typographic / WWS names would split the family again
+        names.removeNames(nameID=nid)
     full, ps = f"{FAMILY} {style}", f"NotoSerifJP-{style}"
     for nid, text in ((1, FAMILY), (2, style), (3, f"{ps};hotaru"), (4, full), (6, ps)):
         names.setName(text, nid, 3, 1, 0x409)

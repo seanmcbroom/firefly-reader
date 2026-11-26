@@ -75,6 +75,13 @@ static class Launcher
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Hotaru");
     }
 
+    /// <summary>Open a file, folder or link the way Explorer would; nothing happens when it can't be.</summary>
+    public static void Shell(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception) { }
+    }
+
     public static void ShowError(string text)
     {
         MessageBox.Show(text, "Hotaru Reader", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -192,8 +199,8 @@ class TrayApp : ApplicationContext
         var bold = new Font(open.Font, FontStyle.Bold);
         open.Font = bold;
         menu.Disposed += delegate { bold.Dispose(); };
-        menu.Items.Add("Open data folder", null, delegate { Shell(data); });
-        menu.Items.Add("Open log", null, delegate { Shell(logFile); });
+        menu.Items.Add("Open data folder", null, delegate { Launcher.Shell(data); });
+        menu.Items.Add("Open log", null, delegate { Launcher.Shell(logFile); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Hotaru", null, delegate { Quit(); });
 
@@ -263,7 +270,7 @@ class TrayApp : ApplicationContext
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            Shell(url); // no Edge: the default browser
+            Launcher.Shell(url); // no Edge: the default browser
         }
     }
 
@@ -339,12 +346,6 @@ class TrayApp : ApplicationContext
     void OnUi(Action action)
     {
         try { ui.BeginInvoke(action); } catch (InvalidOperationException) { } // handle gone: shutting down
-    }
-
-    static void Shell(string target)
-    {
-        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-        catch (Exception) { }
     }
 
     static string Quote(string arg)

@@ -4,16 +4,10 @@
 // style objects inline, tables and pictures wrapped and styled the way Yomitan inlines its own classes, internal links "#".
 import crypto from 'node:crypto';
 import path from 'node:path';
-import type { Gloss } from '../dictionary/build.ts';
+import { escapeHtml } from '../../shared/html.ts';
 import { isNode, type ContentNode, type Node } from '../dictionary/jitendex.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
-
-const escapeHtml = (s: string): string =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+import type { Gloss } from '../dictionary/yomitan.ts';
 
 /** Pictures the glossary refers to, by the name they get in Anki's media folder; the caller stores them. */
 export type GlossaryMedia = Map<string, Buffer>;
@@ -412,7 +406,7 @@ function scopeRules(css: string, scope: string): string[] {
 }
 
 /** The dictionary's styles.css, every selector under `.yomitan-glossary [data-dictionary="title"]`. */
-export function scopeCss(css: string, title: string): string {
+function scopeCss(css: string, title: string): string {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   return scopeRules(
     clean,
@@ -422,7 +416,7 @@ export function scopeCss(css: string, title: string): string {
     .replace(/<\//g, '<\\/');
 }
 
-export interface GlossaryOptions {
+interface GlossaryOptions {
   /** Leave out the "(tags, dictionary)" line before each row: Yomitan's {glossary-brief}. */
   brief?: boolean;
 }
@@ -462,10 +456,10 @@ export function yomitanGlossary(
     .filter(Boolean)
     .map(css => `<style>${css}</style>`)
     .join('');
-  return `<div style="text-align: left;" class="yomitan-glossary"><ol>${items.join('')}${style}</ol></div>`;
+  return wrapGlossary(`<ol>${items.join('')}${style}</ol>`);
 }
 
-/** The fallback when an entry's rows can't be read back: its plain list, in the same wrapper. */
+/** Yomitan's wrapper around a glossary (also around the plain list, when an entry's rows can't be read back). */
 export function wrapGlossary(html: string): string {
   return `<div style="text-align: left;" class="yomitan-glossary">${html}</div>`;
 }

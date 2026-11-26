@@ -1,4 +1,27 @@
-// Request/response shapes shared by the server and the web client.
+// What the server and the page say to each other: the request and response of every route (each section names its routes),
+// the server-sent events, and the constants both sides need (themes, hotkeys, the settings' allowed values and defaults).
+// Response types never include ErrorResponse: a failed request answers { error } with a 4xx/5xx status instead.
+import type { FuriganaSegment } from './furigana.ts';
+
+// ---- errors ----
+
+export interface ErrorResponse {
+  error: string;
+}
+
+/** True when a response is an error rather than the result. */
+export function isError(r: object): r is ErrorResponse {
+  return 'error' in r && typeof r.error === 'string';
+}
+
+/** The message of anything thrown. */
+export const errorMessage = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
+
+/** The answer to a request that starts work in the background (202); its progress arrives as events. */
+export type Accepted = Record<string, never>;
+
+// ---- the app: GET /api/status, /api/about, /api/events, /api/hotkeys, POST /api/theme, /api/startup ----
 
 export interface StatusResponse {
   ocr: {
@@ -7,11 +30,181 @@ export interface StatusResponse {
     maxDim: number;
     engine: OcrEngineName;
   };
-  dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
-  describe: { available: boolean; model: string };
-  overlay: { running: boolean };
+  dict: { loaded: boolean; titles: string[] } & DictsResponse;
+  describe: { available: boolean };
   anki: { configured: boolean };
 }
+
+/** The Credits sheet: the app's version (from package.json). */
+export interface AboutResponse {
+  version: string;
+}
+
+/**
+ * The themes, in the order the theme button steps through them: Auto (Light or Dark, following Windows), Light, Cocoa, Dark,
+ * Hanami. index.html's pre-paint script and the native palettes (Theme.cs) list them too.
+ */
+export const THEME_MODES = [
+  'auto',
+  'light',
+  'cocoa',
+  'dark',
+  'hanami',
+] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+export interface ThemeRequest {
+  theme: ThemeMode;
+}
+
+/**
+ * Key combos like "Alt+Q" or "Ctrl+Shift+F8": modifiers (Ctrl, Alt, Shift) first, then the key's KeyboardEvent.code with "Key"
+ * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo).
+ */
+export interface Hotkeys {
+  /** Read the capture card's text region. */
+  ocr: string;
+  describe: string;
+  /** Hold to read: the hover boxes (and nested lookups in a popup) while it is down. Global in Desktop mode. */
+  hold: string;
+  selectRegion: string;
+  autoOcr: string;
+}
+
+export const DEFAULT_HOTKEYS: Hotkeys = {
+  ocr: 'Alt+Q',
+  describe: 'Alt+W',
+  hold: 'Alt+E',
+  selectRegion: 'Alt+R',
+  autoOcr: 'Alt+A',
+};
+
+/**
+ * Start with Windows. `available` is false when Hotaru runs from a source checkout (there is no Hotaru.exe to start);
+ * `enabled` is whether Windows starts it at sign-in.
+ */
+export interface StartupSettingsResponse {
+  available: boolean;
+  enabled: boolean;
+}
+export interface StartupRequest {
+  enabled: boolean;
+}
+
+/** Pushed to the page over GET /api/events (server-sent events). */
+export type ServerEvent =
+  | { type: 'scene'; text: string }
+  | { type: 'anki'; configured: boolean }
+  /** The text reader changed, or became ready, or failed. */
+  | ({ type: 'ocr' } & StatusResponse['ocr'])
+  | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
+  | { type: 'lookup'; item: LookupItem }
+  /** One history entry removed, or all of them when `key` is absent. */
+  | { type: 'lookups-removed'; key?: string }
+  | ({ type: 'anki-backfill' } & AnkiBackfillProgress)
+  | ({ type: 'dict'; error?: string } & DictsResponse)
+  /** What the popups show or how big they are changed: cached lookups are out of date. */
+  | ({ type: 'dict-settings' } & DictSettings);
+
+// ---- OCR: POST /api/ocr (a PNG), GET/POST /api/ocr/settings, POST /api/ocr/models ----
+
+/** The text readers: Windows' built-in OCR or MeikiOCR. */
+export const OCR_ENGINES = ['windows', 'meiki'] as const;
+export type OcrEngineName = (typeof OCR_ENGINES)[number];
+
+/** Where MeikiOCR runs: the CPU, or the GPU (ONNX Runtime's WebGPU provider, on Direct3D 12). */
+export const OCR_DEVICES = ['cpu', 'gpu'] as const;
+export type OcrDevice = (typeof OCR_DEVICES)[number];
+
+/** Largest image side a text reader accepts unless it says otherwise. */
+export const DEFAULT_MAX_DIM = 10000;
+
+/** One recognized character with its box in pixels of the submitted image. */
+export interface OcrChar {
+  c: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface OcrLine {
+  text: string;
+  chars: OcrChar[];
+}
+
+export interface OcrResult {
+  /** The lines read, joined with newlines. */
+  text: string;
+  /** Per-character geometry, one entry per line of `text`. */
+  boxes: OcrLine[];
+  /** Size of the image that was OCR'd; `boxes` coordinates are in these pixels. */
+  width: number;
+  height: number;
+  ms: number;
+  /** Time inside the OCR worker (decode + recognize), when the worker reports it. */
+  engineMs?: number;
+}
+
+/** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
+export interface MeikiStatus {
+  runtime: boolean;
+  installed: boolean;
+  downloading: boolean;
+  pct: number;
+  error?: string;
+}
+
+/** Which text reader is in use, and the state of the optional MeikiOCR engine. */
+export interface OcrSettingsResponse {
+  engine: OcrEngineName;
+  /** Where MeikiOCR is set to run. */
+  device: OcrDevice;
+  /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
+  gpuFallback?: string;
+  ready: boolean;
+  error: string | null;
+  meiki: MeikiStatus;
+}
+export type OcrSettingsRequest = Partial<
+  Pick<OcrSettingsResponse, 'engine' | 'device'>
+>;
+
+// ---- Desktop mode: POST /api/overlay, GET/POST /api/overlay/settings ----
+
+/** Free cursor for games that capture the mouse: only when the game hides it, always while reading, or never. */
+export const FREE_CURSOR_MODES = ['auto', 'always', 'off'] as const;
+export type FreeCursorMode = (typeof FREE_CURSOR_MODES)[number];
+
+/**
+ * A second hold-to-read key for desktop apps, held on its own like Yomitan's Shift: it is watched, not registered, so it still
+ * types. Off, or the modifier it is.
+ */
+export const DESKTOP_KEYS = ['off', 'shift', 'ctrl'] as const;
+export type DesktopKey = (typeof DESKTOP_KEYS)[number];
+
+/** The tallest strip that can be read. */
+export const READ_HEIGHT_MAX = 2000;
+
+/**
+ * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip that is read (0: the whole
+ * screen), and the desktop hold key with the programs it is ignored in (lower case, e.g. "game.exe").
+ */
+export interface OverlaySettings {
+  freeCursor: FreeCursorMode;
+  readHeight: number;
+  desktopKey: DesktopKey;
+  desktopKeyIgnore: string[];
+}
+
+/** Start (Desktop mode) or stop the overlay helper. */
+export interface OverlayRequest {
+  enabled: boolean;
+}
+export interface OverlayResponse {
+  running: boolean;
+}
+
+// ---- dictionaries: POST/DELETE /api/dicts, POST /api/dicts/jitendex, /update, /order, GET /api/dicts/media,
+// GET/POST /api/dicts/settings, GET /api/lookup ----
 
 /**
  * An installed dictionary. `id` is its zip file name inside dict/. `revision` and `attribution` come from the zip's index.json;
@@ -42,6 +235,14 @@ export interface DictsResponse {
   items: DictInfo[];
   building: DictBuild[];
 }
+/** A dictionary is being added (an upload, or the Jitendex download): its progress arrives as `dict` events. */
+export interface DictAddResponse {
+  id: string;
+}
+/** The panel's order and on/off switches, first shown first. */
+export interface DictOrderRequest {
+  dicts: DictPref[];
+}
 
 /** The zip name Jitendex is saved under, so the page can tell whether the default dictionary is installed. */
 export const JITENDEX_ID = 'jitendex-yomitan.zip';
@@ -54,7 +255,8 @@ export interface DictUpdateResponse {
 }
 
 /** How wide the popup is: 0.8×, 1× or 1.3× its usual width. */
-export type PopupWidth = 'narrow' | 'normal' | 'wide';
+export const POPUP_WIDTHS = ['narrow', 'normal', 'wide'] as const;
+export type PopupWidth = (typeof POPUP_WIDTHS)[number];
 
 /**
  * The dictionary popups (page and desktop). `examples` and `forms`: what they show of a structured (Jitendex) entry besides
@@ -85,227 +287,19 @@ export const DEFAULT_DICT_SETTINGS: DictSettings = {
   entries: 10,
 };
 
-/**
- * The themes, in the order the theme button steps through them: Auto (Light or Dark, following Windows), Light, Cocoa, Dark,
- * Hanami. index.html's pre-paint script and the native palettes (Theme.cs, AppWindow.PageColor) list them too.
- */
-export const THEME_MODES = [
-  'auto',
-  'light',
-  'cocoa',
-  'dark',
-  'hanami',
-] as const;
-export type ThemeMode = (typeof THEME_MODES)[number];
+/** The allowed range of each number setting of the popups (the page offers a few steps inside them). */
+export const DICT_NUMBER_RANGES = {
+  textSize: [50, 200],
+  maxHeight: [20, 95],
+  entries: [1, 10],
+} as const;
 
-/** Free cursor for games that capture the mouse: only when the game hides it, always while reading, or never. */
-export type FreeCursorMode = 'auto' | 'always' | 'off';
-
-/**
- * Key combos like "Alt+Q" or "Ctrl+Shift+F8": modifiers (Ctrl, Alt, Shift) first, then the key's KeyboardEvent.code with "Key"
- * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo).
- */
-export interface Hotkeys {
-  ocr: string;
-  describe: string;
-  toggleOverlay: string;
-  selectRegion: string;
-  autoOcr: string;
+/** GET /api/lookup?q=text: the longest word at the start of `q`, and the entries for it (`length` characters of `q`). */
+export interface LookupResponse {
+  matched: string;
+  length: number;
+  entries: DictEntry[];
 }
-
-export const DEFAULT_HOTKEYS: Hotkeys = {
-  ocr: 'Alt+Q',
-  describe: 'Alt+W',
-  toggleOverlay: 'Alt+E',
-  selectRegion: 'Alt+R',
-  autoOcr: 'Alt+A',
-};
-
-/** Pushed to the page over /api/events. */
-export type ServerEvent =
-  | { type: 'scene'; text: string }
-  | { type: 'overlay'; running: boolean }
-  | { type: 'anki'; configured: boolean }
-  | { type: 'ocr-engine'; engine: OcrEngineName }
-  | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
-  | { type: 'lookup'; item: LookupItem }
-  /** One history entry removed, or all of them when `key` is absent. */
-  | { type: 'lookups-removed'; key?: string }
-  | ({ type: 'anki-backfill' } & AnkiBackfillProgress)
-  | ({ type: 'dict'; error?: string } & DictsResponse)
-  /** What the popups show or how big they are changed: cached lookups are out of date. */
-  | ({ type: 'dict-settings' } & DictSettings);
-
-/** A word you have looked up, and how many times. `key` is term|reading; times are epoch ms. */
-export interface LookupItem {
-  key: string;
-  term: string;
-  reading: string;
-  gloss: string;
-  count: number;
-  first: number;
-  last: number;
-}
-
-/** Where cards go and what goes in them. `fields` maps each note field to a template such as "{expression}" or "{sentence}". */
-export interface AnkiConfig {
-  url: string;
-  deck: string;
-  model: string;
-  fields: Record<string, string>;
-  tags: string[];
-  allowDuplicates: boolean;
-}
-export interface AnkiSettingsResponse {
-  config: AnkiConfig;
-  configured: boolean;
-}
-export interface AnkiStatusResponse {
-  connected: boolean;
-  version?: number;
-  decks: string[];
-  models: string[];
-  error?: string;
-}
-/** What a glossary backfill would do, counted over the notes that carry the card tags and use the card note type. */
-export interface AnkiBackfillPreview {
-  /** Notes with all the tags and the note type. */
-  notes: number;
-  /** Their expression and reading match a loaded dictionary entry: these get a new glossary. */
-  matched: number;
-  /** The word is in no loaded dictionary. */
-  notFound: number;
-  /** The word is there, but with other readings. */
-  readingMismatch: number;
-  /** An expression or reading field is empty, so the note can't be matched. */
-  unreadable: number;
-  tags: string[];
-  model: string;
-  /** Why nothing can be backfilled (a field template is missing, no tag set…). */
-  problem?: string;
-}
-/** A running backfill, pushed as the `anki-backfill` event. */
-export interface AnkiBackfillProgress {
-  done: number;
-  total: number;
-  updated: number;
-  skipped: number;
-  finished?: boolean;
-  error?: string;
-}
-
-/** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
-export interface AnkiCardRequest {
-  entry: Omit<DictEntry, 'seen'>;
-  sentence?: string;
-  start?: number;
-  len?: number;
-  /** base64 JPEG, no data: prefix */
-  image?: string;
-}
-
-/** Largest image side a text reader accepts unless it says otherwise. */
-export const DEFAULT_MAX_DIM = 10000;
-
-/** The text readers: Windows' built-in OCR or MeikiOCR. */
-export type OcrEngineName = 'windows' | 'meiki';
-
-/** Where MeikiOCR runs: the CPU, or the GPU (ONNX Runtime's WebGPU provider, on Direct3D 12). */
-export type OcrDevice = 'cpu' | 'gpu';
-
-/** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
-export interface MeikiStatus {
-  runtime: boolean;
-  installed: boolean;
-  downloading: boolean;
-  pct: number;
-  error?: string;
-}
-
-/** Which text reader is in use, and the state of the optional MeikiOCR engine. */
-export interface OcrSettingsResponse {
-  engine: OcrEngineName;
-  /** Where MeikiOCR is set to run. */
-  device: OcrDevice;
-  /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
-  gpuFallback?: string;
-  ready: boolean;
-  error: string | null;
-  meiki: MeikiStatus;
-}
-
-/**
- * A second hold-to-read key for desktop apps, held on its own like Yomitan's Shift: it is watched, not registered, so it still
- * types. Off, or the modifier it is.
- */
-export type DesktopKey = 'off' | 'shift' | 'ctrl';
-export const DESKTOP_KEYS: readonly DesktopKey[] = ['off', 'shift', 'ctrl'];
-
-/**
- * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip that is read, and the desktop
- * hold key with the apps it is ignored in (program names, lower case, e.g. "game.exe").
- */
-export interface OverlaySettingsResponse {
-  freeCursor: FreeCursorMode;
-  readHeight: number;
-  desktopKey: DesktopKey;
-  desktopKeyIgnore: string[];
-}
-
-/** The Credits sheet: the app's version (from package.json). */
-export interface AboutResponse {
-  version: string;
-}
-
-/**
- * Start with Windows. `available` is false when Hotaru runs from a source checkout (there is no Hotaru.exe to start);
- * `enabled` is whether Windows starts it at sign-in.
- */
-export interface StartupSettingsResponse {
-  available: boolean;
-  enabled: boolean;
-}
-
-/**
- * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY (or
- * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
- * leaves the server).
- */
-export interface ApiKeyResponse {
-  source: 'settings' | 'environment' | null;
-  hint: string;
-}
-
-export interface ErrorResponse {
-  error: string;
-}
-
-/** One recognized character with its box in pixels of the submitted image. */
-export interface OcrChar {
-  c: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-export interface OcrLine {
-  text: string;
-  chars: OcrChar[];
-}
-
-export interface OcrResult {
-  lines: string[];
-  text: string;
-  /** Per-character geometry, one entry per line (same order as `lines`). */
-  boxes: OcrLine[];
-  /** Size of the image that was OCR'd; `boxes` coordinates are in these pixels. */
-  width: number;
-  height: number;
-  ms: number;
-  /** Time inside the OCR worker (decode + recognize), when the worker reports it. */
-  engineMs?: number;
-}
-export type OcrResponse = OcrResult | ErrorResponse;
 
 /** One dictionary's pitch accent for a word: `positions` are mora numbers after which the pitch drops (0 = never). */
 export interface DictPitch {
@@ -317,18 +311,16 @@ export interface DictEntry {
   term: string;
   reading: string;
   /**
-   * One line per sense, tags first in square brackets ("[noun, m:colloquial] pistol"; see src/web/text/pos.ts). A structured
+   * One line per sense, tags first in square brackets ("[noun, m:colloquial] pistol"; see src/shared/tags.ts). A structured
    * entry has them too (derived from `senses`), for Anki, the lookup history and dictionaries without structure.
    */
   glosses: string[];
   dict: string;
   /** Inflections undone to reach this entry from the text, outermost first (e.g. ["past", "polite"]). Absent when exact. */
   reasons?: string[];
-  /** How many times this word has been looked up before (0/absent when never). */
-  seen?: number;
   /**
-   * Set when entries with the same headword and reading from several dictionaries were merged into this one: the glosses of
-   * each dictionary, in order. `glosses` then holds all of them and `dict` the dictionary names joined.
+   * Set when entries with the same headword and reading from several dictionaries were merged into this one (the native popup
+   * only): each dictionary's part, in order. `glosses` then holds all of them and `dict` the dictionary names joined.
    */
   sections?: DictSection[];
   /** Jitendex's structure: what the popups draw instead of `glosses` when present. */
@@ -344,7 +336,7 @@ export interface DictEntry {
   /** Reached through a search-only, old or irregular spelling: that form and its tags ("old kanji form"). */
   via?: { form: string; tags: string[] };
   /** The headword split around its kana, each kanji run with its reading (src/shared/furigana.ts). Absent for kana words. */
-  furigana?: { text: string; reading: string }[];
+  furigana?: FuriganaSegment[];
   /** Pitch accent of the headword's reading: the downstep position (0 = flat) of each pattern, from the pitch dictionaries. */
   pitch?: DictPitch[];
   /**
@@ -451,11 +443,129 @@ export interface DictForms {
   rows?: { reading: string; senses: string; cells: FormMark[] }[];
 }
 
-export interface LookupResponse {
-  matched: string;
-  length: number;
-  entries: DictEntry[];
+// ---- the lookup history: GET/POST/DELETE /api/lookups ----
+
+/** A word you have looked up, and how many times. `key` is term|reading; times are epoch ms. */
+export interface LookupItem {
+  key: string;
+  term: string;
+  reading: string;
+  gloss: string;
+  count: number;
+  first: number;
+  last: number;
 }
+export interface LookupsResponse {
+  items: LookupItem[];
+}
+/** Count a lookup (a page popup that stayed up). */
+export interface LookupRecordRequest {
+  term: string;
+  reading?: string;
+  gloss?: string;
+}
+/** False when it was the same word again within a few seconds (hover jitter). */
+export interface LookupRecordResponse {
+  recorded: boolean;
+}
+
+// ---- Anki: GET/POST /api/anki/settings, GET /api/anki/status, /fields, POST /api/anki/check, /add, /backfill(/preview) ----
+
+/** Where cards go and what goes in them. `fields` maps each note field to a template such as "{expression}" or "{sentence}". */
+export interface AnkiConfig {
+  url: string;
+  deck: string;
+  model: string;
+  fields: Record<string, string>;
+  tags: string[];
+  allowDuplicates: boolean;
+}
+
+export const DEFAULT_ANKI: AnkiConfig = {
+  url: 'http://127.0.0.1:8765',
+  deck: '',
+  model: '',
+  fields: {},
+  tags: ['hotaru'],
+  allowDuplicates: false,
+};
+
+/** An add button is only shown once a deck, a note type and at least one field template are set. */
+export function ankiConfigured(c: AnkiConfig): boolean {
+  return Boolean(
+    c.deck && c.model && Object.values(c.fields).some(t => t.trim()),
+  );
+}
+
+export interface AnkiSettingsResponse {
+  config: AnkiConfig;
+  configured: boolean;
+}
+export interface AnkiStatusResponse {
+  connected: boolean;
+  version?: number;
+  decks: string[];
+  models: string[];
+  error?: string;
+}
+/** The fields of a note type (GET /api/anki/fields?model=…). */
+export interface AnkiFieldsResponse {
+  fields: string[];
+}
+/** A word as Anki's duplicate check sees it. */
+export interface AnkiWord {
+  term: string;
+  reading: string;
+}
+export interface AnkiCheckRequest {
+  entries: AnkiWord[];
+}
+/** For each word: can a card be added (true), or is it in the deck already (false)? */
+export interface AnkiCheckResponse {
+  canAdd: boolean[];
+}
+
+/** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
+export interface AnkiCardRequest {
+  entry: DictEntry;
+  sentence?: string;
+  start?: number;
+  len?: number;
+  /** base64 JPEG, no data: prefix */
+  image?: string;
+}
+export interface AnkiAddResponse {
+  noteId: number;
+}
+
+/** What a glossary backfill would do, counted over the notes that carry the card tags and use the card note type. */
+export interface AnkiBackfillPreview {
+  /** Notes with all the tags and the note type. */
+  notes: number;
+  /** Their expression and reading match a loaded dictionary entry: these get a new glossary. */
+  matched: number;
+  /** The word is in no loaded dictionary. */
+  notFound: number;
+  /** The word is there, but with other readings. */
+  readingMismatch: number;
+  /** An expression or reading field is empty, so the note can't be matched. */
+  unreadable: number;
+  tags: string[];
+  model: string;
+  /** Why nothing can be backfilled (a field template is missing, no tag set…). */
+  problem?: string;
+}
+/** A running backfill, pushed as the `anki-backfill` event. */
+export interface AnkiBackfillProgress {
+  done: number;
+  total: number;
+  updated: number;
+  skipped: number;
+  finished?: boolean;
+  error?: string;
+}
+
+// ---- scene description: POST /api/describe, GET/POST /api/describe/key ----
 
 export interface DescribeRequest {
   /** base64, no data: prefix */
@@ -466,13 +576,19 @@ export interface DescribeRequest {
 
 export interface DescribeResult {
   text: string;
-  model: string;
   truncated: boolean;
-  ms: number;
 }
-export type DescribeResponse = DescribeResult | ErrorResponse;
 
-/** True when a response is an error rather than the result. */
-export function isError(r: object): r is ErrorResponse {
-  return 'error' in r && typeof r.error === 'string';
+/**
+ * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY (or
+ * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
+ * leaves the server).
+ */
+export interface ApiKeyResponse {
+  source: 'settings' | 'environment' | null;
+  hint: string;
+}
+/** Check and save a key, or (null) forget the saved one. */
+export interface ApiKeyRequest {
+  apiKey: string | null;
 }

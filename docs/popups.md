@@ -1,0 +1,112 @@
+# The dictionary popups
+
+There are two popups with the same job and the same look:
+
+- **The page's popup** (`src/web/text/popup.ts`, `entry.ts`, `pitch.ts`, styled in `static/style.css`) over text in the
+  page: the Lines tab, the hoverable copy over the capture card's video, scene notes.
+- **The native popup** (`native/overlay/PopupWindow*.cs`, `PopupStack.cs`) in Desktop mode, drawn with GDI+ into a
+  per-pixel-alpha window over any program.
+
+**Keep them in step.** Anything visible in both changes in both: `entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔
+`PopupWindow.Pitch.cs`, the CSS tokens ↔ `Theme.cs` ([look-and-feel.md](look-and-feel.md)). Each file's header names its
+twin.
+
+## What gets drawn
+
+Both get `DictEntry`s from the same lookup (`popupEntries`, [dictionary.md](dictionary.md#lookups)), trimmed to Settings >
+Dictionary popup and capped at `entries`. The native popup asks for them merged by headword (one entry with a section per
+dictionary); the page lists them unmerged.
+
+An entry, top to bottom:
+
+- **Headword**: the term with furigana (a reading over each kanji run when `furigana` is on, else one reading over the
+  word), the pitch accent line (morae, a line over the high ones and a tick at the drop), the dictionary's name, the **+**
+  (add to Anki) when Anki is configured.
+- **Reasons** ("past ← polite") when the text was deinflected, and "from <form> · <tags>" when reached through a redirect.
+- **Badges**: the headword's tags (★ common, priority form, rarely used form…).
+- **Jitendex entries** (`senses`): group chips (part of speech), numbered senses (① … ⑳, then (21)) with their own chips
+  (misc, field, dialect, kana), then boxes for explanations, notes, origin, cross-references (See also, Antonym: clickable),
+  example sentences (the keyword marked; furigana on the page only) and pictures (page only: GDI+ can't decode AVIF); then the
+  forms table (spellings × readings with their marks) and a link to the JMdict entry.
+- **Other dictionaries**: numbered plain glosses (tags in square brackets become chips), and drop-downs (`blocks`) as
+  closed rows that open on click.
+- **Merged entries** (native): one section per dictionary, separated by a band.
+
+Tag chips use Jitendex's own colours in every theme (`--tag-*`/`--on-tag`, `Palette.Tag*`).
+
+## Placement
+
+Both decide the same way (page `Layer.place`/`fit`, native `ShowEntries`):
+
+- **Below the word** whenever a useful amount fits there (~200 px, scaled with the text size), so the line being read stays
+  in view and the popup doesn't jump while you scan along a line. **Above** only when there is less room below and more
+  above.
+- Capped to the room on its side; past that it scrolls. **It never covers the word.**
+- Left-aligned with the word, kept inside the window (page) or the screen (native).
+
+## Size
+
+Settings > Dictionary popup (`config.json` `dictionary`): `textSize` scales **the whole popup**, `width` is 0.8×/1×/1.3× of
+the normal width (page 370/460/600 px before scaling), `maxHeight` is a percentage of the window or screen.
+
+- Page: the content sits in `.pz` with `zoom: var(--popup-size)`, while the popup box itself is not zoomed, so placement
+  measures plain page pixels. `--popup-w` and `--popup-maxh` set its width and height.
+- Native: `u = Gfx.Ui() × size` (DPI scale times the text size); **every length in `PopupWindow*.cs` goes through `u`**.
+  A new style takes effect from the next lookup.
+
+## Pinned, dismissed, counted
+
+- A popup stays up until a click outside it or Esc (page), or a click outside, the next lookup or a new press of the hold key
+  (native). Releasing the hold key leaves it up, so its buttons are reachable.
+- A popup up for 700 ms counts as a lookup once per headword (the same word within 3 s is ignored by the server).
+- A click on a cross-reference shows that word in the same popup with a "← word" back row. Such entries aren't counted, and
+  their cards get no sentence or screenshot.
+
+## Nested lookups
+
+While the hold key is down, pointing at Japanese **inside a popup** looks up the word starting there and opens a popup for it
+above that one; the word is marked with the highlighter in the popup below.
+
+- The query is up to 16 characters of the same line or paragraph, starting at the character under the mouse. Furigana,
+  pitch morae and the forms table's stamps are never scanned.
+- Another word in popup N replaces everything above N. A click inside popup N closes the popups above it; a click outside all
+  of them closes all.
+- Each level has its own entries, back row and Anki buttons. A card from a nested popup takes the popup's text around the
+  word as its sentence (cut at 。！？!?) and has no screenshot.
+- Nested lookups count in the history like any other.
+
+**Page**: a stack of `Layer`s: `#popup` plus `.popup` boxes made on demand, z-index from 10 up. The character comes from
+`caretPositionFromPoint`; the mark is a CSS Custom Highlight (`::highlight(popup-word)`). In capture-card mode the page
+handles the hold key itself; in Desktop mode the helper holds it globally, and the page gets it only through the desktop key
+in its own window.
+
+**Native**: `PopupStack` owns the `PopupWindow`s (level 0 at the bottom, made on demand and reused) and the click-off;
+`Program.Lookup.cs` keeps each level's state (`Level`). Text is hit-tested on the runs `Txt()` recorded while painting
+(`PopupWindow.Select.cs`). `LayeredForm.Present` sets `HWND_TOPMOST` on every redraw, so each popup's `Below` keeps it under
+the one opened from it.
+
+## Text selection (native)
+
+The native popup is painted, so there is no text to select. Every string goes through `Txt()`, which records the text and
+where it sits. Dragging picks a caret at each end; the span between is highlighted and **copied on release** (the window
+never takes focus, so Ctrl+C can't reach it). Chips, sense numbers, pitch morae and stamps use plain `DrawString` so they
+aren't copied. The page's popup is ordinary HTML.
+
+## The native popup's drawing
+
+- `PopupWindow.cs`: layout, the headword, plain glosses, merged sections, toasts, the Anki button's states, scrolling
+  (wheel, a thin scrollbar).
+- `PopupWindow.Senses.cs`: Jitendex's parts. `Flow()` lays out a paragraph of mixed pieces (text in one style, chips,
+  highlighted keywords, links) and draws each piece's part of a line as one string.
+- `PopupWindow.Pitch.cs`: furigana runs and the pitch line.
+- Fonts: Noto Serif JP from `static/fonts/NotoSerifJP-Regular.ttf`/`-Bold.ttf` loaded privately (GDI+ can't read woff2),
+  falling back to Yu Mincho and Segoe UI.
+- Not drawn natively: furigana on example sentences, pictures.
+
+`HOTARU_DEBUG_MAXH=<px>` forces a short popup so scrolling can be tried.
+
+## Checking a change
+
+- Page: headless Edge screenshots of a popup in each theme ([development.md](development.md#the-page)).
+- Native: the popup-only harness renders `PaintContent` to PNGs for sample entries in each theme, to compare before and after
+  ([development.md](development.md#the-native-popup-alone)).

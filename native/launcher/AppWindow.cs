@@ -5,9 +5,11 @@
 // bottom edges keep Windows' invisible resize borders. Closing disposes the window and its browser processes, like closing
 // an Edge window; the tray opens a new one. Size, position and maximized state are kept in <data>\window.txt.
 //
+// The window opens in the page's colour for the saved theme: native/overlay/Theme.cs, the overlay helper's palettes, is
+// compiled into the launcher too (scripts/package.ts).
+//
 // C# 5 only (.NET Framework csc.exe): no string interpolation, ?. or expression-bodied members.
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -16,7 +18,6 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
-using Microsoft.Win32;
 
 sealed class AppWindow : Form
 {
@@ -24,6 +25,7 @@ sealed class AppWindow : Form
     const int SM_CYSIZEFRAME = 33;
     const int SM_CXPADDEDBORDER = 92;
     const uint SWP_FRAMECHANGED = 0x0020, SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+    const int SW_MAXIMIZE = 3, SW_MINIMIZE = 6, SW_RESTORE = 9;
 
     readonly string url;
     readonly string origin;
@@ -32,6 +34,7 @@ sealed class AppWindow : Form
     bool fullscreen;
     FormWindowState stateBeforeFullscreen;
     Rectangle boundsBeforeFullscreen;
+    FormWindowState lastState = FormWindowState.Normal; // the page is told when it changes
 
     /// <summary>True when the WebView2 runtime (part of Windows 11 and current Windows 10) and the SDK files are there.</summary>
     public static bool Available()
@@ -112,7 +115,7 @@ sealed class AppWindow : Form
     void OnNewWindow(object sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         e.Handled = true;
-        try { Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true }); } catch (Exception) { }
+        Launcher.Shell(e.Uri);
     }
 
     /// <summary>The page is ours: let it use capture cards (a camera, with their audio) without asking, and remember that.</summary>
@@ -132,8 +135,6 @@ sealed class AppWindow : Form
         if (view.CoreWebView2 == null) return;
         view.CoreWebView2.PostWebMessageAsString(WindowState == FormWindowState.Maximized ? "maximized" : "normal");
     }
-
-    FormWindowState lastState = FormWindowState.Normal;
 
     // WinForms remembers a maximized or minimized form's size to put back on restore, but adds a title bar's height to it
     // (it works it out from the window styles, past SizeFromClientSize). Windows restores the right size by itself, so
@@ -264,31 +265,22 @@ sealed class AppWindow : Form
         Rectangle r = fullscreen ? boundsBeforeFullscreen : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         try
         {
-            File.WriteAllText(stateFile, string.Join(" ", r.X.ToString(CultureInfo.InvariantCulture), r.Y.ToString(CultureInfo.InvariantCulture),
-                r.Width.ToString(CultureInfo.InvariantCulture), r.Height.ToString(CultureInfo.InvariantCulture), maximized ? "1" : "0"));
+            File.WriteAllText(stateFile, string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3} {4}",
+                r.X, r.Y, r.Width, r.Height, maximized ? 1 : 0));
         }
         catch (Exception) { }
     }
 
-    /// <summary>The page's background (--page) in the saved theme, so the window opens in the right colour.</summary>
+    /// <summary>The page's background (--page) in the saved theme (config.json), so the window opens in the right colour.</summary>
     static Color PageColor(string data)
     {
-        string theme = "auto";
         try
         {
             Match m = Regex.Match(File.ReadAllText(Path.Combine(data, "config.json")), "\"theme\"\\s*:\\s*\"(\\w+)\"");
-            if (m.Success) theme = m.Groups[1].Value;
+            if (m.Success) Theme.Mode = m.Groups[1].Value;
         }
-        catch (Exception) { }
-        if (theme == "hanami") return Color.FromArgb(0xfd, 0xf0, 0xf2);
-        if (theme == "cocoa") return Color.FromArgb(0xf7, 0xef, 0xe1);
-        bool dark = theme == "dark";
-        if (theme != "dark" && theme != "light")
-        {
-            object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1);
-            dark = v is int && (int)v == 0;
-        }
-        return dark ? Color.FromArgb(0x17, 0x15, 0x14) : Color.White;
+        catch (Exception) { } // no config yet: Auto
+        return Theme.Current().Page;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -296,8 +288,6 @@ sealed class AppWindow : Form
 
     [StructLayout(LayoutKind.Sequential)]
     struct NCCALCSIZE_PARAMS { public RECT rgrc0, rgrc1, rgrc2; public IntPtr lppos; }
-
-    const int SW_MAXIMIZE = 3, SW_MINIMIZE = 6, SW_RESTORE = 9;
 
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);

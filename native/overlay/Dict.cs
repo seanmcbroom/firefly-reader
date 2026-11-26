@@ -1,4 +1,5 @@
-// Reading the server's JSON: JavaScriptSerializer gives objects as Dictionary<string, object> and arrays as object[].
+// Reading the server's JSON: JavaScriptSerializer gives objects as Dictionary<string, object>, arrays as object[], and numbers as
+// int, long, decimal or double.
 using System;
 using System.Collections.Generic;
 
@@ -8,15 +9,20 @@ static class Dict
     public static string Str(Dictionary<string, object> d, string k)
     {
         object v;
-        return d.TryGetValue(k, out v) && v != null ? v.ToString() : "";
+        return d.TryGetValue(k, out v) ? Text(v) : "";
     }
 
-    /// <summary>The value as a whole number; 0 when it is missing or not a number.</summary>
-    public static int Num(Dictionary<string, object> d, string k)
+    /// <summary>A value as text; "" for null.</summary>
+    public static string Text(object o) { return o == null ? "" : o.ToString(); }
+
+    /// <summary>A number, rounded to a whole one.</summary>
+    public static int Int(object o) { return (int)Math.Round(Convert.ToDouble(o)); }
+
+    /// <summary>True when the value is true; false when it is missing or not a boolean.</summary>
+    public static bool Bool(Dictionary<string, object> d, string k)
     {
         object v;
-        if (!d.TryGetValue(k, out v) || v == null) return 0;
-        try { return Convert.ToInt32(v); } catch (Exception) { return 0; }
+        return d.TryGetValue(k, out v) && v is bool && (bool)v;
     }
 
     /// <summary>The value as an array; null when it is missing or not an array.</summary>
@@ -24,5 +30,22 @@ static class Dict
     {
         object v;
         return d.TryGetValue(k, out v) ? v as object[] : null;
+    }
+
+    /// <summary>The objects in an array field (a missing field gives none).</summary>
+    public static IEnumerable<Dictionary<string, object>> Objects(Dictionary<string, object> d, string k)
+    {
+        object[] arr = Arr(d, k);
+        if (arr == null) yield break;
+        foreach (object o in arr) { var x = o as Dictionary<string, object>; if (x != null) yield return x; }
+    }
+
+    /// <summary>The items of an array, nulls left out, joined with `sep` ("" for a missing array).</summary>
+    public static string Join(object[] arr, string sep)
+    {
+        if (arr == null) return "";
+        var parts = new List<string>();
+        foreach (object o in arr) if (o != null) parts.Add(o.ToString());
+        return string.Join(sep, parts.ToArray());
     }
 }

@@ -1,5 +1,5 @@
-﻿# Makes static/icon.ico (the window, taskbar and tray icon) from the mark: docs/mark.svg (a firefly's light settled on
-# an open dictionary, lighting one line; also the README's picture) and docs/mark-small.svg (the 16/24 px version,
+﻿# Makes static/icon.ico (the window, taskbar and tray icon) from the mark: docs/images/mark.svg (a firefly's light settled on
+# an open dictionary, lighting one line; also the README's picture) and docs/images/mark-small.svg (the 16/24 px version,
 # without the text lines and sparkles). The SVGs are drawn by headless Edge on a transparent page, each at its size.
 # 16, 24, 32, 48 and 256 px images (small sizes as 32-bit DIBs so .NET's Icon class reads them, 256 as PNG).
 # Run once after changing the drawing; the .ico is committed:  powershell -File scripts/make-icon.ps1 [preview.png]
@@ -9,7 +9,7 @@ Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
 $static = Join-Path $root 'static'
-$docs = Join-Path $root 'docs'
+$docs = Join-Path $root 'docs\images'
 $edge = @(
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"

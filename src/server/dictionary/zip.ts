@@ -10,7 +10,7 @@ interface ZipEntry {
   localOff: number;
 }
 
-interface ZipArchive {
+export interface ZipArchive {
   names: string[];
   read(name: string): Buffer | null;
 }

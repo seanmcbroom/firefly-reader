@@ -1,5 +1,5 @@
 // The Lines pane: every line read from the capture card, newest first.
-import { muted } from '../lib/util.ts';
+import { placeholder } from '../lib/util.ts';
 import { jpBlock } from '../text/jp-block.ts';
 
 /** Lines kept in the pane; older ones drop off the bottom. */
@@ -15,7 +15,7 @@ export class History {
   }
 
   add(text: string, meta: string): void {
-    this.#el.querySelector('.muted')?.remove();
+    this.#el.querySelector('.placeholder')?.remove();
     this.lastText = text;
     const line = document.createElement('div');
     line.className = 'line';
@@ -31,7 +31,7 @@ export class History {
   clear(): void {
     this.lastText = '';
     this.#el.replaceChildren(
-      muted('Lines you read show up here. Hover a word to look it up.'),
+      placeholder('Lines you read show up here. Hover a word to look it up.'),
     );
   }
 }

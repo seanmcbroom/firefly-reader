@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
-  <!-- The mark: a firefly light settled on an open dictionary, lighting one line. scripts/make-icon.ps1 renders it into static/icon.ico (the window, taskbar and tray icon) and copies it to docs/mark.svg (the README). static/mark-small.svg is the 16/24 px version. -->
+  <!-- The mark: a firefly light settled on an open dictionary, lighting one line. scripts/make-icon.ps1 renders it (with mark-small.svg, the 16/24 px version) into static/icon.ico: the window, taskbar and tray icon. The README shows it too. -->
   <title>Hotaru Reader</title>
   <symbol id="mark" viewBox="0 0 64 64">
     <path d="M0.5 15V58C11 55.6 24 56.4 32 61C40 56.4 53 55.6 63.5 58V15z" style="fill:rgba(58, 40, 30, .43)" transform="translate(2.2 2.2)"/>

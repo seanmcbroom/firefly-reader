@@ -1,5 +1,7 @@
-// Page entry: builds the panels and controllers, then wires server events, hotkeys and buttons to them.
-import type { DesktopKey, ServerEvent } from '../shared/api.ts';
+// Page entry: builds the panels and controllers and wires them to each other, to the server's events and to the buttons.
+// What each part does is in its own module (docs/web-client.md).
+import { errorMessage, type ServerEvent } from '../shared/api.ts';
+import { PageHotkeys } from './app/hotkeys.ts';
 import { MARK_REGION_FULLSCREEN, Reader } from './app/reader.ts';
 import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
@@ -10,11 +12,11 @@ import { Capture, DESKTOP_SOURCE } from './capture/capture.ts';
 import { RegionSelector } from './capture/region.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
 import { initTips } from './lib/tip.ts';
-import { $, errorMessage, flash } from './lib/util.ts';
+import { $, flash } from './lib/util.ts';
 import { AboutPanel } from './panels/about.ts';
 import { DictPanel } from './panels/dicts.ts';
-import { Keybinds, prettyCombo, type Action } from './panels/keys.ts';
-import { SettingsPanel } from './panels/settings.ts';
+import { Keybinds } from './panels/keys.ts';
+import { SettingsPanel } from './panels/settings/index.ts';
 import { closeSheets } from './panels/sheets.ts';
 import { History } from './panes/lines.ts';
 import { LookupList } from './panes/lookups.ts';
@@ -25,7 +27,6 @@ const video = $<HTMLVideoElement>('#video');
 const btnOcr = $<HTMLButtonElement>('#btn-ocr');
 const btnDescribe = $<HTMLButtonElement>('#btn-describe');
 const btnAuto = $<HTMLButtonElement>('#btn-auto');
-const btnFs = $<HTMLButtonElement>('#btn-fs');
 
 const capture = new Capture(video);
 const regions = new RegionSelector(
@@ -35,22 +36,12 @@ const regions = new RegionSelector(
 const history = new History($('#history'));
 const scene = new ScenePanel($('#scene'), $('#scene-pane'));
 const popup = new DictionaryPopup($('#popup'));
-const keybinds = new Keybinds($('#keys-panel'), $('#btn-keys'));
+const keybinds = new Keybinds();
 const dicts = new DictPanel();
 const videoText = new VideoTextLayer($('#video-text'));
 const lookups = new LookupList();
-new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
-windowButtons($('#caption'));
-initTips();
 const settings = new SettingsPanel();
-new AboutPanel();
-settings.onSaved = configured => {
-  popup.ankiEnabled = configured;
-};
-const status = new StatusBar($('#status'), popup, dicts);
-settings.onApiKeyChanged = () => {
-  void status.refresh();
-};
+const status = new StatusBar($('#status'));
 const tabs = new Tabs(lookups);
 const reader = new Reader({
   video,
@@ -72,34 +63,93 @@ const sources = new Sources({
   reader,
   tabs,
 });
+new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
+new AboutPanel();
+windowButtons($('#caption'));
+initTips();
 
-// Things that happen outside the page: the overlay's hotkeys, lookups counted by the helper, dictionary builds.
-new EventSource('/api/events').addEventListener(
-  'message',
-  (m: MessageEvent<string>) => {
-    const ev = JSON.parse(m.data) as ServerEvent;
-    if (lookups.apply(ev)) return;
-    if (ev.type === 'scene') scene.show(ev.text);
-    else if (ev.type === 'anki') popup.ankiEnabled = ev.configured;
-    else if (ev.type === 'anki-backfill') settings.apply(ev);
-    else if (ev.type === 'dict-settings') {
+// What follows the server's status: lookups need a dictionary, the + needs Anki set up, scene descriptions need a key.
+status.onStatus = s => {
+  popup.enabled = s.dict.loaded;
+  popup.ankiEnabled = s.anki.configured;
+  dicts.set(s.dict);
+  dicts.promptIfEmpty();
+  document.body.classList.toggle('no-ai', !s.describe.available); // hides the .ai-only parts
+};
+settings.onApiKeyChanged = () => {
+  void status.refresh();
+};
+lookups.onCount = n => tabs.setCount(n);
+
+// What happens outside the page: settings changed in another window, a word counted or a scene described through the
+// overlay helper, a dictionary build's progress, the text reader starting.
+function onServerEvent(ev: ServerEvent): void {
+  switch (ev.type) {
+    case 'lookup':
+    case 'lookups-removed':
+      lookups.apply(ev);
+      return;
+    case 'scene':
+      scene.show(ev.text);
+      return;
+    case 'anki':
+      popup.ankiEnabled = ev.configured;
+      return;
+    case 'anki-backfill':
+      settings.apply(ev);
+      return;
+    case 'dict-settings':
       settings.apply(ev);
       popup.setStyle(ev);
-      popup.clearCache();
-    } // cached lookups have the old parts
-    else if (ev.type === 'ocr-engine' || ev.type === 'ocr-models') {
+      popup.clearCache(); // cached lookups have the old parts
+      return;
+    case 'ocr':
       settings.apply(ev);
-      if (ev.type === 'ocr-engine' || !ev.downloading) void status.refresh(); // the Text reader chip follows the engine
-    } else if (ev.type === 'dict') {
+      void status.refresh();
+      return;
+    case 'ocr-models':
+      settings.apply(ev);
+      if (!ev.downloading) void status.refresh();
+      return;
+    case 'dict':
       dicts.set(ev);
       if (ev.error) flash(`Dictionary: ${ev.error}`, true);
       if (!ev.building.length) {
-        popup.clearCache();
+        popup.clearCache(); // settled: lookups may now find other entries
         void status.refresh();
-      } // settled: lookups may now return different results
-    }
-  },
+      }
+      return;
+    default:
+      return ev satisfies never;
+  }
+}
+new EventSource('/api/events').addEventListener(
+  'message',
+  (m: MessageEvent<string>) => onServerEvent(JSON.parse(m.data) as ServerEvent),
 );
+
+const hotkeys = new PageHotkeys(keybinds, {
+  run: {
+    ocr: () => void reader.read(),
+    describe: () => {
+      if (status.aiAvailable) void reader.describe(); // no API key: nothing to show
+    },
+    selectRegion: () => regions.clear(),
+    autoOcr: () => reader.toggleAuto(),
+  },
+  // The text over the video is hoverable only while the key is down, and so are nested lookups in a popup. Releasing it
+  // leaves the popups up (as in Desktop mode); a click outside or Esc closes them.
+  hold: on => {
+    videoText.hold(on);
+    popup.hold(on);
+  },
+  escape: () => {
+    popup.hide();
+    videoText.clear();
+    closeSheets();
+  },
+  desktopMode: () => capture.source === DESKTOP_SOURCE,
+});
 
 video.addEventListener('loadedmetadata', () => {
   if (video.videoWidth && video.videoHeight)
@@ -110,8 +160,8 @@ video.addEventListener('loadedmetadata', () => {
   regions.draw();
 });
 
-// ---------------- Fullscreen (capture card) ----------------
-btnFs.addEventListener('click', () => {
+// Fullscreen (capture card): only the video and the hoverable text.
+$('#btn-fs').addEventListener('click', () => {
   document.documentElement
     .requestFullscreen()
     .catch((e: unknown) => flash(errorMessage(e), true));
@@ -119,78 +169,11 @@ btnFs.addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => {
   const fs = document.fullscreenElement !== null;
   document.body.classList.toggle('fs', fs);
-  holdOverlay(null);
+  hotkeys.release();
   popup.hide();
   if (fs && !regions.region) flash(MARK_REGION_FULLSCREEN, true);
 });
 
-// ---------------- Hotkeys + buttons ----------------
-keybinds.onChange = () => {
-  document.querySelectorAll<HTMLElement>('kbd[data-key]').forEach(k => {
-    k.textContent = prettyCombo(keybinds.binds[k.dataset.key as Action]);
-  });
-  const desktop = keybinds.desktopLabel;
-  document.querySelectorAll<HTMLElement>('kbd[data-desktop-key]').forEach(k => {
-    k.textContent = desktop ?? '';
-    k.hidden = desktop === null;
-  });
-};
-document.addEventListener('keydown', e => {
-  if (
-    e.target instanceof Element &&
-    e.target.matches('input, textarea, select')
-  )
-    return;
-  if (e.code === 'Escape') {
-    popup.hide();
-    videoText.clear();
-    closeSheets();
-    return;
-  }
-  // The desktop hold key (held on its own, Settings > Hold to read) is a hold key here too. Another key with it is typing, not
-  // reading: the hold ends.
-  const desktop = DESKTOP_KEY_CODE[keybinds.desktop];
-  if (desktop?.test(e.code)) {
-    if (!e.repeat && holdCode === null) holdOverlay(e.code);
-    return;
-  }
-  if (holdCode !== null && desktop?.test(holdCode)) holdOverlay(null);
-  const action = keybinds.match(e);
-  if (!action) return;
-  // Desktop mode has no video here: the overlay helper handles the hotkeys, globally.
-  if (
-    capture.source === DESKTOP_SOURCE &&
-    (action === 'ocr' || action === 'describe' || action === 'autoOcr')
-  )
-    return;
-  e.preventDefault();
-  if (action === 'ocr') void reader.read();
-  else if (action === 'describe') {
-    if (!document.body.classList.contains('no-ai')) void reader.describe(); // no API key: nothing to show
-  } else if (action === 'toggleOverlay') {
-    if (!e.repeat) holdOverlay(e.code);
-  } else if (action === 'selectRegion') regions.clear();
-  else if (action === 'autoOcr') reader.toggleAuto();
-});
-
-// The overlay is a hold key: the hoverable text over the video shows only while it is down, and so do nested lookups inside a
-// popup. Releasing it leaves the popups up (as in Desktop mode); a click outside or Esc closes them.
-let holdCode: string | null = null;
-/** The keys (KeyboardEvent.code) the desktop hold key matches. */
-const DESKTOP_KEY_CODE: Record<DesktopKey, RegExp | null> = {
-  off: null,
-  shift: /^Shift(Left|Right)$/,
-  ctrl: /^Control(Left|Right)$/,
-};
-function holdOverlay(code: string | null): void {
-  holdCode = code;
-  videoText.hold(code !== null);
-  popup.hold(code !== null);
-}
-document.addEventListener('keyup', e => {
-  if (e.code === holdCode) holdOverlay(null);
-});
-window.addEventListener('blur', () => holdOverlay(null)); // a keyup that happens elsewhere never reaches us
 regions.onChange = () => {
   videoText.clear();
   popup.hide();

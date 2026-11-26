@@ -2,61 +2,45 @@
 // It looks like an engine itself, so the rest of the server just calls `ocr.recognize(...)`.
 import fs from 'node:fs';
 import path from 'node:path';
-import type {
-  MeikiStatus,
-  OcrDevice,
-  OcrEngineName,
-  OcrResponse,
+import {
+  errorMessage,
+  type MeikiStatus,
+  type OcrDevice,
+  type OcrEngineName,
+  type StatusResponse,
 } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
-import type { OcrEngine } from './engine.ts';
+import type { OcrEngine, OcrResponse } from './engine.ts';
 import type { Raster } from './image.ts';
-import {
-  MEIKI_FILES,
-  meikiInstalled,
-  meikiRuntime,
-  type MeikiOcr,
-} from './meiki.ts';
+import { MEIKI_MODELS, meikiRuntime, type MeikiOcr } from './meiki.ts';
 
-const HF = 'https://huggingface.co/rtr46';
-/** Where the two models (LGPL-3.0) come from when models/meiki/ lacks them. */
-const MODEL_SOURCES = [
-  {
-    file: MEIKI_FILES.detect,
-    url: `${HF}/meiki.text.detect.v0/resolve/main/meiki.text.detect.v0.1.960x544.onnx`,
-  },
-  {
-    file: MEIKI_FILES.recognize,
-    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx`,
-  },
-];
+/** How a download of the MeikiOCR models is going (the `ocr-models` event). */
+type ModelDownload = Pick<MeikiStatus, 'downloading' | 'pct' | 'error'>;
 
 export class OcrManager implements OcrEngine {
   readonly #windows: OcrEngine;
   readonly #meiki: MeikiOcr;
-  readonly #modelDir: string;
   #engine: OcrEngineName;
   #downloading = false;
   #pct = 0;
   #downloadError: string | undefined;
+  /** Called when the engine changes, or the one in use becomes ready or fails. */
+  onChange: (() => void) | null = null;
 
-  constructor(
-    windows: OcrEngine,
-    meiki: MeikiOcr,
-    modelDir: string,
-    initial: OcrEngineName,
-  ) {
+  constructor(windows: OcrEngine, meiki: MeikiOcr, initial: OcrEngineName) {
     this.#windows = windows;
     this.#meiki = meiki;
-    this.#modelDir = modelDir;
     this.#engine = initial;
+    windows.onChange = () => {
+      if (this.#engine === 'windows') this.onChange?.();
+    };
+    meiki.onChange = () => {
+      if (this.#engine === 'meiki') this.onChange?.();
+    };
   }
 
   get #current(): OcrEngine {
     return this.#engine === 'meiki' ? this.#meiki : this.#windows;
-  }
-  get name(): string {
-    return this.#engine;
   }
   get engine(): OcrEngineName {
     return this.#engine;
@@ -69,6 +53,15 @@ export class OcrManager implements OcrEngine {
   }
   get maxDim(): number {
     return this.#current.maxDim;
+  }
+  /** The text reader in use and its state, as /api/status and the `ocr` event give it. */
+  status(): StatusResponse['ocr'] {
+    return {
+      ready: this.ready,
+      error: this.error,
+      maxDim: this.maxDim,
+      engine: this.#engine,
+    };
   }
   /** Where MeikiOCR is set to run, and (set to the GPU but on the CPU) why not on the GPU. */
   get device(): OcrDevice {
@@ -86,7 +79,7 @@ export class OcrManager implements OcrEngine {
     this.#meiki.stop();
   }
   recognize(
-    image: Buffer | string | Raster,
+    image: Buffer | Raster,
     signal?: AbortSignal,
   ): Promise<OcrResponse> {
     return this.#current.recognize(image, signal);
@@ -98,6 +91,7 @@ export class OcrManager implements OcrEngine {
     this.#current.stop();
     this.#engine = engine;
     this.#current.start();
+    this.onChange?.();
   }
 
   /** Run MeikiOCR on the CPU or the GPU; when it is the engine in use, its models move now. */
@@ -108,7 +102,14 @@ export class OcrManager implements OcrEngine {
   async meikiStatus(): Promise<MeikiStatus> {
     return {
       runtime: (await meikiRuntime()) !== null,
-      installed: meikiInstalled(this.#modelDir),
+      installed: this.#meiki.installed,
+      ...this.#download(),
+    };
+  }
+
+  /** How a model download is going. */
+  #download(): ModelDownload {
+    return {
       downloading: this.#downloading,
       pct: this.#pct,
       ...(this.#downloadError ? { error: this.#downloadError } : {}),
@@ -116,40 +117,39 @@ export class OcrManager implements OcrEngine {
   }
 
   /** Download the MeikiOCR models into models/meiki/, reporting percent done. Safe to call again after a failure. */
-  async downloadMeikiModels(onChange: () => void): Promise<void> {
+  async downloadMeikiModels(
+    onProgress: (p: ModelDownload) => void,
+  ): Promise<void> {
     if (this.#downloading) return;
     this.#downloading = true;
     this.#pct = 0;
     this.#downloadError = undefined;
-    onChange();
+    const report = (): void => onProgress(this.#download());
+    report();
     try {
-      fs.mkdirSync(this.#modelDir, { recursive: true });
-      for (const [n, src] of MODEL_SOURCES.entries()) {
+      const dir = this.#meiki.modelDir;
+      const models = Object.values(MEIKI_MODELS);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const [n, src] of models.entries()) {
         try {
-          await downloadFile(
-            src.url,
-            path.join(this.#modelDir, src.file),
-            filePct => {
-              const pct = Math.round(
-                (n * 100 + filePct) / MODEL_SOURCES.length,
-              );
-              if (pct !== this.#pct) {
-                this.#pct = pct;
-                onChange();
-              }
-            },
-          );
+          await downloadFile(src.url, path.join(dir, src.file), filePct => {
+            const pct = Math.round((n * 100 + filePct) / models.length);
+            if (pct !== this.#pct) {
+              this.#pct = pct;
+              report();
+            }
+          });
         } catch (e) {
-          throw new Error(`${src.file}: ${(e as Error).message}`);
+          throw new Error(`${src.file}: ${errorMessage(e)}`);
         }
       }
       this.#pct = 100;
       if (this.#engine === 'meiki') this.#meiki.start(); // load them now
     } catch (e) {
-      this.#downloadError = (e as Error).message;
+      this.#downloadError = errorMessage(e);
     } finally {
       this.#downloading = false;
-      onChange();
+      report();
     }
   }
 }

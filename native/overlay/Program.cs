@@ -1,30 +1,36 @@
-// Hotaru desktop overlay helper (compiled with the .NET Framework csc.exe that ships with Windows).
+// Hotaru's Desktop mode helper (compiled with the .NET Framework csc.exe that ships with Windows; C# 5). docs/desktop-mode.md
+// explains it in full.
 //
-// Hold the overlay key: the screen under the cursor is read, and a transparent, click-through, always-on-top window gets
-// invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
+// Hold the hold key: the screen under the cursor is read, and a transparent, click-through, always-on-top window (TextLayer)
+// gets invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
 // and shows a popup, which stays until you click outside it. Holding the key over a popup instead looks up the Japanese in it,
 // each word in a popup of its own above (PopupStack). An optional second key for desktop apps (Shift or Ctrl held alone, as in
-// Yomitan) does the same outside games (Program.Keys.cs). Also owns the global hotkeys and screen capture. Event driven:
-// the only timers are a short poll for the key release (while held) and a one-shot dwell timer (while hovering a word);
-// the mouse is watched with raw input (RawMouse) only while held (hover) or while a popup is up (click-off). No low-level
-// hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy the cursor stuttered.
+// Yomitan) does the same outside games (Program.Keys.cs). Also owns the global hotkeys and the screen capture.
 //
-// Every .cs file in native/overlay/ is compiled together into bin/overlay.exe (one class per file, plus small data types;
-// Program is split into Program.cs, Program.Hold.cs, Program.Lookup.cs and Program.Keys.cs; PopupWindow into PopupWindow.cs,
-// PopupWindow.Senses.cs, PopupWindow.Pitch.cs and PopupWindow.Select.cs; PopupStack keeps the nested popups).
+// Event driven. The timers: the key-release poll (holdTimer, 30 ms, only while a key is held), the lookup dwell (seenTimer,
+// one shot when a popup shows), the desktop key's hold delay (desktopTimer, one shot) and a toast's life (PopupWindow). Raw
+// input watches the mouse only while a key is held (hover) or a popup is up (click-off), and the keyboard only while the
+// desktop key is on. No low-level hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy
+// the cursor stuttered.
 //
-// Protocol: one JSON object per line on stdin/stdout (see src/server/overlay/overlay.ts for the other side).
-//   -> server: {type:"ready"} (at start; the server ignores it)
-//              {type:"ocr",raw,w,h,scale,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
+// Every .cs file here is compiled together into bin/overlay.exe (one class per file, plus small data types). Program is split
+// by concern: Program.cs (startup, protocol, hotkeys), Program.Hold.cs (reading, free cursor, describe), Program.Lookup.cs
+// (hover, lookups, popups, Anki, the lookup history), Program.Keys.cs (the desktop key). PopupWindow likewise: PopupWindow.cs
+// (layout, toast, Anki button), .Senses.cs (Jitendex's structure), .Pitch.cs, .Select.cs (selection, nested lookups).
+//
+// Protocol: one JSON object per line on stdin/stdout (src/server/overlay/overlay.ts is the other side).
+//   -> server: {type:"ocr",raw,w,h,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
 //              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
-//              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
-//              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
+//              {type:"lookup",id,q} (the text from the hovered character on)
+//              {type:"lookup",id,q,exact:true,reading} (a click on a cross-reference: entries for exactly that word)
+//              {type:"seen",term,reading,gloss} (a popup stayed up: count a lookup) {type:"describe",jpeg} {type:"log",msg}
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
-//   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
-//              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
-//              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…]}
+//              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//              settings, at start and when they change: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
+//              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
-//              {type:"desktopKey",key:"off|shift|ctrl",ignore:["game.exe"]} (the desktop hold key and the programs it ignores)
+//              {type:"desktopKey",key:"off|shift|ctrl",ignore:["game.exe"]} {type:"ankiConfig",enabled}
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -49,7 +55,7 @@ static partial class Program
     static Timer holdTimer;
     static uint holdVk; // the hold-to-read hotkey's key
     static uint heldVk; // the key holding the current read: holdVk, or the desktop key
-    static readonly string[] Actions = { "describe", "toggleOverlay" };
+    static readonly string[] Actions = { "describe", "hold" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
 
@@ -81,8 +87,8 @@ static partial class Program
         sync = new Control();
         var unused = sync.Handle; // force handle creation now, on the UI thread
         hotkeys = new HotkeyWindow { OnHotkey = OnHotkey };
-        var mouse = new RawMouse { OnError = delegate (string msg) { Send("log", "msg", msg); } };
-        keys = new RawKeys { OnKey = OnKey, OnError = delegate (string msg) { Send("log", "msg", msg); } };
+        var mouse = new RawMouse { OnError = Log };
+        keys = new RawKeys { OnKey = OnKey, OnError = Log };
         desktopTimer = new Timer { Interval = DesktopDelay };
         desktopTimer.Tick += delegate { DesktopKeyHeld(); };
         layer = new TextLayer(mouse) { OnHover = OnHover };
@@ -106,7 +112,6 @@ static partial class Program
         seenTimer = new Timer { Interval = 700 };
         seenTimer.Tick += delegate { seenTimer.Stop(); ReportSeen(); };
         CleanReadFiles();
-        Send("ready");
 
         var reader = new Thread(ReadLoop) { IsBackground = true };
         reader.Start();
@@ -114,12 +119,16 @@ static partial class Program
     }
 
     // ---- protocol ----
+    /// <summary>A message to the server: its type, then pairs of field name and value.</summary>
     static void Send(string type, params object[] kv)
     {
         var d = new Dictionary<string, object> { { "type", type } };
         for (int i = 0; i + 1 < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1];
         lock (OutLock) stdout.WriteLine(Json.Serialize(d));
     }
+
+    /// <summary>A line in the server's log ("[overlay] …").</summary>
+    static void Log(string msg) { Send("log", "msg", msg); }
 
     static void ReadLoop()
     {
@@ -130,29 +139,29 @@ static partial class Program
             if (line.Length == 0) continue;
             Dictionary<string, object> msg;
             try { msg = (Dictionary<string, object>)Json.DeserializeObject(line); } catch (Exception) { continue; }
-            sync.BeginInvoke(new Action(delegate { try { Handle(msg); } catch (Exception e) { Send("log", "msg", e.ToString()); } }));
+            sync.BeginInvoke(new Action(delegate { try { Handle(msg); } catch (Exception e) { Log(e.ToString()); } }));
         }
         Application.Exit(); // server closed our stdin
     }
 
     static void Handle(Dictionary<string, object> m)
     {
-        switch ((string)m["type"])
+        switch (Dict.Str(m, "type"))
         {
             case "hotkeys": RegisterHotkeys((Dictionary<string, object>)m["hotkeys"]); break;
             case "boxes": ShowBoxes(m); break;
             case "lookupResult": OnLookupResult(m); break;
-            case "toast": Toast((string)m["msg"]); break;
-            case "theme": Theme.Mode = (string)m["mode"]; break;
-            case "freeCursor": freeCursor = (string)m["mode"]; break;
+            case "toast": Toast(Dict.Str(m, "msg")); break;
+            case "theme": Theme.Mode = Dict.Str(m, "mode"); break;
+            case "freeCursor": freeCursor = Dict.Str(m, "mode"); break;
             case "desktopKey": SetDesktopKey(m); break;
-            case "readHeight": readHeight = Math.Max(0, Math.Min(2000, I(m["px"]))); break;
+            case "readHeight": readHeight = Math.Max(0, Math.Min(2000, Dict.Int(m["px"]))); break;
             case "popupStyle":
-                styleSize = I(m["size"]); styleWidth = (string)m["width"]; styleMaxHeight = I(m["maxHeight"]);
+                styleSize = Dict.Int(m["size"]); styleWidth = Dict.Str(m, "width"); styleMaxHeight = Dict.Int(m["maxHeight"]);
                 popups.ForEach(delegate (PopupWindow w) { w.SetStyle(styleSize, styleWidth, styleMaxHeight); });
                 break;
             case "ankiConfig":
-                ankiOn = (bool)m["enabled"];
+                ankiOn = Dict.Bool(m, "enabled");
                 popups.ForEach(delegate (PopupWindow w) { w.AddEnabled = ankiOn; });
                 break;
             case "ankiChecked": OnAnkiChecked(m); break;
@@ -160,9 +169,7 @@ static partial class Program
         }
     }
 
-    static int I(object o) { return (int)Math.Round(Convert.ToDouble(o)); }
-
-    /// <summary>Hook a new popup up: its buttons act on its own level, and it scans while the read key is down.</summary>
+    /// <summary>Hook a new popup up: its buttons act on its own level, and it scans while a hold key is down.</summary>
     static void WirePopup(PopupWindow w)
     {
         int k = w.Level;
@@ -186,10 +193,10 @@ static partial class Program
             uint mods, vk;
             if (!ParseCombo((string)combo, out mods, out vk) || !Native.RegisterHotKey(hotkeys.Handle, i + 1, mods | 0x4000, vk)) // MOD_NOREPEAT
             {
-                Send("log", "msg", "could not register hotkey " + combo + " for " + Actions[i] + " (already in use?)");
+                Log("could not register hotkey " + combo + " for " + Actions[i] + " (already in use?)");
                 Toast("Hotkey " + combo + " is unavailable");
             }
-            else if (Actions[i] == "toggleOverlay") holdVk = vk;
+            else if (Actions[i] == "hold") holdVk = vk;
         }
     }
 
@@ -227,7 +234,7 @@ static partial class Program
         switch (Actions[id - 1])
         {
             case "describe": DoDescribe(); break;
-            case "toggleOverlay": BeginHold(holdVk); break; // the action keeps its old name; it is a hold key now
+            case "hold": BeginHold(holdVk); break;
         }
     }
 }

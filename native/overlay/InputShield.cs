@@ -23,7 +23,7 @@ class InputShield : Form
 
     protected override CreateParams CreateParams
     {
-        get { var cp = base.CreateParams; cp.ExStyle |= 0x00000080; return cp; } // TOOLWINDOW: no taskbar button, no Alt+Tab entry
+        get { var cp = base.CreateParams; cp.ExStyle |= Native.WS_EX_TOOLWINDOW; return cp; }
     }
 
     protected override void WndProc(ref Message m)

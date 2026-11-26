@@ -11,7 +11,7 @@ export class VideoTextLayer {
 
   constructor(el: HTMLElement) {
     this.#el = el;
-    el.hidden = true; // only shown while the overlay key is held
+    el.hidden = true; // only shown while the hold key is down
   }
 
   /** Lay out `result.boxes` (pixels of the OCR'd crop) over the video, given the crop region used (0..1 of the frame). */
@@ -53,7 +53,7 @@ export class VideoTextLayer {
     this.#el.replaceChildren();
   }
 
-  /** The overlay key is down: reveal the hoverable text. Releasing hides it again (the text is kept). */
+  /** The hold key is down: reveal the hoverable text. Releasing hides it again (the text is kept). */
   hold(on: boolean): void {
     this.#held = on;
     this.#el.hidden = !on;

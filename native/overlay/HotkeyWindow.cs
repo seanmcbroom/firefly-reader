@@ -8,8 +8,7 @@ class HotkeyWindow : NativeWindow
 
     public HotkeyWindow()
     {
-        var cp = new CreateParams { Parent = new IntPtr(-3) }; // HWND_MESSAGE
-        CreateHandle(cp);
+        CreateHandle(new CreateParams { Parent = Native.HWND_MESSAGE });
     }
 
     protected override void WndProc(ref Message m)

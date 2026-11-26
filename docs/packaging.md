@@ -1,0 +1,93 @@
+# Packaging: the launcher, the app window, the installer, releases
+
+A source checkout runs with `npm start` (the server, plus an Edge `--app` window). Users get a self-contained folder:
+`Hotaru.exe`, a tray launcher, beside an `app/` folder with its own `node.exe`. Nothing has to be installed first; the window
+uses WebView2, which Windows 10 and 11 already have.
+
+## The tray launcher (`native/launcher/Launcher.cs`, C# 5)
+
+`Hotaru.exe`:
+
+| Command | Does |
+| --- | --- |
+| `Hotaru.exe` | start (or, when already running, open the window) |
+| `Hotaru.exe --background` | start without opening the window (Start with Windows) |
+| `Hotaru.exe --quit` | ask a running instance to quit and wait (up to 10 s) until it has |
+| `--data <dir>` | the data folder (default `%APPDATA%\Hotaru`) |
+
+- **One instance**: the mutex `HotaruApp`. A second start signals the named event `HotaruOpen` (open the window) or
+  `HotaruQuit` and exits. The installer runs `--quit` before it upgrades or uninstalls.
+- **The server**: `app\node.exe --disable-warning=ExperimentalWarning app\src\server\main.ts --no-browser --managed --data
+  <data>`, hidden, with its stdout and stderr written to `<data>\logs\hotaru.log`. The launcher waits for the line
+  `Hotaru running at <url>` (`ReadyPrefix`; don't change one without the other) before it opens the window.
+- **Quitting** (tray menu, `--quit`, signing out) closes the server's stdin: the server flushes the lookup history, stops the
+  overlay helper and the OCR worker, and exits; after 3 s it is killed. If the server stops on its own, the launcher shows its
+  last 20 log lines and where the full log is.
+- **Tray menu**: Open, Open data folder, Open log, Quit. The first time the window is closed, a tip says Hotaru keeps running
+  in the tray.
+- Event driven: no timers while running.
+
+## The app window (`native/launcher/AppWindow.cs`)
+
+The page in a WebView2 control, in a window **without Windows' title bar**. Without the WebView2 runtime the launcher opens an
+Edge `--app` window instead, and without Edge the default browser.
+
+- **No title bar, normal styles**: the window keeps its usual styles (so it snaps, animates and resizes) and `WM_NCCALCSIZE`
+  stretches the client area back up to the top edge; maximized, it keeps the frame's thickness that Windows puts past the
+  monitor's edges. The left, right and bottom resize borders stay.
+- **Two WinForms workarounds**: `SizeFromClientSize` is overridden (WinForms would add a title bar's height on creation,
+  restore and frame changes), and the private `restoredWindowBoundsSpecified` is cleared while maximized or minimized (else
+  every restore grows the window by a title bar). .NET Framework 4.8 is the last version, so the private field won't move.
+  Minimize/maximize use `ShowWindow`, not `WindowState`, for the same reason.
+- **The page's side**: `window.chrome.webview` exists, so the page sets `html.own-window`: the app bar is the drag region
+  (CSS `app-region`, through WebView2's non-client region support: snapping and double-click to maximize work), and
+  `#caption`'s buttons post `minimize`, `maximize`, `close`; the window answers `maximized` or `normal` (`src/web/app/window.ts`).
+- **Browser bits off**: no accelerator keys (F5, Ctrl+F, Ctrl+P; copy and paste still work), no status bar. Links that open a
+  new window go to the default browser. Camera and microphone are allowed for the app's own origin (capture cards) and the
+  choice is saved in the profile, `<data>\webview`.
+- **Fullscreen** (the page's video): the window covers its monitor without a frame, then returns to how it was.
+- **Remembered**: size, position and maximized state in `<data>\window.txt` (`x y width height maximized`); a position that
+  is no longer on any screen falls back to centred.
+- **First colour**: the window opens in the page colour of the saved theme (`Theme.Current().Page` from
+  `native/overlay/Theme.cs`, compiled in), so there is no white flash.
+
+The WebView2 SDK DLLs (`Microsoft.Web.WebView2.Core.dll`, `.WinForms.dll`, `WebView2Loader.dll`, ~0.9 MB) are committed in
+`native/launcher/webview2/` with their `LICENSE.txt`. `powershell -File scripts/get-webview2.ps1 [version]` fetches another
+version from nuget.org.
+
+## npm run package (`scripts/package.ts`)
+
+1. Deletes `release/`, then compiles the web client with `tsc` after deleting `dist/` (tsc never deletes the output of a
+   removed module, so a stale one would ship).
+2. Copies the app into `release/Hotaru/app/`: `package.json`, `src/server`, `src/shared`, `static/`, `dist/` (no source maps),
+   `native/ocr.ps1`, `models/meiki/`, and the running `node.exe`.
+3. `npm ci --omit=dev` in it, then prunes what nothing runs: `onnxruntime-node`'s binaries for other platforms and its
+   `DirectML.dll` (MeikiOCR's GPU uses WebGPU, which needs `dxcompiler.dll`, kept), type declarations, source maps and docs
+   (licence files stay), and the Anthropic SDK's TypeScript sources.
+4. Compiles the overlay helper into `app/bin/overlay.exe` and the launcher into `Hotaru.exe` (`compile.ts` `compileCs`, with
+   the icon, a generated `AssemblyInfo.cs` with the version, and `Theme.cs`), and copies the WebView2 DLLs beside it.
+5. Writes `NOTICES.txt` (the bundled third-party components and their licences).
+6. Zips the folder into `releases/Hotaru-<version>-portable.zip` with Windows' own `tar.exe` (not Git's).
+7. If Inno Setup 6 is installed (`ISCC.exe`), builds `releases/Hotaru-<version>-setup.exe`.
+
+**Third-party code, fonts or models added to the app go in the Credits sheet (`static/index.html`) and in `NOTICES.txt`
+(`package.ts`).**
+
+## The installer (`installer/hotaru.iss`, Inno Setup 6)
+
+- Per user, no admin rights: installs to `%LOCALAPPDATA%\Programs\Hotaru`, a Start menu entry, optionally a desktop icon and
+  "Start with Windows" (the same Run value the app's Settings writes).
+- `package.ts` passes `AppVersion`, `NumericVersion` (the file version: numbers only), the source and output folders and the
+  icon.
+- Before installing over an older copy and before uninstalling, it runs `Hotaru.exe --quit` and waits. Upgrades replace
+  `{app}\app` wholesale, so files dropped from a newer version don't linger.
+- Uninstalling removes the Run value only if it points at this copy. User data in `%APPDATA%\Hotaru` is never touched.
+
+## Releases (`.github/workflows/release.yml`)
+
+- A push to `main` that changes `package.json` creates the tag `v<version>` if it doesn't exist (a change that isn't a
+  version bump does nothing).
+- A new tag (or a `v*` tag pushed by hand) builds on `windows-latest`: `npm ci`, a check that the tag matches the version,
+  typecheck, lint, `npm run package`, and publishes the zip and the installer as a GitHub Release.
+- **To release**: bump `version` in `package.json` and `package-lock.json` and push to `main`.
+- One workflow on purpose: a tag pushed with the default `GITHUB_TOKEN` doesn't trigger other workflows.

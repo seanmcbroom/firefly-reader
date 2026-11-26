@@ -76,16 +76,23 @@ export class Capture {
     this.source = DESKTOP_SOURCE;
   }
 
+  /** `crop` (0..1 of the frame) in video pixels, at least one pixel wide and high; the whole frame without one. */
+  #pixels(crop: Region | null | undefined): [number, number, number, number] {
+    const { videoWidth: vw, videoHeight: vh } = this.#video;
+    if (!crop) return [0, 0, vw, vh];
+    return [
+      Math.round(crop.x * vw),
+      Math.round(crop.y * vh),
+      Math.max(1, Math.round(crop.w * vw)),
+      Math.max(1, Math.round(crop.h * vh)),
+    ];
+  }
+
   /** The current frame (or a crop of it) on a new canvas, scaled as asked. Throws before the first frame. */
   grab({ crop, minHeight, maxLong }: GrabOptions = {}): HTMLCanvasElement {
     const v = this.#video;
-    const vw = v.videoWidth,
-      vh = v.videoHeight;
-    if (!vw || !vh) throw new Error('No video yet');
-    const sx = crop ? Math.round(crop.x * vw) : 0;
-    const sy = crop ? Math.round(crop.y * vh) : 0;
-    const sw = crop ? Math.max(1, Math.round(crop.w * vw)) : vw;
-    const sh = crop ? Math.max(1, Math.round(crop.h * vh)) : vh;
+    if (!v.videoWidth || !v.videoHeight) throw new Error('No video yet');
+    const [sx, sy, sw, sh] = this.#pixels(crop);
     let scale = 1;
     if (minHeight && sh < minHeight) scale = Math.min(3, minHeight / sh);
     if (maxLong) scale = Math.min(scale, maxLong / Math.max(sw, sh));
@@ -115,19 +122,7 @@ export class Capture {
       ctx.imageSmoothingQuality = 'medium';
       this.#thumb = { canvas, ctx };
     }
-    const sw = Math.max(1, Math.round(crop.w * v.videoWidth)),
-      sh = Math.max(1, Math.round(crop.h * v.videoHeight));
-    this.#thumb.ctx.drawImage(
-      v,
-      Math.round(crop.x * v.videoWidth),
-      Math.round(crop.y * v.videoHeight),
-      sw,
-      sh,
-      0,
-      0,
-      w,
-      h,
-    );
+    this.#thumb.ctx.drawImage(v, ...this.#pixels(crop), 0, 0, w, h);
     const px = this.#thumb.ctx.getImageData(0, 0, w, h).data;
     const out = new Uint8Array(w * h);
     for (let i = 0, j = 0; i < out.length; i++, j += 4)
@@ -140,6 +135,11 @@ export class Capture {
     const old = this.#video.srcObject;
     if (old instanceof MediaStream) old.getTracks().forEach(t => t.stop());
   }
+}
+
+/** A canvas as a JPEG, base64 without the data: prefix (what an Anki card or a scene description takes). */
+export function jpegBase64(canvas: HTMLCanvasElement, quality: number): string {
+  return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
 }
 
 /** Encode a canvas as an image file (e.g. image/png). */

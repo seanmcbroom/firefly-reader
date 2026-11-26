@@ -1,32 +1,47 @@
-// Runs the native/overlay/ helper (compiled with Windows' own csc.exe): transparent click-through hover overlay over the desktop,
-// plus global hotkeys and screen capture. Talks JSON lines over stdin/stdout, like WindowsOcr.
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+// Desktop mode's native helper (native/overlay/, compiled with Windows' own csc.exe): the global hotkeys, the screen capture,
+// the transparent hover layer over the recognized text and the lookup popups. It speaks JSON lines over stdin/stdout; the
+// messages are listed at the top of native/overlay/Program.cs and in docs/desktop-mode.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import {
+  ankiConfigured,
+  errorMessage,
   isError,
   type AnkiCardRequest,
-  type DesktopKey,
-  type DictSettings,
-  type FreeCursorMode,
-  type Hotkeys,
-  type ThemeMode,
 } from '../../shared/api.ts';
-import { ankiConfigured, type Anki } from '../anki/anki.ts';
+import type { Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
 import type { ApiKeyStore } from '../describe/api-key.ts';
 import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
-import { trimForDisplay } from '../dictionary/jitendex.ts';
-import { mergeByHeadword } from '../dictionary/merge.ts';
+import { popupEntries } from '../dictionary/display.ts';
 import type { Events } from '../events.ts';
+import { spawnJsonLines, type JsonLinesProcess } from '../jsonl.ts';
 import type { LookupStore } from '../lookups/store.ts';
 import { CANCELLED, type OcrEngine } from '../ocr/engine.ts';
 import { grayRaster, type Raster } from '../ocr/image.ts';
-import { compileOverlay, csSources } from './compile.ts';
+import { ensureOverlay } from './compile.ts';
 
 type Msg = Record<string, unknown> & { type: string };
+
+/** The settings the helper is told about: all of them when it starts, then each one when it changes. */
+export type OverlaySetting =
+  | 'hotkeys'
+  | 'theme'
+  | 'freeCursor'
+  | 'readHeight'
+  | 'desktopKey'
+  | 'popupStyle'
+  | 'ankiConfig';
+const SETTINGS: OverlaySetting[] = [
+  'hotkeys',
+  'theme',
+  'freeCursor',
+  'readHeight',
+  'desktopKey',
+  'popupStyle',
+  'ankiConfig',
+];
 
 /** The helper's frames: %TEMP%\hotaru-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
 const FRAME_FILE = /^hotaru-\d+-\d+\.gray$/;
@@ -41,6 +56,8 @@ async function readFrame(file: string, w: number, h: number): Promise<Raster> {
     await fs.promises.rm(file, { force: true });
   }
 }
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** How often, at most, a read reminds you that no dictionary is installed. */
 const DICT_WARN_MS = 60_000;
@@ -58,279 +75,233 @@ interface OverlayDeps {
 
 export class Overlay {
   readonly #deps: OverlayDeps;
-  #proc: ChildProcessWithoutNullStreams | null = null;
+  #helper: JsonLinesProcess | null = null;
+  /** The last text read: the context a scene description gets. */
   #lastText = '';
   #lastDictWarn = 0;
   /** The read in flight: released before its boxes came back (ocrCancel), or replaced by a new read, it stops between batches. */
   #reading: { seq: unknown; stop: AbortController } | null = null;
+
+  /** What each message from the helper does. */
+  readonly #handlers: Record<string, (m: Msg) => Promise<void> | void> = {
+    ocr: m => this.#read(m),
+    // The key was released before the boxes came back: they would never be shown.
+    ocrCancel: m => {
+      const reading = this.#reading;
+      if (reading && reading.seq === m.seq) reading.stop.abort();
+    },
+    lookup: m => this.#lookup(m),
+    describe: m => this.#describe(m),
+    ankiCheck: m => this.#ankiCheck(m),
+    anki: m => this.#ankiAdd(m),
+    // The helper's popup stayed up long enough to count as a lookup.
+    seen: m => {
+      const item = this.#deps.lookups.record({
+        term: str(m.term),
+        reading: str(m.reading),
+        gloss: str(m.gloss),
+      });
+      if (item) console.log(`[overlay] counted ${item.term} (${item.count}×)`);
+    },
+    log: m => console.log('[overlay]', m.msg),
+  };
 
   constructor(deps: OverlayDeps) {
     this.#deps = deps;
   }
 
   get running(): boolean {
-    return this.#proc !== null;
+    return this.#helper !== null;
   }
 
-  /** Compile the helper if needed, then launch it. Throws with a readable message on failure. */
+  /** Compile the helper if needed, then launch it. Throws with a readable message when it can't be built or found. */
   start(): void {
-    if (this.#proc) return;
-    const exe = this.#build();
-    const proc = spawn(exe, [], { windowsHide: true });
-    this.#proc = proc;
-    readline.createInterface({ input: proc.stdout }).on('line', raw => {
-      const line = raw.trim();
-      if (!line) return;
-      let msg: Msg;
-      try {
-        msg = JSON.parse(line) as Msg;
-      } catch (e) {
-        console.error('[overlay] bad message:', (e as Error).message);
-        return;
-      }
-      // A failing handler must not become an unhandled rejection, which would stop the server.
-      this.#onMessage(msg).catch((e: unknown) =>
-        console.error(`[overlay] ${msg.type} failed:`, (e as Error).message),
-      );
-    });
-    proc.stderr.on('data', (d: Buffer) =>
-      console.error('[overlay stderr]', d.toString().trim()),
+    if (this.#helper) return;
+    const exe = ensureOverlay(this.#deps.root);
+    if (!fs.existsSync(exe))
+      throw new Error(`${exe} is missing. Reinstall Hotaru.`);
+    const helper = spawnJsonLines(
+      exe,
+      [],
+      'overlay',
+      msg => this.#handle(msg as Msg),
+      code => {
+        if (this.#helper === helper) this.#helper = null;
+        console.log(`[overlay] stopped (${code})`);
+      },
     );
-    proc.on('exit', code => {
-      if (this.#proc === proc) this.#proc = null;
-      console.log(`[overlay] stopped (${code})`);
-      this.#deps.events.emit({ type: 'overlay', running: false });
-    });
-    this.setHotkeys(this.#deps.config.hotkeys);
-    this.refreshAnki();
-    this.setTheme(this.#deps.config.theme);
-    this.setFreeCursor(this.#deps.config.freeCursor);
-    this.setReadHeight(this.#deps.config.readHeight);
-    this.setDesktopKey(
-      this.#deps.config.desktopKey,
-      this.#deps.config.desktopKeyIgnore,
-    );
-    this.setPopupStyle(this.#deps.config.dictionary);
+    this.#helper = helper;
+    this.update(...SETTINGS);
     console.log('[overlay] started');
-    this.#deps.events.emit({ type: 'overlay', running: true });
   }
 
   stop(): void {
-    const proc = this.#proc;
-    this.#proc = null;
-    proc?.stdin.end(); // the helper exits when stdin closes
-    setTimeout(() => proc?.kill(), 500).unref();
+    const helper = this.#helper;
+    this.#helper = null;
+    helper?.proc.stdin.end(); // the helper exits when stdin closes
+    setTimeout(() => helper?.proc.kill(), 500).unref();
   }
 
-  setHotkeys(hotkeys: Hotkeys): void {
-    this.#send({ type: 'hotkeys', hotkeys });
+  /** Tell the helper the current value of these settings (from the config). */
+  update(...settings: OverlaySetting[]): void {
+    for (const s of settings) this.#send(this.#setting(s));
   }
 
-  /** The popup follows the page's theme (auto follows Windows' setting: Light or Dark). */
-  setTheme(mode: ThemeMode): void {
-    this.#send({ type: 'theme', mode });
-  }
-
-  setReadHeight(px: number): void {
-    this.#send({ type: 'readHeight', px });
-  }
-
-  setFreeCursor(mode: FreeCursorMode): void {
-    this.#send({ type: 'freeCursor', mode });
-  }
-
-  /** The desktop hold key (off, shift, ctrl) and the programs it does nothing in. */
-  setDesktopKey(key: DesktopKey, ignore: string[]): void {
-    this.#send({ type: 'desktopKey', key, ignore });
-  }
-
-  /** The popup's size: text size and max height in percent, width narrow / normal / wide (from the next lookup on). */
-  setPopupStyle(s: DictSettings): void {
-    this.#send({
-      type: 'popupStyle',
-      size: s.textSize,
-      width: s.width,
-      maxHeight: s.maxHeight,
-    });
-  }
-
-  /** Tell the helper whether its popup should show add-to-Anki buttons. */
-  refreshAnki(): void {
-    this.#send({
-      type: 'ankiConfig',
-      enabled: ankiConfigured(this.#deps.config.anki),
-    });
-  }
-
-  #build(): string {
-    const dir = path.join(this.#deps.root, 'native', 'overlay');
-    const exe = path.join(this.#deps.root, 'bin', 'overlay.exe');
-    if (!fs.existsSync(dir)) return exe; // packaged: the helper ships prebuilt, without its sources
-    const sources = csSources(dir);
-    const newest = Math.max(
-      ...[...sources, path.join(dir, 'Overlay.manifest')].map(
-        f => fs.statSync(f).mtimeMs,
-      ),
-    );
-    if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= newest) return exe;
-    console.log(
-      `[overlay] compiling native/overlay/ (${sources.length} files)…`,
-    );
-    compileOverlay(dir, exe);
-    return exe;
+  #setting(s: OverlaySetting): Msg {
+    const c = this.#deps.config;
+    switch (s) {
+      case 'hotkeys':
+        return { type: 'hotkeys', hotkeys: c.hotkeys };
+      case 'theme':
+        return { type: 'theme', mode: c.theme }; // auto follows Windows' app mode: Light or Dark
+      case 'freeCursor':
+        return { type: 'freeCursor', mode: c.freeCursor };
+      case 'readHeight':
+        return { type: 'readHeight', px: c.readHeight };
+      case 'desktopKey':
+        return {
+          type: 'desktopKey',
+          key: c.desktopKey,
+          ignore: c.desktopKeyIgnore,
+        };
+      case 'popupStyle': // text size and max height in percent; applies from the next lookup on
+        return {
+          type: 'popupStyle',
+          size: c.dictionary.textSize,
+          width: c.dictionary.width,
+          maxHeight: c.dictionary.maxHeight,
+        };
+      case 'ankiConfig': // whether the popup shows add-to-Anki buttons
+        return { type: 'ankiConfig', enabled: ankiConfigured(c.anki) };
+    }
   }
 
   #send(msg: Msg): void {
-    if (this.#proc?.stdin.writable)
-      this.#proc.stdin.write(JSON.stringify(msg) + '\n');
+    this.#helper?.writeLine(JSON.stringify(msg));
   }
 
-  async #onMessage(m: Msg): Promise<void> {
-    const { ocr, dict, events, config, lookups, anki, apiKey } = this.#deps;
-    switch (m.type) {
-      case 'ocr': {
-        let image: Raster;
-        try {
-          image = await readFrame(String(m.raw), Number(m.w), Number(m.h));
-        } catch (e) {
-          this.#send({
-            type: 'toast',
-            msg: `OCR failed: ${(e as Error).message}`,
-          });
-          return;
-        }
-        this.#reading?.stop.abort(); // a new press: the previous read is no longer wanted
-        const reading = { seq: m.seq, stop: new AbortController() };
-        this.#reading = reading;
-        const out = await ocr.recognize(image, reading.stop.signal);
-        if (this.#reading === reading) this.#reading = null;
-        if (isError(out)) {
-          if (out.error === CANCELLED)
-            console.log(
-              `[overlay] read ${String(m.seq)} stopped (released or replaced)`,
-            );
-          else this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` });
-          return;
-        }
+  #handle(m: Msg): void {
+    const handler = this.#handlers[m.type];
+    if (!handler) return;
+    // A failing handler must not become an unhandled rejection, which would stop the server.
+    Promise.resolve()
+      .then(() => handler(m))
+      .catch((e: unknown) =>
+        console.error(`[overlay] ${m.type} failed:`, errorMessage(e)),
+      );
+  }
+
+  /** The key went down: read the frame the helper captured and send back a box per character. */
+  async #read(m: Msg): Promise<void> {
+    const { ocr, dict } = this.#deps;
+    let image: Raster;
+    try {
+      image = await readFrame(str(m.raw), Number(m.w), Number(m.h));
+    } catch (e) {
+      return this.#send({
+        type: 'toast',
+        msg: `OCR failed: ${errorMessage(e)}`,
+      });
+    }
+    this.#reading?.stop.abort(); // a new press: the previous read is no longer wanted
+    const reading = { seq: m.seq, stop: new AbortController() };
+    this.#reading = reading;
+    const out = await ocr.recognize(image, reading.stop.signal);
+    if (this.#reading === reading) this.#reading = null;
+    if (isError(out)) {
+      if (out.error === CANCELLED)
         console.log(
-          `[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`,
+          `[overlay] read ${String(m.seq)} stopped (released or replaced)`,
         );
-        if (out.text) this.#lastText = out.text; // context for Describe
-        if (!dict.loaded && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
-          this.#lastDictWarn = Date.now();
-          this.#send({
-            type: 'toast',
-            msg: dict.installedCount
-              ? 'Every dictionary is turned off: hover lookups find nothing. Turn one on in the Hotaru window.'
-              : 'No dictionary installed: hover lookups are off. Download Jitendex in the Hotaru window.',
-          });
-        }
-        this.#send({
-          type: 'boxes',
-          scale: m.scale,
-          seq: m.seq,
-          lines: out.boxes.map(l => ({ chars: l.chars })),
-        });
-        return;
-      }
-      case 'lookup': {
-        // `exact` (with an optional `reading`) is a click on a cross-reference in the popup; `ref` is echoed back for it.
-        const reading =
-          typeof m.reading === 'string' && m.reading ? m.reading : undefined;
-        const res = m.exact
-          ? dict.lookupExact(String(m.q), reading)
-          : dict.lookup(String(m.q));
-        // Same headword and reading in several dictionaries: one entry with a section per dictionary, in the panel's order.
-        const entries = mergeByHeadword(
-          trimForDisplay(lookups.annotate(res.entries), config.dictionary),
-        ).slice(0, config.dictionary.entries);
-        this.#send({
-          type: 'lookupResult',
-          id: m.id,
-          length: res.length,
-          entries,
-          ...(m.ref ? { ref: true } : {}),
-        });
-        return;
-      }
-      case 'describe': {
-        try {
-          const out = await describeScene(
-            {
-              image: String(m.jpeg),
-              mediaType: 'image/jpeg',
-              context: this.#lastText,
-            },
-            config.describe,
-            apiKey,
-          );
-          events.emit({
-            type: 'scene',
-            text: out.text + (out.truncated ? '\n…(cut off)' : ''),
-          });
-          this.#send({
-            type: 'toast',
-            msg: 'Scene description is in the Hotaru window',
-          });
-        } catch (e) {
-          this.#send({
-            type: 'toast',
-            msg: `Describe failed: ${(e as Error).message}`,
-          });
-        }
-        return;
-      }
-      case 'ankiCheck': {
-        // Which of the popup's words are already in Anki? (The helper marks those buttons as added.)
-        try {
-          const words = (m.items as { term: string; reading: string }[]).map(
-            w => ({ term: String(w.term), reading: String(w.reading) }),
-          );
-          this.#send({
-            type: 'ankiChecked',
-            id: m.id,
-            canAdd: await anki.canAdd(words),
-          });
-        } catch {
-          /* Anki closed: leave the buttons as they are */
-        }
-        return;
-      }
-      case 'anki': {
-        try {
-          await anki.add(m.card as AnkiCardRequest);
-          this.#send({ type: 'ankiResult', id: m.id, ok: true });
-        } catch (e) {
-          this.#send({
-            type: 'ankiResult',
-            id: m.id,
-            ok: false,
-            error: (e as Error).message,
-          });
-        }
-        return;
-      }
-      case 'seen': {
-        // The helper's popup stayed up long enough to count as a lookup.
-        const item = lookups.record({
-          term: typeof m.term === 'string' ? m.term : '',
-          reading: typeof m.reading === 'string' ? m.reading : '',
-          gloss: typeof m.gloss === 'string' ? m.gloss : '',
-        });
-        if (item) {
-          console.log(`[overlay] counted ${item.term} (${item.count}×)`);
-          events.emit({ type: 'lookup', item });
-        }
-        return;
-      }
-      case 'ocrCancel':
-        // The key was released before the boxes came back: they would never be shown.
-        if (this.#reading && this.#reading.seq === m.seq)
-          this.#reading.stop.abort();
-        return;
-      case 'log':
-        console.log('[overlay]', m.msg);
-        return;
+      else this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` });
+      return;
+    }
+    console.log(
+      `[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`,
+    );
+    if (out.text) this.#lastText = out.text;
+    const empty = dict.whyEmpty();
+    if (empty && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
+      this.#lastDictWarn = Date.now();
+      this.#send({ type: 'toast', msg: empty });
+    }
+    this.#send({
+      type: 'boxes',
+      seq: m.seq,
+      lines: out.boxes.map(l => ({ chars: l.chars })),
+    });
+  }
+
+  /** A word under the cursor, or (`exact`) a click on a cross-reference in a popup. */
+  #lookup(m: Msg): void {
+    const { dict, config } = this.#deps;
+    const res = popupEntries(dict, config.dictionary, {
+      q: str(m.q),
+      exact: Boolean(m.exact),
+      reading: str(m.reading) || undefined,
+      merge: true,
+    });
+    this.#send({
+      type: 'lookupResult',
+      id: m.id,
+      length: res.length,
+      entries: res.entries,
+    });
+  }
+
+  async #describe(m: Msg): Promise<void> {
+    const { config, apiKey, events } = this.#deps;
+    try {
+      const out = await describeScene(
+        {
+          image: str(m.jpeg),
+          mediaType: 'image/jpeg',
+          context: this.#lastText,
+        },
+        config.describe,
+        apiKey,
+      );
+      events.emit({
+        type: 'scene',
+        text: out.text + (out.truncated ? '\n…(cut off)' : ''),
+      });
+      this.#send({
+        type: 'toast',
+        msg: 'Scene description is in the Hotaru window',
+      });
+    } catch (e) {
+      this.#send({ type: 'toast', msg: `Describe failed: ${errorMessage(e)}` });
+    }
+  }
+
+  /** Which of the popup's words are already in Anki? (The helper marks those buttons as added.) */
+  async #ankiCheck(m: Msg): Promise<void> {
+    const words = (Array.isArray(m.items) ? (m.items as Msg[]) : []).map(w => ({
+      term: str(w.term),
+      reading: str(w.reading),
+    }));
+    try {
+      this.#send({
+        type: 'ankiChecked',
+        id: m.id,
+        canAdd: await this.#deps.anki.canAdd(words),
+      });
+    } catch {
+      /* Anki closed: leave the buttons as they are */
+    }
+  }
+
+  async #ankiAdd(m: Msg): Promise<void> {
+    try {
+      await this.#deps.anki.add(m.card as AnkiCardRequest);
+      this.#send({ type: 'ankiResult', id: m.id, ok: true });
+    } catch (e) {
+      this.#send({
+        type: 'ankiResult',
+        id: m.id,
+        ok: false,
+        error: errorMessage(e),
+      });
     }
   }
 }

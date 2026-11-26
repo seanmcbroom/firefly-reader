@@ -10,9 +10,8 @@ static partial class Program
     // ---- overlay ----
     static void ShowBoxes(Dictionary<string, object> m)
     {
-        if (m.ContainsKey("seq") && I(m["seq"]) != ocrSeq) return; // answer to an earlier press
+        if (Dict.Int(m["seq"]) != ocrSeq) return; // answer to an earlier press
         boxesSeq = ocrSeq;
-        double k = Convert.ToDouble(m["scale"]);
         var boxes = new List<Box>();
         int lineNo = 0;
         foreach (Dictionary<string, object> line in (object[])m["lines"])
@@ -22,14 +21,14 @@ static partial class Program
                 boxes.Add(new Box
                 {
                     C = (string)c["c"], Line = lineNo,
-                    X = (int)Math.Floor(Convert.ToDouble(c["x"]) / k), Y = (int)Math.Floor(Convert.ToDouble(c["y"]) / k),
-                    W = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["w"]) / k)), H = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["h"]) / k))
+                    X = (int)Math.Floor(Convert.ToDouble(c["x"])), Y = (int)Math.Floor(Convert.ToDouble(c["y"])),
+                    W = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["w"]))), H = Math.Max(1, (int)Math.Ceiling(Convert.ToDouble(c["h"])))
                 });
             }
             lineNo++;
         }
         popups.HideAll();
-        layer.SetBoxes(area, boxes); // shown only while the overlay key is held
+        layer.SetBoxes(area, boxes); // shown only while the hold key is down
         if (boxes.Count == 0) Toast(readHeight > 0 ? "No text found in the strip around the cursor" : "No text found");
     }
 
@@ -67,14 +66,8 @@ static partial class Program
         var sb = new StringBuilder();
         for (int k = lo; k <= hi; k++) sb.Append(f[k].C);
         string text = sb.ToString();
-        int mStart = i - lo, mEnd = Math.Min(text.Length, mStart + len);
-        const string stops = "\u3002\uFF01\uFF1F!?";
-        int s0 = 0;
-        for (int k = mStart - 1; k >= 0; k--) if (stops.IndexOf(text[k]) >= 0) { s0 = k + 1; break; }
-        int e0 = text.Length;
-        for (int k = mEnd; k < text.Length; k++) if (stops.IndexOf(text[k]) >= 0) { e0 = k + 1; break; }
-        start = mStart - s0;
-        return text.Substring(s0, e0 - s0);
+        int from = i - lo;
+        return Sentence.Cut(text, from, Math.Min(text.Length, from + len), out start);
     }
 
     /// <summary>
@@ -86,7 +79,7 @@ static partial class Program
         var flat = layer.Flat;
         int startX = flat[LineFirst(i)].X;
         var sb = new StringBuilder(flat[i].C);
-        for (int j = i + 1; j < flat.Count && sb.Length < 16; j++)
+        for (int j = i + 1; j < flat.Count && sb.Length < Sentence.MaxQuery; j++)
         {
             var prev = flat[j - 1]; var b = flat[j];
             if (b.Line != prev.Line)
@@ -101,12 +94,11 @@ static partial class Program
 
     static void OnLookupResult(Dictionary<string, object> m)
     {
-        if (I(m["id"]) != lookupId) return; // the mouse moved on
-        var entries = new List<Dictionary<string, object>>();
-        foreach (Dictionary<string, object> e in (object[])m["entries"]) entries.Add(e);
-        if (I(m["id"]) == scanId) { OnScanResult(entries, I(m["length"])); return; }
-        bool isRef = m.ContainsKey("ref") && m["ref"] is bool && (bool)m["ref"];
-        if (isRef)
+        int id = Dict.Int(m["id"]);
+        if (id != lookupId) return; // the mouse moved on
+        var entries = new List<Dictionary<string, object>>(Dict.Objects(m, "entries"));
+        if (id == scanId) { OnScanResult(entries, Dict.Int(m["length"])); return; }
+        if (id == refId)
         {
             // A cross-reference's target: shown in place of that popup's entries, which the back row returns to.
             var lv = L(refLevel);
@@ -117,12 +109,12 @@ static partial class Program
         }
         if (layer.Hover < 0) return; // moved off the text
         if (entries.Count == 0) { layer.Redraw(); return; } // not a word: leave the current popup alone
-        layer.HoverLen = I(m["length"]);
+        layer.HoverLen = Dict.Int(m["length"]);
         layer.Redraw();
         var b = layer.Flat[layer.Hover];
         L(0).Anchor = new Rectangle(area.X + b.X, area.Y + b.Y, b.W, b.H);
         L(0).Back.Clear();
-        int len = I(m["length"]), start;
+        int len = Dict.Int(m["length"]), start;
         string sentence = SentenceAround(layer.Hover, len, out start);
         ShowView(0, new PopupView { Entries = entries, Sentence = sentence, Start = start, Len = len, Shot = true });
         seenEntry = entries[0]; // counts as a lookup if the popup stays up
@@ -172,7 +164,7 @@ static partial class Program
     }
 
     // ---- nested lookups ----
-    // The read key is down over a popup's Japanese: the word there is looked up and shown in a popup above that one.
+    // A hold key is down over a popup's Japanese: the word there is looked up and shown in a popup above that one.
     static int scanId = -1, scanParent;
     static Rectangle scanAnchor;
     static string scanSentence = "";
@@ -204,15 +196,15 @@ static partial class Program
     }
 
     // ---- cross-references ----
-    static int refLevel; // the popup whose cross-reference was clicked
+    static int refId = -1, refLevel; // the lookup of the last cross-reference clicked, and the popup it was clicked in
 
     /// <summary>A cross-reference was clicked: look its target up (exactly, not as the start of a text). Not counted as a lookup.</summary>
     static void OnRef(int level, string term, string reading)
     {
         StopSeen();
-        lookupId++;
+        refId = ++lookupId;
         refLevel = level;
-        Send("lookup", "id", lookupId, "q", term, "exact", true, "reading", reading, "ref", true);
+        Send("lookup", "id", lookupId, "q", term, "exact", true, "reading", reading);
     }
 
     static void OnBack(int level)
@@ -228,11 +220,11 @@ static partial class Program
     // ---- Anki ----
     static void OnAnkiChecked(Dictionary<string, object> m)
     {
-        int id = I(m["id"]);
+        int id = Dict.Int(m["id"]);
         int level = levels.FindIndex(delegate (Level lv) { return lv.LookupId == id; });
         if (level < 0 || !popups.At(level).Showing) return; // a different popup by now
-        var can = (object[])m["canAdd"];
-        for (int i = 0; i < can.Length; i++) if (!(bool)can[i]) popups.At(level).SetAddState(i, PopupWindow.InAnki, null);
+        object[] can = Dict.Arr(m, "canAdd") ?? new object[0];
+        for (int i = 0; i < can.Length; i++) if (can[i] is bool && !(bool)can[i]) popups.At(level).SetAddState(i, PopupWindow.InAnki, null);
     }
 
     static void AddToAnki(int level, int i)
@@ -262,12 +254,12 @@ static partial class Program
 
     static void OnAnkiResult(Dictionary<string, object> m)
     {
-        int id = I(m["id"]);
+        int id = Dict.Int(m["id"]);
         int[] p;
         if (!AnkiPending.TryGetValue(id, out p)) return;
         AnkiPending.Remove(id);
         if (L(p[0]).LookupId != p[2] || !popups.At(p[0]).Showing) return; // that popup moved on to another word
-        if ((bool)m["ok"]) popups.At(p[0]).SetAddState(p[1], PopupWindow.InAnki, null);
+        if (Dict.Bool(m, "ok")) popups.At(p[0]).SetAddState(p[1], PopupWindow.InAnki, null);
         else popups.At(p[0]).SetAddState(p[1], PopupWindow.AddFailed, "Anki: " + Dict.Str(m, "error"));
     }
 
@@ -282,7 +274,7 @@ static partial class Program
     {
         if (seenEntry == null || !popups.Root.Showing) return;
         object[] glosses = Dict.Arr(seenEntry, "glosses");
-        string gloss = glosses != null && glosses.Length > 0 && glosses[0] != null ? glosses[0].ToString() : "";
+        string gloss = glosses != null && glosses.Length > 0 ? Dict.Text(glosses[0]) : "";
         Send("seen", "term", Dict.Str(seenEntry, "term"), "reading", Dict.Str(seenEntry, "reading"), "gloss", gloss);
         seenEntry = null;
     }
