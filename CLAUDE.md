@@ -92,5 +92,5 @@ that adds a dependency, a timer or idle work needs the maintainer's agreement fi
 ## Planned next steps
 
 Roughly in order: capture one window in Desktop mode; read every monitor; a lower-memory on-disk dictionary index (Jitendex's
-offset index costs ~500 MB); a capture-card audio buffer; Anki card enrichment from the lookup history; more Yomitan card
-fields (word audio, sentence furigana, a sentence translation).
+offset index adds ~90 MB idle and peaks at ~330 MB while loading); a capture-card audio buffer; Anki card enrichment from the
+lookup history; more Yomitan card fields (word audio, sentence furigana, a sentence translation).
