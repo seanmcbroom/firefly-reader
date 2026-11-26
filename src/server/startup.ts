@@ -50,6 +50,11 @@ export class Startup {
         `"${this.#exe}" --background`,
         '/f',
       );
-    else if (this.settings().enabled) reg('delete', RUN_KEY, '/v', VALUE, '/f');
+    else
+      try {
+        reg('delete', RUN_KEY, '/v', VALUE, '/f');
+      } catch {
+        /* there was none */
+      }
   }
 }

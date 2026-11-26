@@ -5,9 +5,9 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { escapeHtml } from '../../shared/html.ts';
-import type { Gloss } from '../dictionary/build.ts';
 import { isNode, type ContentNode, type Node } from '../dictionary/jitendex.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
+import type { Gloss } from '../dictionary/yomitan.ts';
 
 /** Pictures the glossary refers to, by the name they get in Anki's media folder; the caller stores them. */
 export type GlossaryMedia = Map<string, Buffer>;
@@ -456,10 +456,10 @@ export function yomitanGlossary(
     .filter(Boolean)
     .map(css => `<style>${css}</style>`)
     .join('');
-  return `<div style="text-align: left;" class="yomitan-glossary"><ol>${items.join('')}${style}</ol></div>`;
+  return wrapGlossary(`<ol>${items.join('')}${style}</ol>`);
 }
 
-/** The fallback when an entry's rows can't be read back: its plain list, in the same wrapper. */
+/** Yomitan's wrapper around a glossary (also around the plain list, when an entry's rows can't be read back). */
 export function wrapGlossary(html: string): string {
   return `<div style="text-align: left;" class="yomitan-glossary">${html}</div>`;
 }

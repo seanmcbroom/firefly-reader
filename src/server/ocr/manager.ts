@@ -12,33 +12,14 @@ import {
 import { downloadFile } from '../download.ts';
 import type { OcrEngine, OcrResponse } from './engine.ts';
 import type { Raster } from './image.ts';
-import {
-  MEIKI_FILES,
-  meikiInstalled,
-  meikiRuntime,
-  type MeikiOcr,
-} from './meiki.ts';
+import { MEIKI_MODELS, meikiRuntime, type MeikiOcr } from './meiki.ts';
 
 /** How a download of the MeikiOCR models is going (the `ocr-models` event). */
 type ModelDownload = Pick<MeikiStatus, 'downloading' | 'pct' | 'error'>;
 
-const HF = 'https://huggingface.co/rtr46';
-/** Where the two models (LGPL-3.0) come from when models/meiki/ lacks them. */
-const MODEL_SOURCES = [
-  {
-    file: MEIKI_FILES.detect,
-    url: `${HF}/meiki.text.detect.v0/resolve/main/meiki.text.detect.v0.1.960x544.onnx`,
-  },
-  {
-    file: MEIKI_FILES.recognize,
-    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx`,
-  },
-];
-
 export class OcrManager implements OcrEngine {
   readonly #windows: OcrEngine;
   readonly #meiki: MeikiOcr;
-  readonly #modelDir: string;
   #engine: OcrEngineName;
   #downloading = false;
   #pct = 0;
@@ -46,15 +27,9 @@ export class OcrManager implements OcrEngine {
   /** Called when the engine changes, or the one in use becomes ready or fails. */
   onChange: (() => void) | null = null;
 
-  constructor(
-    windows: OcrEngine,
-    meiki: MeikiOcr,
-    modelDir: string,
-    initial: OcrEngineName,
-  ) {
+  constructor(windows: OcrEngine, meiki: MeikiOcr, initial: OcrEngineName) {
     this.#windows = windows;
     this.#meiki = meiki;
-    this.#modelDir = modelDir;
     this.#engine = initial;
     windows.onChange = () => {
       if (this.#engine === 'windows') this.onChange?.();
@@ -127,7 +102,7 @@ export class OcrManager implements OcrEngine {
   async meikiStatus(): Promise<MeikiStatus> {
     return {
       runtime: (await meikiRuntime()) !== null,
-      installed: meikiInstalled(this.#modelDir),
+      installed: this.#meiki.installed,
       ...this.#download(),
     };
   }
@@ -152,22 +127,18 @@ export class OcrManager implements OcrEngine {
     const report = (): void => onProgress(this.#download());
     report();
     try {
-      fs.mkdirSync(this.#modelDir, { recursive: true });
-      for (const [n, src] of MODEL_SOURCES.entries()) {
+      const dir = this.#meiki.modelDir;
+      const models = Object.values(MEIKI_MODELS);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const [n, src] of models.entries()) {
         try {
-          await downloadFile(
-            src.url,
-            path.join(this.#modelDir, src.file),
-            filePct => {
-              const pct = Math.round(
-                (n * 100 + filePct) / MODEL_SOURCES.length,
-              );
-              if (pct !== this.#pct) {
-                this.#pct = pct;
-                report();
-              }
-            },
-          );
+          await downloadFile(src.url, path.join(dir, src.file), filePct => {
+            const pct = Math.round((n * 100 + filePct) / models.length);
+            if (pct !== this.#pct) {
+              this.#pct = pct;
+              report();
+            }
+          });
         } catch (e) {
           throw new Error(`${src.file}: ${errorMessage(e)}`);
         }

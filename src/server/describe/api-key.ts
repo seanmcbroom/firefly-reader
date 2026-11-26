@@ -30,11 +30,7 @@ export class ApiKeyStore {
 
   /** Is there any key to describe scenes with? */
   get available(): boolean {
-    return Boolean(
-      this.#saved ??
-      process.env.ANTHROPIC_API_KEY ??
-      process.env.ANTHROPIC_AUTH_TOKEN,
-    );
+    return this.status().source !== null;
   }
 
   status(): ApiKeyResponse {

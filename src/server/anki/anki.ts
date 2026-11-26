@@ -173,6 +173,19 @@ function backfillFields(c: AnkiConfig): {
   };
 }
 
+/** Why a backfill can't run with these card settings, or null. */
+function backfillProblem(
+  c: AnkiConfig,
+  f: ReturnType<typeof backfillFields>,
+): string | null {
+  if (!c.model) return 'Choose a note type first.';
+  if (!c.tags.length) return 'Set a tag first: only notes with it are changed.';
+  if (!f.glossary.length) return 'No field uses {glossary}.';
+  if (!f.expression || !f.reading)
+    return 'Notes are matched by two fields: one set to {expression} and one set to {reading}.';
+  return null;
+}
+
 /** One note a backfill will rewrite, with the entry that gives it a glossary. */
 interface BackfillJob {
   noteId: number;
@@ -341,17 +354,9 @@ export class Anki {
       model: c.model,
     };
     const f = backfillFields(c);
-    const problem = !c.model
-      ? 'Choose a note type first.'
-      : !c.tags.length
-        ? 'Set a tag first: only notes with it are changed.'
-        : !f.glossary.length
-          ? 'No field uses {glossary}.'
-          : !f.expression || !f.reading
-            ? 'Notes are matched by two fields: one set to {expression} and one set to {reading}.'
-            : '';
+    const problem = backfillProblem(c, f);
     if (problem || !f.expression || !f.reading)
-      return { preview: { ...preview, problem }, jobs: [] };
+      return { preview: { ...preview, problem: problem ?? '' }, jobs: [] };
     const query = [
       `note:"${searchValue(c.model)}"`,
       ...c.tags.map(t => `tag:"${searchValue(t)}"`),

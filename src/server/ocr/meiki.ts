@@ -6,7 +6,10 @@
 //
 // onnxruntime-node is loaded only when this engine is used (and the server still runs without it). The two models (LGPL-3.0)
 // live in models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them
-// if missing.
+// from MEIKI_MODELS' addresses if they are missing.
+//
+// A read: the detector finds the text lines on the whole image (#detect), then the recognizer reads every line, in pieces of at
+// most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -19,9 +22,17 @@ import {
 import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
-export const MEIKI_FILES = {
-  detect: 'detect.onnx',
-  recognize: 'recognize.onnx',
+const HF = 'https://huggingface.co/rtr46';
+/** The two models: their file in models/meiki/, and where they are downloaded from when they are missing. */
+export const MEIKI_MODELS = {
+  detect: {
+    file: 'detect.onnx',
+    url: `${HF}/meiki.text.detect.v0/resolve/main/meiki.text.detect.v0.1.960x544.onnx`,
+  },
+  recognize: {
+    file: 'recognize.onnx',
+    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx`,
+  },
 } as const;
 
 // The slice of onnxruntime-node's API this file uses (typed locally: it is imported by name, at run time, only when needed).
@@ -95,8 +106,14 @@ async function createPair(
   options: Record<string, unknown>,
 ): Promise<{ det: OrtSession; rec: OrtSession }> {
   const [det, rec] = await Promise.allSettled([
-    ort.InferenceSession.create(path.join(dir, MEIKI_FILES.detect), options),
-    ort.InferenceSession.create(path.join(dir, MEIKI_FILES.recognize), options),
+    ort.InferenceSession.create(
+      path.join(dir, MEIKI_MODELS.detect.file),
+      options,
+    ),
+    ort.InferenceSession.create(
+      path.join(dir, MEIKI_MODELS.recognize.file),
+      options,
+    ),
   ]);
   if (det.status === 'fulfilled' && rec.status === 'fulfilled')
     return { det: det.value, rec: rec.value };
@@ -171,32 +188,35 @@ export async function meikiRuntime(): Promise<OrtModule | null> {
   return found;
 }
 
-export function meikiInstalled(dir: string): boolean {
-  return Object.values(MEIKI_FILES).every(f =>
-    fs.existsSync(path.join(dir, f)),
-  );
+/** A rectangle of the source image. */
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Where a resample goes: an `outW` x `outH` image starting at `base` in `out` (one image of a batch), at `x`, `y` in it. */
+interface Target {
+  out: Float32Array;
+  outW: number;
+  outH: number;
+  base?: number;
+  x?: number;
+  y?: number;
+  /** The size the source rectangle is scaled to. */
+  w: number;
+  h: number;
 }
 
 /**
  * Bilinear resample of a source rectangle into a CHW float32 tensor (B, G, R planes, 0..1), the way OpenCV's INTER_LINEAR does.
- * A gray raster puts the same value in all three planes. `base` is where the image starts in `out` (one image of a batch).
+ * A gray raster puts the same value in all three planes.
  */
-function resizeInto(
-  out: Float32Array,
-  outW: number,
-  outH: number,
-  img: Raster,
-  rx: number,
-  ry: number,
-  rw: number,
-  rh: number,
-  dw: number,
-  dh: number,
-  ox = 0,
-  oy = 0,
-  base = 0,
-): void {
+function resizeInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, height: sh, data, channels: n } = img;
+  const { x: rx, y: ry, w: rw, h: rh } = src;
+  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
   const plane = outW * outH;
   for (let y = 0; y < dh; y++) {
     const fy = Math.min(sh - 1, Math.max(0, ry + ((y + 0.5) * rh) / dh - 0.5));
@@ -237,7 +257,8 @@ function resizeInto(
   }
 }
 
-interface Found {
+/** A character the recognizer read, in image pixels along its line. */
+interface ReadChar {
   c: string;
   x1: number;
   x2: number;
@@ -265,6 +286,16 @@ export class MeikiOcr implements OcrEngine {
   get device(): OcrDevice {
     return this.#device;
   }
+  /** models/meiki/ */
+  get modelDir(): string {
+    return this.#dir;
+  }
+  /** Are both models there? */
+  get installed(): boolean {
+    return Object.values(MEIKI_MODELS).every(m =>
+      fs.existsSync(path.join(this.#dir, m.file)),
+    );
+  }
 
   /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
   setDevice(device: OcrDevice, active: boolean): void {
@@ -276,7 +307,7 @@ export class MeikiOcr implements OcrEngine {
   start(): void {
     this.stop();
     this.gpuFallback = null;
-    if (!meikiInstalled(this.#dir))
+    if (!this.installed)
       return this.#set(
         false,
         'MeikiOCR models are not downloaded yet (Settings > Text reader).',
@@ -422,141 +453,11 @@ export class MeikiOcr implements OcrEngine {
     if (signal?.aborted) return { error: CANCELLED };
     try {
       const s = await current;
-      const { det, rec, device } = s;
       const img = isRaster(image) ? image : decodeImage(image);
       const e0 = Date.now();
-
-      // The detector wants 960x544. A screen is stretched to fit (as it was trained); a very wide strip would be squashed
-      // beyond recognition, so it is scaled uniformly, centred and padded with its own average colour instead.
-      const input = new Float32Array(3 * DET_H * DET_W);
-      const ratio = img.width / img.height / (DET_W / DET_H);
-      let sx = DET_W / img.width,
-        sy = DET_H / img.height,
-        padX = 0,
-        padY = 0;
-      if (ratio > MAX_STRETCH || ratio < 1 / MAX_STRETCH) {
-        sx = sy = Math.min(sx, sy);
-        const dw = Math.max(1, Math.round(img.width * sx)),
-          dh = Math.max(1, Math.round(img.height * sy));
-        padX = Math.floor((DET_W - dw) / 2);
-        padY = Math.floor((DET_H - dh) / 2);
-        const total = img.width * img.height,
-          stride = Math.max(1, Math.floor(total / 4000)),
-          n = img.channels;
-        let r = 0,
-          g = 0,
-          b = 0,
-          count = 0;
-        for (let p = 0; p < total; p += stride, count++) {
-          const i = p * n;
-          r += img.data[n === 1 ? i : i + 2] ?? 0;
-          g += img.data[n === 1 ? i : i + 1] ?? 0;
-          b += img.data[i] ?? 0;
-        }
-        const plane = DET_W * DET_H;
-        input.fill(r / count / 255, 0, plane);
-        input.fill(g / count / 255, plane, 2 * plane);
-        input.fill(b / count / 255, 2 * plane, 3 * plane);
-        resizeInto(
-          input,
-          DET_W,
-          DET_H,
-          img,
-          0,
-          0,
-          img.width,
-          img.height,
-          dw,
-          dh,
-          padX,
-          padY,
-        );
-      } else {
-        resizeInto(
-          input,
-          DET_W,
-          DET_H,
-          img,
-          0,
-          0,
-          img.width,
-          img.height,
-          DET_W,
-          DET_H,
-        );
-      }
-      const out = await this.#run(s, det, input, DET_W, DET_H);
-      const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
-      const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
-      const lines: LineBox[] = [];
-      for (let i = 0; i < scores.length; i++) {
-        if (Number(scores[i]) <= DET_THRESHOLD) continue;
-        const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
-        const y1 = Math.max(
-          0,
-          Math.floor((Number(boxes[i * 4 + 1]) - padY) / sy),
-        );
-        const x2 = Math.min(
-          img.width,
-          Math.ceil((Number(boxes[i * 4 + 2]) - padX) / sx),
-        );
-        const y2 = Math.min(
-          img.height,
-          Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy),
-        );
-        if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2 });
-      }
-      lines.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
-
-      // Every line's pieces go through the recognizer REC_BATCH at a time (much cheaper per line than one by one). A released
-      // key stops the read between batches.
-      const pieces = lines.flatMap((l, li) => planPieces(l, li));
-      const found: Found[][] = lines.map(() => []);
-      const size = 3 * REC_H * REC_W,
-        perRun = REC_BATCH[device];
-      for (let b = 0; b < pieces.length; b += perRun) {
-        if (signal?.aborted) return { error: CANCELLED };
-        const batch = pieces.slice(b, b + perRun);
-        const input = new Float32Array(batch.length * size);
-        batch.forEach((p, i) => {
-          const l = lines[p.line] as LineBox;
-          resizeInto(
-            input,
-            REC_W,
-            REC_H,
-            img,
-            p.x1,
-            l.y1,
-            p.cw,
-            l.y2 - l.y1,
-            p.nw,
-            p.nh,
-            0,
-            0,
-            i * size,
-          );
-        });
-        const out = await this.#run(s, rec, input, REC_W, REC_H, batch.length);
-        const labels = out[rec.outputNames[0] ?? 'char_codes'];
-        const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
-        const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
-        const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48)
-        batch.forEach((p, i) => {
-          for (let k = 0; k < per; k++) {
-            const j = i * per + k,
-              conf = Number(scores[j]);
-            if (!(conf >= REC_THRESHOLD)) continue;
-            const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw,
-              z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
-            found[p.line]?.push({
-              c: String.fromCodePoint(Number(labels?.data[j])),
-              x1: p.x1 + a,
-              x2: p.x1 + z,
-              conf,
-            });
-          }
-        });
-      }
+      const lines = await this.#detect(s, img);
+      const found = await this.#readLines(s, img, lines, signal);
+      if (!found) return { error: CANCELLED };
       const result: OcrLine[] = [];
       lines.forEach((l, li) => {
         const chars = lineChars(l, found[li] ?? []);
@@ -583,6 +484,138 @@ export class MeikiOcr implements OcrEngine {
       return { error: errorMessage(e) };
     }
   }
+
+  /**
+   * The text lines on the image, top to bottom, in image pixels. The detector wants 960x544: a screen is stretched to fit (as it
+   * was trained), but a very wide strip would be squashed beyond recognition, so it is scaled uniformly, centred and padded
+   * with its own average colour instead.
+   */
+  async #detect(s: Sessions, img: Raster): Promise<LineBox[]> {
+    const input = new Float32Array(3 * DET_H * DET_W);
+    const ratio = img.width / img.height / (DET_W / DET_H);
+    let sx = DET_W / img.width,
+      sy = DET_H / img.height,
+      dw = DET_W,
+      dh = DET_H,
+      padX = 0,
+      padY = 0;
+    if (ratio > MAX_STRETCH || ratio < 1 / MAX_STRETCH) {
+      sx = sy = Math.min(sx, sy);
+      dw = Math.max(1, Math.round(img.width * sx));
+      dh = Math.max(1, Math.round(img.height * sy));
+      padX = Math.floor((DET_W - dw) / 2);
+      padY = Math.floor((DET_H - dh) / 2);
+      const [r, g, b] = averageColour(img);
+      const plane = DET_W * DET_H;
+      input.fill(r, 0, plane);
+      input.fill(g, plane, 2 * plane);
+      input.fill(b, 2 * plane, 3 * plane);
+    }
+    resizeInto(
+      img,
+      { x: 0, y: 0, w: img.width, h: img.height },
+      { out: input, outW: DET_W, outH: DET_H, x: padX, y: padY, w: dw, h: dh },
+    );
+    const { det } = s;
+    const out = await this.#run(s, det, input, DET_W, DET_H);
+    const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
+    const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
+    const lines: LineBox[] = [];
+    for (let i = 0; i < scores.length; i++) {
+      if (Number(scores[i]) <= DET_THRESHOLD) continue;
+      const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
+      const y1 = Math.max(
+        0,
+        Math.floor((Number(boxes[i * 4 + 1]) - padY) / sy),
+      );
+      const x2 = Math.min(
+        img.width,
+        Math.ceil((Number(boxes[i * 4 + 2]) - padX) / sx),
+      );
+      const y2 = Math.min(
+        img.height,
+        Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy),
+      );
+      if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2 });
+    }
+    return lines.sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+  }
+
+  /**
+   * The characters of every line (by line). Each line's pieces go through the recognizer REC_BATCH at a time (much cheaper per
+   * line than one by one); a released key (`signal`) stops the read between batches, and then this answers null.
+   */
+  async #readLines(
+    s: Sessions,
+    img: Raster,
+    lines: LineBox[],
+    signal?: AbortSignal,
+  ): Promise<ReadChar[][] | null> {
+    const { rec, device } = s;
+    const pieces = lines.flatMap((l, li) => planPieces(l, li));
+    const found: ReadChar[][] = lines.map(() => []);
+    const size = 3 * REC_H * REC_W,
+      perRun = REC_BATCH[device];
+    for (let b = 0; b < pieces.length; b += perRun) {
+      if (signal?.aborted) return null;
+      const batch = pieces.slice(b, b + perRun);
+      const input = new Float32Array(batch.length * size);
+      batch.forEach((p, i) => {
+        const l = lines[p.line] as LineBox;
+        resizeInto(
+          img,
+          { x: p.x1, y: l.y1, w: p.cw, h: l.y2 - l.y1 },
+          {
+            out: input,
+            outW: REC_W,
+            outH: REC_H,
+            base: i * size,
+            w: p.nw,
+            h: p.nh,
+          },
+        );
+      });
+      const out = await this.#run(s, rec, input, REC_W, REC_H, batch.length);
+      const labels = out[rec.outputNames[0] ?? 'char_codes'];
+      const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
+      const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
+      const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48)
+      batch.forEach((p, i) => {
+        for (let k = 0; k < per; k++) {
+          const j = i * per + k,
+            conf = Number(scores[j]);
+          if (!(conf >= REC_THRESHOLD)) continue;
+          const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw,
+            z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
+          found[p.line]?.push({
+            c: String.fromCodePoint(Number(labels?.data[j])),
+            x1: p.x1 + a,
+            x2: p.x1 + z,
+            conf,
+          });
+        }
+      });
+    }
+    return found;
+  }
+}
+
+/** The image's average colour as R, G, B in 0..1, from about 4000 of its pixels. */
+function averageColour(img: Raster): [number, number, number] {
+  const total = img.width * img.height,
+    stride = Math.max(1, Math.floor(total / 4000)),
+    n = img.channels;
+  let r = 0,
+    g = 0,
+    b = 0,
+    count = 0;
+  for (let p = 0; p < total; p += stride, count++) {
+    const i = p * n;
+    r += img.data[n === 1 ? i : i + 2] ?? 0;
+    g += img.data[n === 1 ? i : i + 1] ?? 0;
+    b += img.data[i] ?? 0;
+  }
+  return [r / count / 255, g / count / 255, b / count / 255];
 }
 
 /** One recognizer input: part of a detected line (`line` indexes the lines), and the size it is scaled to inside 960x32. */
@@ -628,10 +661,10 @@ function planPieces(l: LineBox, line: number): Piece[] {
 }
 
 /** A line's characters from what its pieces found, in line coordinates. */
-function lineChars(l: LineBox, found: Found[]): OcrChar[] {
+function lineChars(l: LineBox, found: ReadChar[]): OcrChar[] {
   // The same character can be read twice where two pieces overlap, or twice inside one piece: keep the most confident.
   found.sort((a, b) => b.conf - a.conf);
-  const kept: Found[] = [];
+  const kept: ReadChar[] = [];
   for (const c of found) {
     const width = c.x2 - c.x1 + 1e-6;
     if (

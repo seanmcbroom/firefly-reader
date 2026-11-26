@@ -45,11 +45,9 @@ const MANAGED = process.argv.includes('--managed');
 
 const events = new Events();
 
-const modelDir = path.join(ROOT, 'models', 'meiki');
 const ocr = new OcrManager(
   new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage),
-  new MeikiOcr(modelDir, config.ocrDevice),
-  modelDir,
+  new MeikiOcr(path.join(ROOT, 'models', 'meiki'), config.ocrDevice),
   config.ocrEngine,
 );
 ocr.onChange = () => events.emit({ type: 'ocr', ...ocr.status() });
