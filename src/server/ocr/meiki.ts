@@ -72,11 +72,12 @@ const DET_W = 960,
 const REC_W = 960,
   REC_H = 32,
   REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
-// The vertical recognizer: a column scaled to 32 wide, up to 480 high; it reports at most 24 characters. A taller column is read
-// in segments of 420 (so each has some padding below, as the model was trained) overlapping by 64, all in the scaled size.
+// The vertical recognizer: a column scaled to 32 wide, up to 480 high; it reports at most 24 characters. It reads short inputs
+// much better than full ones, so a column taller than 320 is read in segments of 320 overlapping by 64, all in the scaled size
+// (meikiocr benchmark, synth-v2: vertical CER 0.387 -> 0.327 against segments of 420 from 480).
 const VREC_W = 32,
   VREC_H = 480,
-  VREC_SEGMENT = 420,
+  VREC_SEGMENT = 320,
   VREC_OVERLAP = 64;
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
@@ -796,14 +797,14 @@ function planPieces(l: LineBox, line: number): Piece[] {
 }
 
 /**
- * Cut a column into the pieces the vertical recognizer reads: scaled to 32 wide, whole if it is then at most 480 high, else in
+ * Cut a column into the pieces the vertical recognizer reads: scaled to 32 wide, whole if it is then at most VREC_SEGMENT high, else in
  * segments of VREC_SEGMENT overlapping by VREC_OVERLAP (in the scaled size), the last one ending at the column's bottom.
  */
 export function planVerticalPieces(l: LineBox, line: number): Piece[] {
   const w = l.x2 - l.x1,
     h = l.y2 - l.y1,
     scale = VREC_W / w;
-  if (h * scale <= VREC_H)
+  if (h * scale <= VREC_SEGMENT)
     return [
       {
         line,

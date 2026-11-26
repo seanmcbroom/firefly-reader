@@ -101,9 +101,10 @@ are exactly as without the feature. Turned on, the models reload with it (warm-u
 - `orderLines`: rows stay top to bottom, then left to right. Columns that overlap in height and stand at most 1.5 column
   widths apart form a block, read **right to left**; blocks are placed among the rows by their top-left corner. This order is
   what lets a lookup run on from the end of one column into the next.
-- `planVerticalPieces`: a column is scaled to 32 wide. If it is then at most 480 high it is read whole; otherwise in segments
-  of 420 (scaled) overlapping by 64, the last one ending at the column's bottom. The vertical recognizer reports at most 24
-  characters per piece. Rows are read first, then columns, each in `REC_BATCH` batches.
+- `planVerticalPieces`: a column is scaled to 32 wide. If it is then at most 320 high it is read whole; otherwise in segments
+  of 320 (scaled) overlapping by 64, the last one ending at the column's bottom. The recognizer reads short inputs much better
+  than ones filling its 480 pixels. The vertical recognizer reports at most 24 characters per piece. Rows are read first,
+  then columns, each in `REC_BATCH` batches.
 - A column's characters run along y: one starting in the padding below the column is dropped, the same 30% overlap rule
   removes doubles, and every box gets the **column's left and width** with the character's own top and height.
 - The result marks a column with `vertical: true` (`OcrLine`), and its `chars` run top to bottom.
