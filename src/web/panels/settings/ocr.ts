@@ -1,4 +1,5 @@
-// Settings > Text reader: the OCR engine, where MeikiOCR runs, and downloading its models when they are missing.
+// Settings > Text reader: the OCR engine, where MeikiOCR runs, whether it reads vertical text, and downloading its models when
+// they are missing.
 import {
   errorMessage,
   type OcrSettingsRequest,
@@ -50,6 +51,8 @@ export class OcrSection {
   readonly #engine = $<HTMLSelectElement>('#ocr-engine');
   readonly #device = $<HTMLSelectElement>('#ocr-device');
   readonly #deviceRow = $('#ocr-device-row');
+  readonly #vertical = $<HTMLInputElement>('#ocr-vertical');
+  readonly #verticalRow = $('#ocr-vertical-row');
   readonly #chip = $('#ocr-chip');
   readonly #note = $('#ocr-state');
   /** The callout that offers MeikiOCR's models (or explains its missing runtime). */
@@ -68,6 +71,9 @@ export class OcrSection {
       void this.#set({
         device: this.#device.value as OcrSettingsResponse['device'],
       });
+    });
+    this.#vertical.addEventListener('change', () => {
+      void this.#set({ vertical: this.#vertical.checked });
     });
     this.#download.addEventListener('click', () => {
       this.#download.disabled = true;
@@ -112,13 +118,15 @@ export class OcrSection {
     this.#device.value = s.device;
     const meiki = s.engine === 'meiki';
     this.#deviceRow.hidden = !meiki;
+    this.#vertical.checked = s.vertical;
+    this.#verticalRow.hidden = !meiki;
     // The download callout shows only while MeikiOCR is the chosen engine and not yet set up; it stands in for the error.
     const m = s.meiki;
     const setup = needsSetup(s);
     this.#meiki.hidden = !setup;
     this.#meikiText.textContent = !m.runtime
       ? 'MeikiOCR\'s runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout, then restart.'
-      : 'MeikiOCR needs its models, about 31 MB.';
+      : `MeikiOCR needs its models, about ${s.vertical ? 44 : 31} MB.`;
     this.#download.disabled = !m.runtime || m.downloading;
     this.#progress.textContent = m.error ?? (m.downloading ? `${m.pct}%` : '');
     setChip(this.#chip, ...chipOf(s));

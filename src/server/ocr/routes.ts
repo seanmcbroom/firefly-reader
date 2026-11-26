@@ -10,7 +10,7 @@ import {
 } from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
 import { HttpError, json, readBody, readJson } from '../http/server.ts';
-import { oneOf } from '../http/validate.ts';
+import { bool, oneOf } from '../http/validate.ts';
 import type { OcrManager } from './manager.ts';
 
 async function ocrSettings(ocr: OcrManager): Promise<OcrSettingsResponse> {
@@ -18,6 +18,7 @@ async function ocrSettings(ocr: OcrManager): Promise<OcrSettingsResponse> {
   return {
     engine: ocr.engine,
     device: ocr.device,
+    vertical: ocr.vertical,
     ...(fallback ? { gpuFallback: fallback } : {}),
     ready: ocr.ready,
     error: ocr.error,
@@ -35,12 +36,16 @@ export const ocrRoutes: Routes = {
   'GET /api/ocr/settings': async ({ ocr }, _req, res) =>
     json(res, 200, await ocrSettings(ocr)),
 
-  // { engine } and/or { device } (where MeikiOCR runs).
+  // Any of { engine }, { device } (where MeikiOCR runs) and { vertical } (MeikiOCR also reads vertical text).
   'POST /api/ocr/settings': async ({ ocr, saveConfig }, req, res) => {
     const b =
       await readJson<Partial<Record<keyof OcrSettingsRequest, unknown>>>(req);
-    if (b.engine === undefined && b.device === undefined)
-      throw new HttpError(400, 'engine or device is required');
+    if (
+      b.engine === undefined &&
+      b.device === undefined &&
+      b.vertical === undefined
+    )
+      throw new HttpError(400, 'engine, device or vertical is required');
     const engine =
       b.engine === undefined
         ? undefined
@@ -49,11 +54,15 @@ export const ocrRoutes: Routes = {
       b.device === undefined
         ? undefined
         : oneOf('device', OCR_DEVICES, b.device);
-    // The device first, so that switching to MeikiOCR at the same time loads it once, in the right place.
+    const vertical =
+      b.vertical === undefined ? undefined : bool('vertical', b.vertical);
+    // The device and vertical first, so that switching to MeikiOCR at the same time loads it once, as set.
     if (device) ocr.useDevice(device);
+    if (vertical !== undefined) ocr.useVertical(vertical);
     if (engine) ocr.use(engine);
     saveConfig({
       ...(device ? { ocrDevice: device } : {}),
+      ...(vertical !== undefined ? { ocrVertical: vertical } : {}),
       ...(engine ? { ocrEngine: engine } : {}),
     });
     json(res, 200, await ocrSettings(ocr));

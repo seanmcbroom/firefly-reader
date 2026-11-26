@@ -44,6 +44,8 @@ export interface Config {
   ocrEngine: OcrEngineName;
   /** Where MeikiOCR runs (the CPU unless GPU is chosen in Settings). */
   ocrDevice: OcrDevice;
+  /** Whether MeikiOCR also reads vertical text (off: its model isn't loaded). */
+  ocrVertical: boolean;
   /** The page's theme; the native overlay popup follows it. */
   theme: ThemeMode;
   /** Whether holding the read key frees the cursor in games that capture the mouse. */
@@ -68,6 +70,7 @@ const DEFAULTS: Config = {
   anki: DEFAULT_ANKI,
   ocrEngine: 'windows',
   ocrDevice: 'cpu',
+  ocrVertical: false,
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,
@@ -113,6 +116,7 @@ function sanitize(c: Config): Config {
   top('theme', among(THEME_MODES, c.theme));
   top('ocrEngine', among(OCR_ENGINES, c.ocrEngine));
   top('ocrDevice', among(OCR_DEVICES, c.ocrDevice));
+  top('ocrVertical', typeof c.ocrVertical === 'boolean');
   top('freeCursor', among(FREE_CURSOR_MODES, c.freeCursor));
   top('desktopKey', among(DESKTOP_KEYS, c.desktopKey));
   top('readHeight', wholeIn(c.readHeight, 0, READ_HEIGHT_MAX));

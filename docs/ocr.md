@@ -61,7 +61,8 @@ The default. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerS
 ## MeikiOCR (`meiki.ts`)
 
 [MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer trained on Japanese game text,
-run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds; horizontal text only.
+run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds. Reads horizontal text,
+and vertical text too when that is turned on ([below](#vertical-text-configjson-ocrvertical)).
 
 - **Lazy**: `onnxruntime-node` is loaded only when MeikiOCR starts (`loadRuntime()`); the server runs without it, and
   Settings checks it is there without loading it (`meikiRuntimeInstalled()`: `require.resolve`).
@@ -71,12 +72,14 @@ run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue 
   (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
   `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
   with "not a valid Win32 application".
-- **Models** (`MEIKI_MODELS`, LGPL-3.0, ~31 MB): `models/meiki/detect.onnx` (960×544 input) and `recognize.onnx` (960×32),
-  committed and packaged; downloaded from Hugging Face only if missing.
+- **Models** (`MEIKI_MODELS`, LGPL-3.0, ~44 MB): `models/meiki/detect.onnx` (960×544 input), `recognize.onnx` (960×32)
+  and, for vertical text only, `recognize-vertical.onnx` (32×480); committed and packaged; downloaded from Hugging Face only if
+  missing. `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
      the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
-     Lines with confidence > 0.4 are kept, mapped back to image pixels, sorted top to bottom.
+     Lines with confidence > 0.4 are kept, mapped back to image pixels, sorted top to bottom. With vertical text on,
+     `layoutLines` then decides which are columns and puts them in reading order (see below).
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
@@ -84,7 +87,28 @@ run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue 
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU), so it runs one detection and one full batch
-  at load time. "Ready" is announced after that.
+  of each recognizer at load time. "Ready" is announced after that.
+
+### Vertical text (`config.json` `ocrVertical`)
+
+Off by default (Settings > Text reader > Read vertical text), and then nothing changes: the third model isn't loaded and reads
+are exactly as without the feature. Turned on, the models reload with it (warm-up took ~9 s on a GTX 1070's GPU):
+
+- `layoutLines`: a line taller than it is wide is a **column**. A nearly square box (within 1.5×: one or two characters)
+  takes the shape of the closest clearly shaped line of about the same text size (within 3 sizes), or is a row.
+- `orderLines`: rows stay top to bottom, then left to right. Columns that overlap in height and stand at most 1.5 column
+  widths apart form a block, read **right to left**; blocks are placed among the rows by their top-left corner. This order is
+  what lets a lookup run on from the end of one column into the next.
+- `planVerticalPieces`: a column is scaled to 32 wide. If it is then at most 480 high it is read whole; otherwise in segments
+  of 420 (scaled) overlapping by 64, the last one ending at the column's bottom. The vertical recognizer reports at most 24
+  characters per piece. Rows are read first, then columns, each in `REC_BATCH` batches.
+- A column's characters run along y: one starting in the padding below the column is dropped, the same 30% overlap rule
+  removes doubles, and every box gets the **column's left and width** with the character's own top and height.
+- The result marks a column with `vertical: true` (`OcrLine`), and its `chars` run top to bottom.
+
+Measured with the synthetic benchmark in the meikiocr lab (200 game-like screens, 192 of their lines vertical, CPU): vertical
+character error rate 1.48 → 0.25 (it read columns as rows before), whole-screen error rate in reading order 0.68 → 0.12,
+horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU gives identical output, in about half the time.
 
 ### CPU or GPU (`config.json` `ocrDevice`)
 

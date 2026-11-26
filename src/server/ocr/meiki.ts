@@ -10,6 +10,9 @@
 //
 // A read: the detector finds the text lines on the whole image (#detect), then the recognizer reads every line, in pieces of at
 // most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box.
+//
+// Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
+// than it is wide is read as a column (layoutLines), and columns side by side are put in reading order, right to left.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -33,6 +36,11 @@ export const MEIKI_MODELS = {
   recognize: {
     file: 'recognize.onnx',
     url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx`,
+  },
+  /** Needed only with vertical text on. */
+  recognizeVertical: {
+    file: 'recognize-vertical.onnx',
+    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.vertical.32x480.onnx`,
   },
 } as const;
 
@@ -64,6 +72,12 @@ const DET_W = 960,
 const REC_W = 960,
   REC_H = 32,
   REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
+// The vertical recognizer: a column scaled to 32 wide, up to 480 high; it reports at most 24 characters. A taller column is read
+// in segments of 420 (so each has some padding below, as the model was trained) overlapping by 64, all in the scaled size.
+const VREC_W = 32,
+  VREC_H = 480,
+  VREC_SEGMENT = 420,
+  VREC_OVERLAP = 64;
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
@@ -95,40 +109,44 @@ interface Sessions {
   ort: OrtModule;
   det: OrtSession;
   rec: OrtSession;
+  /** The vertical recognizer, loaded only with vertical text on. */
+  recV: OrtSession | null;
   device: OcrDevice;
 }
 
 class GpuStall extends Error {}
 
-/** Load both models with these session options. If one fails, the other is released (on the GPU it holds hundreds of MB). */
-async function createPair(
+type Models = Pick<Sessions, 'det' | 'rec' | 'recV'>;
+
+/** Load the models with these session options. If one fails, the others are released (on the GPU each holds hundreds of MB). */
+async function createSessions(
   ort: OrtModule,
   dir: string,
   options: Record<string, unknown>,
-): Promise<{ det: OrtSession; rec: OrtSession }> {
-  const [det, rec] = await Promise.allSettled([
-    ort.InferenceSession.create(
-      path.join(dir, MEIKI_MODELS.detect.file),
-      options,
-    ),
-    ort.InferenceSession.create(
-      path.join(dir, MEIKI_MODELS.recognize.file),
-      options,
-    ),
-  ]);
-  if (det.status === 'fulfilled' && rec.status === 'fulfilled')
-    return { det: det.value, rec: rec.value };
-  for (const s of [det, rec])
+  vertical: boolean,
+): Promise<Models> {
+  const files = [
+    MEIKI_MODELS.detect.file,
+    MEIKI_MODELS.recognize.file,
+    ...(vertical ? [MEIKI_MODELS.recognizeVertical.file] : []),
+  ];
+  const loaded = await Promise.allSettled(
+    files.map(f => ort.InferenceSession.create(path.join(dir, f), options)),
+  );
+  const failed = loaded.find(s => s.status === 'rejected');
+  if (!failed) {
+    const [det, rec, recV] = loaded.map(
+      s => (s as PromiseFulfilledResult<OrtSession>).value,
+    );
+    return { det: det!, rec: rec!, recV: recV ?? null };
+  }
+  for (const s of loaded)
     if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
-  throw (
-    det.status === 'rejected'
-      ? det.reason
-      : (rec as PromiseRejectedResult).reason
-  ) as Error;
+  throw failed.reason as Error;
 }
 
-async function release({ det, rec }: Sessions): Promise<void> {
-  await Promise.allSettled([det.release(), rec.release()]);
+async function release({ det, rec, recV }: Sessions): Promise<void> {
+  await Promise.allSettled([det.release(), rec.release(), recV?.release()]);
 }
 
 /** ONNX Runtime's errors start with a source path and a failed check; keep the readable part. */
@@ -143,6 +161,8 @@ interface LineBox {
   y1: number;
   x2: number;
   y2: number;
+  /** Read as a column, top to bottom (only with vertical text on). */
+  vertical?: boolean;
 }
 
 /** Run a MeikiOCR model on `n` CHW float32 images of w x h (both models take the images plus their size; batches work). */
@@ -279,11 +299,11 @@ function resizeInto(img: Raster, src: Rect, to: Target): void {
   }
 }
 
-/** A character the recognizer read, in image pixels along its line. */
+/** A character the recognizer read: where it starts and ends along its line (x, or y in a column), in image pixels. */
 interface ReadChar {
   c: string;
-  x1: number;
-  x2: number;
+  from: number;
+  to: number;
   conf: number;
 }
 
@@ -297,34 +317,49 @@ export class MeikiOcr implements OcrEngine {
 
   readonly #dir: string;
   #device: OcrDevice;
+  #vertical: boolean;
   #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
   /** The runtime failed to load: the next read tries again (start), instead of failing until a restart. */
   #retryLoad = false;
 
-  constructor(modelDir: string, device: OcrDevice = 'cpu') {
+  constructor(modelDir: string, device: OcrDevice = 'cpu', vertical = false) {
     this.#dir = modelDir;
     this.#device = device;
+    this.#vertical = vertical;
   }
 
   get device(): OcrDevice {
     return this.#device;
   }
+  get vertical(): boolean {
+    return this.#vertical;
+  }
   /** models/meiki/ */
   get modelDir(): string {
     return this.#dir;
   }
-  /** Are both models there? */
+  /** Are the models it needs there? (The vertical one only with vertical text on.) */
   get installed(): boolean {
-    return Object.values(MEIKI_MODELS).every(m =>
-      fs.existsSync(path.join(this.#dir, m.file)),
-    );
+    const needed = [
+      MEIKI_MODELS.detect,
+      MEIKI_MODELS.recognize,
+      ...(this.#vertical ? [MEIKI_MODELS.recognizeVertical] : []),
+    ];
+    return needed.every(m => fs.existsSync(path.join(this.#dir, m.file)));
   }
 
   /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
   setDevice(device: OcrDevice, active: boolean): void {
     if (device === this.#device) return;
     this.#device = device;
+    if (active) this.start();
+  }
+
+  /** Read vertical text from now on, or not. `active` (MeikiOCR is the engine in use) loads or frees its model now. */
+  setVertical(vertical: boolean, active: boolean): void {
+    if (vertical === this.#vertical) return;
+    this.#vertical = vertical;
     if (active) this.start();
   }
 
@@ -378,6 +413,16 @@ export class MeikiOcr implements OcrEngine {
         n,
         GPU_WARM_STALL_MS,
       );
+      if (s.recV)
+        await this.#run(
+          s,
+          s.recV,
+          new Float32Array(n * 3 * VREC_H * VREC_W),
+          VREC_W,
+          VREC_H,
+          n,
+          GPU_WARM_STALL_MS,
+        );
       if (this.#sessions !== sessions) return; // replaced meanwhile
       this.#set(true, null);
       console.log(
@@ -406,12 +451,13 @@ export class MeikiOcr implements OcrEngine {
       this.#retryLoad = true;
       throw e;
     }
+    const vertical = this.#vertical;
     if (device === 'gpu') {
       try {
         return {
           ort,
           device,
-          ...(await createPair(ort, this.#dir, GPU_OPTIONS)),
+          ...(await createSessions(ort, this.#dir, GPU_OPTIONS, vertical)),
         };
       } catch (e) {
         this.gpuFallback = shortError(e);
@@ -423,7 +469,7 @@ export class MeikiOcr implements OcrEngine {
     return {
       ort,
       device: 'cpu',
-      ...(await createPair(ort, this.#dir, CPU_OPTIONS)),
+      ...(await createSessions(ort, this.#dir, CPU_OPTIONS, vertical)),
     };
   }
 
@@ -483,14 +529,19 @@ export class MeikiOcr implements OcrEngine {
       const s = await current;
       const img = isRaster(image) ? image : decodeImage(image);
       const e0 = Date.now();
-      const lines = await this.#detect(s, img);
+      const detected = await this.#detect(s, img);
+      const lines = s.recV ? layoutLines(detected) : detected;
       const found = await this.#readLines(s, img, lines, signal);
       if (!found) return { error: CANCELLED };
       const result: OcrLine[] = [];
       lines.forEach((l, li) => {
         const chars = lineChars(l, found[li] ?? []);
         if (chars.length)
-          result.push({ text: chars.map(c => c.c).join(''), chars });
+          result.push({
+            text: chars.map(c => c.c).join(''),
+            chars,
+            ...(l.vertical ? { vertical: true } : {}),
+          });
       });
       const engineMs = Date.now() - e0;
       return {
@@ -570,8 +621,9 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /**
-   * The characters of every line (by line). Each line's pieces go through the recognizer REC_BATCH at a time (much cheaper per
-   * line than one by one); a released key (`signal`) stops the read between batches, and then this answers null.
+   * The characters of every line (by line). Each line's pieces go through its recognizer REC_BATCH at a time (much cheaper per
+   * line than one by one): rows first, then columns. A released key (`signal`) stops the read between batches, and then this
+   * answers null.
    */
   async #readLines(
     s: Sessions,
@@ -579,52 +631,99 @@ export class MeikiOcr implements OcrEngine {
     lines: LineBox[],
     signal?: AbortSignal,
   ): Promise<ReadChar[][] | null> {
-    const { rec, device } = s;
-    const pieces = lines.flatMap((l, li) => planPieces(l, li));
     const found: ReadChar[][] = lines.map(() => []);
-    const size = 3 * REC_H * REC_W,
-      perRun = REC_BATCH[device];
+    const rows = lines.flatMap((l, li) =>
+      l.vertical ? [] : planPieces(l, li),
+    );
+    const columns = lines.flatMap((l, li) =>
+      l.vertical ? planVerticalPieces(l, li) : [],
+    );
+    const read = (
+      session: OrtSession,
+      w: number,
+      h: number,
+      pieces: Piece[],
+      vertical: boolean,
+    ): Promise<boolean> =>
+      this.#readPieces(
+        s,
+        session,
+        w,
+        h,
+        img,
+        lines,
+        pieces,
+        vertical,
+        found,
+        signal,
+      );
+    if (!(await read(s.rec, REC_W, REC_H, rows, false))) return null;
+    if (s.recV && !(await read(s.recV, VREC_W, VREC_H, columns, true)))
+      return null;
+    return found;
+  }
+
+  /** Run `pieces` through one recognizer (w x h input) in batches, adding what it reads to `found`. False: stopped by `signal`. */
+  async #readPieces(
+    s: Sessions,
+    session: OrtSession,
+    w: number,
+    h: number,
+    img: Raster,
+    lines: LineBox[],
+    pieces: Piece[],
+    vertical: boolean,
+    found: ReadChar[][],
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const size = 3 * h * w,
+      perRun = REC_BATCH[s.device];
     for (let b = 0; b < pieces.length; b += perRun) {
-      if (signal?.aborted) return null;
+      if (signal?.aborted) return false;
       const batch = pieces.slice(b, b + perRun);
       const input = new Float32Array(batch.length * size);
       batch.forEach((p, i) => {
         const l = lines[p.line] as LineBox;
         resizeInto(
           img,
-          { x: p.x1, y: l.y1, w: p.cw, h: l.y2 - l.y1 },
-          {
-            out: input,
-            outW: REC_W,
-            outH: REC_H,
-            base: i * size,
-            w: p.nw,
-            h: p.nh,
-          },
+          vertical
+            ? { x: l.x1, y: p.from, w: l.x2 - l.x1, h: p.len }
+            : { x: p.from, y: l.y1, w: p.len, h: l.y2 - l.y1 },
+          { out: input, outW: w, outH: h, base: i * size, w: p.nw, h: p.nh },
         );
       });
-      const out = await this.#run(s, rec, input, REC_W, REC_H, batch.length);
-      const labels = out[rec.outputNames[0] ?? 'char_codes'];
-      const boxes = out[rec.outputNames[1] ?? 'boxes']?.data ?? [];
-      const scores = out[rec.outputNames[2] ?? 'scores']?.data ?? [];
-      const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48)
+      const out = await this.#run(s, session, input, w, h, batch.length);
+      const labels = out[session.outputNames[0] ?? 'char_codes'];
+      const boxes = out[session.outputNames[1] ?? 'boxes']?.data ?? [];
+      const scores = out[session.outputNames[2] ?? 'scores']?.data ?? [];
+      const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48 across, 24 down)
       batch.forEach((p, i) => {
         for (let k = 0; k < per; k++) {
           const j = i * per + k,
             conf = Number(scores[j]);
           if (!(conf >= REC_THRESHOLD)) continue;
-          const a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.cw,
-            z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.cw;
+          let a: number, z: number;
+          if (vertical) {
+            // Along y; a character starting in the padding below the column is not there.
+            const top = Number(boxes[j * 4 + 1]);
+            if (top >= p.nh) continue;
+            a = (top / p.nh) * p.len;
+            z = (Math.min(Number(boxes[j * 4 + 3]), p.nh) / p.nh) * p.len;
+            if (z <= a) continue;
+          } else {
+            a = (Math.min(Number(boxes[j * 4]), p.nw) / p.nw) * p.len;
+            z = (Math.min(Number(boxes[j * 4 + 2]), p.nw) / p.nw) * p.len;
+          }
           found[p.line]?.push({
             c: String.fromCodePoint(Number(labels?.data[j])),
-            x1: p.x1 + a,
-            x2: p.x1 + z,
+            from: p.from + a,
+            to: p.from + z,
             conf,
           });
         }
       });
     }
-    return found;
+    return true;
   }
 }
 
@@ -646,11 +745,14 @@ function averageColour(img: Raster): [number, number, number] {
   return [r / count / 255, g / count / 255, b / count / 255];
 }
 
-/** One recognizer input: part of a detected line (`line` indexes the lines), and the size it is scaled to inside 960x32. */
+/**
+ * One recognizer input: part of a detected line (`line` indexes the lines), `len` pixels from `from` along it (x, or y in a
+ * column), and the size it is scaled to inside the recognizer's input (960x32, or 32x480 for a column).
+ */
 interface Piece {
   line: number;
-  x1: number;
-  cw: number;
+  from: number;
+  len: number;
   nw: number;
   nh: number;
 }
@@ -679,8 +781,8 @@ function planPieces(l: LineBox, line: number): Piece[] {
     }
     out.push({
       line,
-      x1,
-      cw,
+      from: x1,
+      len: cw,
       nw: Math.max(1, nw),
       nh: Math.max(1, Math.min(REC_H, nh)),
     });
@@ -688,32 +790,158 @@ function planPieces(l: LineBox, line: number): Piece[] {
   return out;
 }
 
-/** A line's characters from what its pieces found, in line coordinates. */
+/**
+ * Cut a column into the pieces the vertical recognizer reads: scaled to 32 wide, whole if it is then at most 480 high, else in
+ * segments of VREC_SEGMENT overlapping by VREC_OVERLAP (in the scaled size), the last one ending at the column's bottom.
+ */
+export function planVerticalPieces(l: LineBox, line: number): Piece[] {
+  const w = l.x2 - l.x1,
+    h = l.y2 - l.y1,
+    scale = VREC_W / w;
+  if (h * scale <= VREC_H)
+    return [
+      {
+        line,
+        from: l.y1,
+        len: h,
+        nw: VREC_W,
+        nh: Math.max(1, Math.min(VREC_H, Math.round(h * scale))),
+      },
+    ];
+  const segment = VREC_SEGMENT / scale,
+    stride = (VREC_SEGMENT - VREC_OVERLAP) / scale;
+  const starts: number[] = [];
+  for (let y = l.y1; y + segment < l.y2; y += stride) starts.push(y);
+  const last = l.y2 - segment;
+  if (!starts.length || last > (starts.at(-1) ?? 0) + 1) starts.push(last);
+  const out: Piece[] = [];
+  for (const start of starts) {
+    const y1 = Math.round(start),
+      y2 = Math.min(l.y2, Math.round(start + segment));
+    if (y2 - y1 < 2) continue;
+    out.push({
+      line,
+      from: y1,
+      len: y2 - y1,
+      nw: VREC_W,
+      nh: Math.max(1, Math.min(VREC_SEGMENT, Math.round((y2 - y1) * scale))),
+    });
+  }
+  return out;
+}
+
+/** A box this close to square (1 or 2 characters) could be a row or a column: its neighbours decide. */
+const NEAR_SQUARE = 1.5;
+
+/**
+ * The detected lines as rows and columns, in reading order (with vertical text on). A line taller than it is wide is a column;
+ * a nearly square one takes the shape of the closest clearly shaped line of about the same text size, or is a row.
+ */
+export function layoutLines(lines: LineBox[]): LineBox[] {
+  const shape = lines.map(l => {
+    const w = l.x2 - l.x1,
+      h = l.y2 - l.y1;
+    return Math.max(w, h) / Math.max(1, Math.min(w, h)) < NEAR_SQUARE
+      ? null
+      : h > w;
+  });
+  const size = (l: LineBox): number => Math.min(l.x2 - l.x1, l.y2 - l.y1);
+  const gap = (a: LineBox, b: LineBox): number =>
+    Math.hypot(
+      Math.max(0, a.x1 - b.x2, b.x1 - a.x2),
+      Math.max(0, a.y1 - b.y2, b.y1 - a.y2),
+    );
+  const laid = lines.map((l, i): LineBox => {
+    let vertical = shape[i];
+    if (vertical === null || vertical === undefined) {
+      vertical = false;
+      let best = Infinity;
+      lines.forEach((o, j) => {
+        const s = shape[j];
+        if (s === null || s === undefined) return;
+        const ratio = size(o) / Math.max(1, size(l));
+        const d = gap(l, o);
+        if (ratio > 1 / 1.5 && ratio < 1.5 && d < 3 * size(l) && d < best) {
+          best = d;
+          vertical = s;
+        }
+      });
+    }
+    return { ...l, vertical };
+  });
+  return orderLines(laid);
+}
+
+/**
+ * Reading order: rows top to bottom (then left to right, as without vertical text); columns side by side (overlapping in y, at
+ * most 1.5 column widths apart) form a block read right to left, placed by its top-left corner among the rows.
+ */
+export function orderLines(lines: LineBox[]): LineBox[] {
+  const cols = lines.filter(l => l.vertical);
+  const block = cols.map((_, i) => i);
+  const find = (i: number): number =>
+    block[i] === i ? i : (block[i] = find(block[i] ?? i));
+  cols.forEach((a, i) =>
+    cols.forEach((b, j) => {
+      if (j <= i) return;
+      const width = Math.max(a.x2 - a.x1, b.x2 - b.x1);
+      const xGap = Math.max(0, a.x1 - b.x2, b.x1 - a.x2);
+      const yOverlap = Math.min(a.y2, b.y2) > Math.max(a.y1, b.y1);
+      if (yOverlap && xGap < 1.5 * width) block[find(i)] = find(j);
+    }),
+  );
+  const groups = new Map<number, LineBox[]>();
+  cols.forEach((c, i) => {
+    const k = find(i);
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  });
+  const units = [
+    ...lines.filter(l => !l.vertical).map(l => [l]),
+    ...[...groups.values()].map(g => g.sort((a, b) => b.x2 - a.x2)),
+  ];
+  const top = (u: LineBox[]): number => Math.min(...u.map(l => l.y1));
+  const left = (u: LineBox[]): number => Math.min(...u.map(l => l.x1));
+  return units.sort((a, b) => top(a) - top(b) || left(a) - left(b)).flat();
+}
+
+/** A line's characters from what its pieces found, in image coordinates. */
 function lineChars(l: LineBox, found: ReadChar[]): OcrChar[] {
   // The same character can be read twice where two pieces overlap, or twice inside one piece: keep the most confident.
   found.sort((a, b) => b.conf - a.conf);
   const kept: ReadChar[] = [];
   for (const c of found) {
-    const width = c.x2 - c.x1 + 1e-6;
+    const width = c.to - c.from + 1e-6;
     if (
       !kept.some(
         k =>
-          Math.max(0, Math.min(c.x2, k.x2) - Math.max(c.x1, k.x1)) / width >
+          Math.max(0, Math.min(c.to, k.to) - Math.max(c.from, k.from)) / width >
           X_OVERLAP,
       )
     )
       kept.push(c);
   }
-  kept.sort((a, b) => a.x1 - b.x1);
-  // Same shape as the Windows engine's boxes: one box per character, all with the line's top and height.
-  const h = l.y2 - l.y1;
+  kept.sort((a, b) => a.from - b.from);
+  // Same shape as the Windows engine's boxes: one box per character, all with the line's top and height (a column's left and
+  // width).
+  const h = l.y2 - l.y1,
+    w = l.x2 - l.x1;
   return kept
     .filter(c => c.c.trim())
-    .map(c => ({
-      c: c.c,
-      x: Math.round(c.x1),
-      y: l.y1,
-      w: Math.max(1, Math.round(c.x2 - c.x1)),
-      h,
-    }));
+    .map(c =>
+      l.vertical
+        ? {
+            c: c.c,
+            x: l.x1,
+            y: Math.round(c.from),
+            w,
+            h: Math.max(1, Math.round(c.to - c.from)),
+          }
+        : {
+            c: c.c,
+            x: Math.round(c.from),
+            y: l.y1,
+            w: Math.max(1, Math.round(c.to - c.from)),
+            h,
+          },
+    );
 }

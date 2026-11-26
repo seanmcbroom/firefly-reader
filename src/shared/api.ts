@@ -128,7 +128,10 @@ export interface OcrChar {
 }
 export interface OcrLine {
   text: string;
+  /** In reading order: left to right, or top to bottom in a column. */
   chars: OcrChar[];
+  /** A column of vertical text (MeikiOCR with vertical text on); absent for a row. */
+  vertical?: boolean;
 }
 
 export interface OcrResult {
@@ -158,6 +161,8 @@ export interface OcrSettingsResponse {
   engine: OcrEngineName;
   /** Where MeikiOCR is set to run. */
   device: OcrDevice;
+  /** Whether MeikiOCR also reads vertical text (loads a third model). */
+  vertical: boolean;
   /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
   gpuFallback?: string;
   ready: boolean;
@@ -165,7 +170,7 @@ export interface OcrSettingsResponse {
   meiki: MeikiStatus;
 }
 export type OcrSettingsRequest = Partial<
-  Pick<OcrSettingsResponse, 'engine' | 'device'>
+  Pick<OcrSettingsResponse, 'engine' | 'device' | 'vertical'>
 >;
 
 // ---- Desktop mode: POST /api/overlay, GET/POST /api/overlay/settings ----

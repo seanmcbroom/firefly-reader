@@ -15,6 +15,7 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `ocrLanguage` | `"ja"` | hand only | the Windows OCR worker (a Windows language tag) |
 | `ocrEngine` | `"windows"` | `POST /api/ocr/settings` `engine` | `OcrManager`: `windows` or `meiki` |
 | `ocrDevice` | `"cpu"` | `POST /api/ocr/settings` `device` | MeikiOCR: `cpu` or `gpu` |
+| `ocrVertical` | `false` | `POST /api/ocr/settings` `vertical` | MeikiOCR also reads vertical text (loads a third model) |
 | `theme` | `"auto"` | `POST /api/theme` | the page, the native popups, the app window's first colour: `auto`, `light`, `cocoa`, `dark`, `hanami` |
 | `hotkeys` | see below | `POST /api/hotkeys` | the page; the helper (`describe`, `hold`) |
 | `freeCursor` | `"auto"` | `POST /api/overlay/settings` | the helper: `auto`, `always`, `off` |

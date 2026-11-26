@@ -70,6 +70,10 @@ export class OcrManager implements OcrEngine {
   get gpuFallback(): string | null {
     return this.#meiki.gpuFallback;
   }
+  /** Whether MeikiOCR also reads vertical text. */
+  get vertical(): boolean {
+    return this.#meiki.vertical;
+  }
 
   start(): void {
     this.#current.start();
@@ -97,6 +101,11 @@ export class OcrManager implements OcrEngine {
   /** Run MeikiOCR on the CPU or the GPU; when it is the engine in use, its models move now. */
   useDevice(device: OcrDevice): void {
     this.#meiki.setDevice(device, this.#engine === 'meiki');
+  }
+
+  /** Read vertical text with MeikiOCR, or not; when it is the engine in use, its vertical model loads or is freed now. */
+  useVertical(vertical: boolean): void {
+    this.#meiki.setVertical(vertical, this.#engine === 'meiki');
   }
 
   async meikiStatus(): Promise<MeikiStatus> {

@@ -47,7 +47,11 @@ const events = new Events();
 
 const ocr = new OcrManager(
   new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage),
-  new MeikiOcr(path.join(ROOT, 'models', 'meiki'), config.ocrDevice),
+  new MeikiOcr(
+    path.join(ROOT, 'models', 'meiki'),
+    config.ocrDevice,
+    config.ocrVertical,
+  ),
   config.ocrEngine,
 );
 ocr.onChange = () => events.emit({ type: 'ocr', ...ocr.status() });
