@@ -91,9 +91,9 @@ new EventSource('/api/events').addEventListener(
       popup.setStyle(ev);
       popup.clearCache();
     } // cached lookups have the old parts
-    else if (ev.type === 'ocr-engine' || ev.type === 'ocr-models') {
+    else if (ev.type === 'ocr' || ev.type === 'ocr-models') {
       settings.apply(ev);
-      if (ev.type === 'ocr-engine' || !ev.downloading) void status.refresh(); // the Text reader chip follows the engine
+      if (ev.type === 'ocr' || !ev.downloading) void status.refresh(); // the Text reader chip follows the reader
     } else if (ev.type === 'dict') {
       dicts.set(ev);
       if (ev.error) flash(`Dictionary: ${ev.error}`, true);
@@ -171,7 +171,7 @@ document.addEventListener('keydown', e => {
   if (action === 'ocr') void reader.read();
   else if (action === 'describe') {
     if (!document.body.classList.contains('no-ai')) void reader.describe(); // no API key: nothing to show
-  } else if (action === 'toggleOverlay') {
+  } else if (action === 'hold') {
     if (!e.repeat) holdOverlay(e.code);
   } else if (action === 'selectRegion') regions.clear();
   else if (action === 'autoOcr') reader.toggleAuto();

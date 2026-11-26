@@ -1,64 +1,68 @@
-// Anki: card settings, AnkiConnect status, and checking / adding cards.
-import type http from 'node:http';
+// Anki: card settings, AnkiConnect status, checking and adding cards, and the glossary backfill. A call AnkiConnect fails
+// answers 502 with its message.
 import {
   ankiConfigured,
-  errorMessage,
+  type Accepted,
+  type AnkiAddResponse,
   type AnkiBackfillProgress,
   type AnkiCardRequest,
+  type AnkiCheckRequest,
+  type AnkiCheckResponse,
   type AnkiConfig,
+  type AnkiFieldsResponse,
   type AnkiSettingsResponse,
+  type AnkiWord,
 } from '../../shared/api.ts';
-import { updateConfig } from '../config.ts';
 import type { Routes } from '../http/context.ts';
-import { json, readJson } from '../http/server.ts';
+import { HttpError, json, readJson, upstream } from '../http/server.ts';
+import { bool, str, strList } from '../http/validate.ts';
 
 const ankiSettings = (config: AnkiConfig): AnkiSettingsResponse => ({
   config,
   configured: ankiConfigured(config),
 });
 
-/** Answer with what the AnkiConnect call returned, or a 502 with its error. */
-async function upstream(
-  res: http.ServerResponse,
-  call: () => Promise<object>,
-): Promise<void> {
-  try {
-    json(res, 200, await call());
-  } catch (e) {
-    json(res, 502, { error: errorMessage(e) });
-  }
-}
+const isWord = (w: unknown): w is AnkiWord =>
+  typeof (w as AnkiWord | null)?.term === 'string' &&
+  typeof (w as AnkiWord).reading === 'string';
 
 export const ankiRoutes: Routes = {
   'GET /api/anki/settings': ({ config }, _req, res) =>
     json(res, 200, ankiSettings(config.anki)),
 
+  // Any of the card settings; the others are left as they are.
   'POST /api/anki/settings': async (
-    { config, dataDir, overlay, events },
+    { config, saveConfig, overlay, events },
     req,
     res,
   ) => {
-    const b = await readJson<Partial<AnkiConfig>>(req);
+    const b = await readJson<Partial<Record<keyof AnkiConfig, unknown>>>(req);
     const next: AnkiConfig = { ...config.anki };
-    if (typeof b.url === 'string' && /^https?:\/\//.test(b.url))
-      next.url = b.url;
-    if (typeof b.deck === 'string') next.deck = b.deck;
-    if (typeof b.model === 'string') next.model = b.model;
-    if (typeof b.allowDuplicates === 'boolean')
-      next.allowDuplicates = b.allowDuplicates;
-    if (Array.isArray(b.tags))
-      next.tags = b.tags
-        .filter((t): t is string => typeof t === 'string' && t.trim() !== '')
-        .map(t => t.trim());
-    if (b.fields && typeof b.fields === 'object') {
-      next.fields = Object.fromEntries(
-        Object.entries(b.fields).filter(
-          (kv): kv is [string, string] => typeof kv[1] === 'string',
-        ),
-      );
+    if (b.url !== undefined) {
+      next.url = str('url', b.url);
+      if (!/^https?:\/\//.test(next.url))
+        throw new HttpError(400, 'url must start with http:// or https://');
     }
-    updateConfig(config, dataDir, { anki: next });
-    overlay.refreshAnki();
+    if (b.deck !== undefined) next.deck = str('deck', b.deck);
+    if (b.model !== undefined) next.model = str('model', b.model);
+    if (b.allowDuplicates !== undefined)
+      next.allowDuplicates = bool('allowDuplicates', b.allowDuplicates);
+    if (b.tags !== undefined)
+      next.tags = strList('tags', b.tags)
+        .map(t => t.trim())
+        .filter(Boolean);
+    if (b.fields !== undefined) {
+      const fields = b.fields as Record<string, unknown> | null;
+      if (
+        typeof fields !== 'object' ||
+        fields === null ||
+        !Object.values(fields).every(t => typeof t === 'string')
+      )
+        throw new HttpError(400, 'fields must map each field to a template');
+      next.fields = fields as Record<string, string>;
+    }
+    saveConfig({ anki: next });
+    overlay.update('ankiConfig');
     events.emit({ type: 'anki', configured: ankiConfigured(next) });
     json(res, 200, ankiSettings(next));
   },
@@ -66,46 +70,57 @@ export const ankiRoutes: Routes = {
   'GET /api/anki/status': async ({ anki }, _req, res) =>
     json(res, 200, await anki.status()),
 
+  // ?model=: the fields of a note type.
   'GET /api/anki/fields': ({ anki }, _req, res, url) =>
-    upstream(res, async () => ({
-      fields: await anki.fields(url.searchParams.get('model') ?? ''),
-    })),
+    upstream(
+      res,
+      async () =>
+        ({
+          fields: await anki.fields(url.searchParams.get('model') ?? ''),
+        }) satisfies AnkiFieldsResponse,
+    ),
 
   'POST /api/anki/check': async ({ anki }, req, res) => {
-    const b = await readJson<{ entries?: { term: string; reading: string }[] }>(
-      req,
+    const b =
+      await readJson<Partial<Record<keyof AnkiCheckRequest, unknown>>>(req);
+    if (!Array.isArray(b.entries) || !b.entries.every(isWord))
+      throw new HttpError(400, 'entries must be a list of { term, reading }');
+    const words = b.entries;
+    await upstream(
+      res,
+      async () =>
+        ({
+          canAdd: await anki.canAdd(words),
+        }) satisfies AnkiCheckResponse,
     );
-    await upstream(res, async () => ({
-      canAdd: await anki.canAdd(b.entries ?? []),
-    }));
   },
 
   'POST /api/anki/add': async ({ anki }, req, res) => {
     const card = await readJson<AnkiCardRequest>(req);
-    await upstream(res, async () => ({ noteId: await anki.add(card) }));
+    if (
+      typeof (card.entry as AnkiCardRequest['entry'] | null)?.term !== 'string'
+    )
+      throw new HttpError(400, 'entry is required');
+    await upstream(
+      res,
+      async () =>
+        ({
+          noteId: await anki.add(card),
+        }) satisfies AnkiAddResponse,
+    );
   },
 
-  // Rebuilding the glossary of old cards: first counts (changes nothing), then the run, whose progress is an SSE event.
+  // Rebuilding the glossary of old cards: first counts (changes nothing), then the run, whose progress is the
+  // `anki-backfill` event.
   'POST /api/anki/backfill/preview': ({ anki }, _req, res) =>
     upstream(res, () => anki.backfillPreview()),
 
   'POST /api/anki/backfill': ({ anki, events }, _req, res) => {
-    if (anki.backfilling) {
-      json(res, 409, { error: 'A backfill is already running.' });
-      return;
-    }
+    if (anki.backfilling)
+      throw new HttpError(409, 'A backfill is already running.');
     const emit = (p: AnkiBackfillProgress): void =>
       events.emit({ type: 'anki-backfill', ...p });
-    anki.backfill(emit).then(emit, (e: unknown) => {
-      const p = (e as { progress?: AnkiBackfillProgress }).progress;
-      emit({
-        done: p?.done ?? 0,
-        total: p?.total ?? 0,
-        updated: p?.updated ?? 0,
-        skipped: p?.skipped ?? 0,
-        error: errorMessage(e),
-      });
-    });
-    json(res, 202, { started: true });
+    void anki.backfill(emit).then(emit);
+    json(res, 202, {} satisfies Accepted);
   },
 };

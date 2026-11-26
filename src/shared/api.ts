@@ -61,9 +61,11 @@ export interface ThemeRequest {
  * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo).
  */
 export interface Hotkeys {
+  /** Read the capture card's text region. */
   ocr: string;
   describe: string;
-  toggleOverlay: string;
+  /** Hold to read: the hover boxes (and nested lookups in a popup) while it is down. Global in Desktop mode. */
+  hold: string;
   selectRegion: string;
   autoOcr: string;
 }
@@ -71,7 +73,7 @@ export interface Hotkeys {
 export const DEFAULT_HOTKEYS: Hotkeys = {
   ocr: 'Alt+Q',
   describe: 'Alt+W',
-  toggleOverlay: 'Alt+E',
+  hold: 'Alt+E',
   selectRegion: 'Alt+R',
   autoOcr: 'Alt+A',
 };
@@ -92,7 +94,8 @@ export interface StartupRequest {
 export type ServerEvent =
   | { type: 'scene'; text: string }
   | { type: 'anki'; configured: boolean }
-  | { type: 'ocr-engine'; engine: OcrEngineName }
+  /** The text reader changed, or became ready, or failed. */
+  | ({ type: 'ocr' } & StatusResponse['ocr'])
   | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
   | { type: 'lookup'; item: LookupItem }
   /** One history entry removed, or all of them when `key` is absent. */
@@ -182,6 +185,9 @@ export type DesktopKey = (typeof DESKTOP_KEYS)[number];
  * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip that is read (0: the whole
  * screen), and the desktop hold key with the programs it is ignored in (lower case, e.g. "game.exe").
  */
+/** The tallest strip that can be read. */
+export const READ_HEIGHT_MAX = 2000;
+
 export interface OverlaySettings {
   freeCursor: FreeCursorMode;
   readHeight: number;

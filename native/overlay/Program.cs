@@ -20,7 +20,7 @@
 //              {type:"describe",jpeg} {type:"lookup",id,q} {type:"seen",term,reading,gloss} {type:"log",msg}
 //              {type:"lookup",id,q,exact:true,reading,ref:true} (a click on a cross-reference: entries for exactly that word)
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
-//   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and toggleOverlay)
+//   <- server: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
 //              {type:"boxes",scale,seq,lines:[{chars:[{c,x,y,w,h}]}]} {type:"lookupResult",id,length,entries:[…],ref?}
 //              {type:"toast",msg} {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px} {type:"ankiConfig",enabled} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
@@ -49,7 +49,7 @@ static partial class Program
     static Timer holdTimer;
     static uint holdVk; // the hold-to-read hotkey's key
     static uint heldVk; // the key holding the current read: holdVk, or the desktop key
-    static readonly string[] Actions = { "describe", "toggleOverlay" };
+    static readonly string[] Actions = { "describe", "hold" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
 
@@ -189,7 +189,7 @@ static partial class Program
                 Send("log", "msg", "could not register hotkey " + combo + " for " + Actions[i] + " (already in use?)");
                 Toast("Hotkey " + combo + " is unavailable");
             }
-            else if (Actions[i] == "toggleOverlay") holdVk = vk;
+            else if (Actions[i] == "hold") holdVk = vk;
         }
     }
 
@@ -227,7 +227,7 @@ static partial class Program
         switch (Actions[id - 1])
         {
             case "describe": DoDescribe(); break;
-            case "toggleOverlay": BeginHold(holdVk); break; // the action keeps its old name; it is a hold key now
+            case "hold": BeginHold(holdVk); break;
         }
     }
 }

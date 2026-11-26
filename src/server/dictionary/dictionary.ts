@@ -112,6 +112,13 @@ export class Dictionary {
   get titles(): string[] {
     return this.#sources.map(s => s.title);
   }
+  /** Why lookups find nothing: no dictionary installed, or every one turned off. Null when one is loaded. */
+  whyEmpty(): string | null {
+    if (this.loaded) return null;
+    return this.installedCount
+      ? 'Every dictionary is turned off: turn one on under Dictionaries in the Hotaru window.'
+      : 'No dictionary installed: download Jitendex or add one under Dictionaries in the Hotaru window.';
+  }
   get dir(): string {
     return this.#dir;
   }
@@ -293,12 +300,20 @@ export class Dictionary {
       return;
     }
     this.#building.delete(id);
+    await this.install(id);
+  }
+
+  /**
+   * Install dict/<id>, just put there (an upload or a download): like add, but a zip that can't be read is deleted, so it
+   * doesn't fail again on every start. Failures are reported through onChange and logged; they don't reject.
+   */
+  async install(id: string): Promise<void> {
     try {
       const n = await this.add(id);
-      console.log(`[dict] downloaded and installed ${id}: ${n} entries`);
+      console.log(`[dict] installed ${id}: ${n} entries`);
     } catch (e) {
-      fs.rmSync(path.join(this.#dir, id), { force: true }); // don't leave a zip that fails again on every start
-      throw e;
+      console.error(`[dict] could not install ${id}: ${errorMessage(e)}`);
+      fs.rmSync(path.join(this.#dir, id), { force: true });
     }
   }
 

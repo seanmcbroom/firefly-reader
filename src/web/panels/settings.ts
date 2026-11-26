@@ -209,7 +209,7 @@ export class SettingsPanel {
           'Downloading the MeikiOCR models',
         );
       } else void this.#refreshOcr();
-    } else if (ev.type === 'ocr-engine') void this.#refreshOcr();
+    } else if (ev.type === 'ocr') void this.#refreshOcr();
   }
 
   /** Count what a backfill would change and ask for confirmation: it replaces the glossary of every matching tagged note. */

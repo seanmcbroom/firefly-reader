@@ -248,6 +248,7 @@ export class MeikiOcr implements OcrEngine {
   ready = false;
   error: string | null = 'Not started';
   maxDim = DEFAULT_MAX_DIM;
+  onChange: (() => void) | null = null;
   /** Set to the GPU but running on the CPU: why. */
   gpuFallback: string | null = null;
 
@@ -258,7 +259,7 @@ export class MeikiOcr implements OcrEngine {
 
   constructor(modelDir: string, device: OcrDevice = 'cpu') {
     this.#dir = modelDir;
-    this.#device = device === 'gpu' ? 'gpu' : 'cpu'; // a hand-edited config.json could hold anything
+    this.#device = device;
   }
 
   get device(): OcrDevice {
@@ -274,19 +275,19 @@ export class MeikiOcr implements OcrEngine {
 
   start(): void {
     this.stop();
-    this.error = null;
     this.gpuFallback = null;
-    if (!meikiInstalled(this.#dir)) {
-      this.error =
-        'MeikiOCR models are not downloaded yet (Settings > Text reader).';
-      return;
-    }
+    if (!meikiInstalled(this.#dir))
+      return this.#set(
+        false,
+        'MeikiOCR models are not downloaded yet (Settings > Text reader).',
+      );
+    this.#set(false, null);
     this.#use(this.#load(this.#device));
   }
 
   /** Stop, and free the models (on the GPU, hundreds of MB) once the reads already queued on them are done. */
   stop(): void {
-    this.ready = false;
+    this.#set(false, this.error);
     const old = this.#sessions;
     this.#sessions = null;
     if (old)
@@ -323,7 +324,7 @@ export class MeikiOcr implements OcrEngine {
         GPU_WARM_STALL_MS,
       );
       if (this.#sessions !== sessions) return; // replaced meanwhile
-      this.ready = true;
+      this.#set(true, null);
       console.log(
         `[ocr] MeikiOCR ready (${s.device === 'gpu' ? 'GPU' : 'CPU'})`,
       );
@@ -335,8 +336,8 @@ export class MeikiOcr implements OcrEngine {
         );
         return;
       }
-      this.error = errorMessage(e);
-      console.error(`[ocr] MeikiOCR: ${this.error}`);
+      console.error(`[ocr] MeikiOCR: ${errorMessage(e)}`);
+      this.#set(false, errorMessage(e));
     }
   }
 
@@ -368,11 +369,18 @@ export class MeikiOcr implements OcrEngine {
     };
   }
 
+  #set(ready: boolean, error: string | null): void {
+    if (ready === this.ready && error === this.error) return;
+    this.ready = ready;
+    this.error = error;
+    this.onChange?.();
+  }
+
   /** The GPU failed after loading (warm-up error, or a run that never finished): say why and continue on the CPU. */
   #toCpu(reason: string): void {
     console.error(`[ocr] MeikiOCR: GPU failed, using the CPU: ${reason}`);
-    this.ready = false;
     this.gpuFallback = reason;
+    this.#set(false, this.error);
     this.#use(this.#load('cpu')); // a stuck GPU run may still hold the old models, so they are not released
   }
 

@@ -7,6 +7,7 @@ import {
   type MeikiStatus,
   type OcrDevice,
   type OcrEngineName,
+  type StatusResponse,
 } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
 import type { OcrEngine, OcrResponse } from './engine.ts';
@@ -17,6 +18,9 @@ import {
   meikiRuntime,
   type MeikiOcr,
 } from './meiki.ts';
+
+/** How a download of the MeikiOCR models is going (the `ocr-models` event). */
+type ModelDownload = Pick<MeikiStatus, 'downloading' | 'pct' | 'error'>;
 
 const HF = 'https://huggingface.co/rtr46';
 /** Where the two models (LGPL-3.0) come from when models/meiki/ lacks them. */
@@ -39,6 +43,8 @@ export class OcrManager implements OcrEngine {
   #downloading = false;
   #pct = 0;
   #downloadError: string | undefined;
+  /** Called when the engine changes, or the one in use becomes ready or fails. */
+  onChange: (() => void) | null = null;
 
   constructor(
     windows: OcrEngine,
@@ -50,6 +56,12 @@ export class OcrManager implements OcrEngine {
     this.#meiki = meiki;
     this.#modelDir = modelDir;
     this.#engine = initial;
+    windows.onChange = () => {
+      if (this.#engine === 'windows') this.onChange?.();
+    };
+    meiki.onChange = () => {
+      if (this.#engine === 'meiki') this.onChange?.();
+    };
   }
 
   get #current(): OcrEngine {
@@ -66,6 +78,15 @@ export class OcrManager implements OcrEngine {
   }
   get maxDim(): number {
     return this.#current.maxDim;
+  }
+  /** The text reader in use and its state, as /api/status and the `ocr` event give it. */
+  status(): StatusResponse['ocr'] {
+    return {
+      ready: this.ready,
+      error: this.error,
+      maxDim: this.maxDim,
+      engine: this.#engine,
+    };
   }
   /** Where MeikiOCR is set to run, and (set to the GPU but on the CPU) why not on the GPU. */
   get device(): OcrDevice {
@@ -95,6 +116,7 @@ export class OcrManager implements OcrEngine {
     this.#current.stop();
     this.#engine = engine;
     this.#current.start();
+    this.onChange?.();
   }
 
   /** Run MeikiOCR on the CPU or the GPU; when it is the engine in use, its models move now. */
@@ -106,6 +128,13 @@ export class OcrManager implements OcrEngine {
     return {
       runtime: (await meikiRuntime()) !== null,
       installed: meikiInstalled(this.#modelDir),
+      ...this.#download(),
+    };
+  }
+
+  /** How a model download is going. */
+  #download(): ModelDownload {
+    return {
       downloading: this.#downloading,
       pct: this.#pct,
       ...(this.#downloadError ? { error: this.#downloadError } : {}),
@@ -113,12 +142,15 @@ export class OcrManager implements OcrEngine {
   }
 
   /** Download the MeikiOCR models into models/meiki/, reporting percent done. Safe to call again after a failure. */
-  async downloadMeikiModels(onChange: () => void): Promise<void> {
+  async downloadMeikiModels(
+    onProgress: (p: ModelDownload) => void,
+  ): Promise<void> {
     if (this.#downloading) return;
     this.#downloading = true;
     this.#pct = 0;
     this.#downloadError = undefined;
-    onChange();
+    const report = (): void => onProgress(this.#download());
+    report();
     try {
       fs.mkdirSync(this.#modelDir, { recursive: true });
       for (const [n, src] of MODEL_SOURCES.entries()) {
@@ -132,7 +164,7 @@ export class OcrManager implements OcrEngine {
               );
               if (pct !== this.#pct) {
                 this.#pct = pct;
-                onChange();
+                report();
               }
             },
           );
@@ -146,7 +178,7 @@ export class OcrManager implements OcrEngine {
       this.#downloadError = errorMessage(e);
     } finally {
       this.#downloading = false;
-      onChange();
+      report();
     }
   }
 }

@@ -13,6 +13,8 @@ export interface OcrEngine {
   ready: boolean;
   error: string | null;
   maxDim: number;
+  /** Called when `ready` or `error` changes (the engine started, failed, or moved to the CPU). */
+  onChange: (() => void) | null;
   start(): void;
   stop(): void;
   /**

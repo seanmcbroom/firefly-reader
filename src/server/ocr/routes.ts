@@ -1,8 +1,16 @@
-// OCR: read an image, and pick or install the text reader (engine).
-import { isError, type OcrSettingsResponse } from '../../shared/api.ts';
-import { updateConfig } from '../config.ts';
+// OCR: read an image, and pick or install the text reader (engine). Changes of the reader's state reach the page as `ocr`
+// events (main.ts), the models' download as `ocr-models` events.
+import {
+  OCR_DEVICES,
+  OCR_ENGINES,
+  isError,
+  type Accepted,
+  type OcrSettingsRequest,
+  type OcrSettingsResponse,
+} from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
-import { json, readBody, readJson } from '../http/server.ts';
+import { HttpError, json, readBody, readJson } from '../http/server.ts';
+import { oneOf } from '../http/validate.ts';
 import type { OcrManager } from './manager.ts';
 
 async function ocrSettings(ocr: OcrManager): Promise<OcrSettingsResponse> {
@@ -18,6 +26,7 @@ async function ocrSettings(ocr: OcrManager): Promise<OcrSettingsResponse> {
 }
 
 export const ocrRoutes: Routes = {
+  // The body is a PNG.
   'POST /api/ocr': async ({ ocr }, req, res) => {
     const result = await ocr.recognize(await readBody(req));
     json(res, isError(result) ? 500 : 200, result);
@@ -27,48 +36,34 @@ export const ocrRoutes: Routes = {
     json(res, 200, await ocrSettings(ocr)),
 
   // { engine } and/or { device } (where MeikiOCR runs).
-  'POST /api/ocr/settings': async (
-    { ocr, config, dataDir, events },
-    req,
-    res,
-  ) => {
-    const b = await readJson<{ engine?: unknown; device?: unknown }>(req);
+  'POST /api/ocr/settings': async ({ ocr, saveConfig }, req, res) => {
+    const b =
+      await readJson<Partial<Record<keyof OcrSettingsRequest, unknown>>>(req);
     if (b.engine === undefined && b.device === undefined)
-      return json(res, 400, { error: 'engine or device is required' });
-    if (
-      b.engine !== undefined &&
-      b.engine !== 'windows' &&
-      b.engine !== 'meiki'
-    )
-      return json(res, 400, { error: 'engine must be "windows" or "meiki"' });
-    if (b.device !== undefined && b.device !== 'cpu' && b.device !== 'gpu')
-      return json(res, 400, { error: 'device must be "cpu" or "gpu"' });
+      throw new HttpError(400, 'engine or device is required');
+    const engine =
+      b.engine === undefined
+        ? undefined
+        : oneOf('engine', OCR_ENGINES, b.engine);
+    const device =
+      b.device === undefined
+        ? undefined
+        : oneOf('device', OCR_DEVICES, b.device);
     // The device first, so that switching to MeikiOCR at the same time loads it once, in the right place.
-    if (b.device !== undefined) {
-      ocr.useDevice(b.device);
-      updateConfig(config, dataDir, { ocrDevice: b.device });
-    }
-    if (b.engine !== undefined) {
-      ocr.use(b.engine);
-      updateConfig(config, dataDir, { ocrEngine: b.engine });
-    }
-    events.emit({ type: 'ocr-engine', engine: ocr.engine });
+    if (device) ocr.useDevice(device);
+    if (engine) ocr.use(engine);
+    saveConfig({
+      ...(device ? { ocrDevice: device } : {}),
+      ...(engine ? { ocrEngine: engine } : {}),
+    });
     json(res, 200, await ocrSettings(ocr));
   },
 
+  // Download the MeikiOCR models in the background; progress arrives as `ocr-models` events.
   'POST /api/ocr/models': ({ ocr, events }, _req, res) => {
-    // Download in the background; progress arrives as ocr-models events.
-    const emit = (): void => {
-      void ocr.meikiStatus().then(m =>
-        events.emit({
-          type: 'ocr-models',
-          downloading: m.downloading,
-          pct: m.pct,
-          ...(m.error ? { error: m.error } : {}),
-        }),
-      );
-    };
-    void ocr.downloadMeikiModels(emit);
-    json(res, 202, {});
+    void ocr.downloadMeikiModels(m =>
+      events.emit({ type: 'ocr-models', ...m }),
+    );
+    json(res, 202, {} satisfies Accepted);
   },
 };

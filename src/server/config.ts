@@ -1,10 +1,19 @@
-// config.json in the data folder: defaults, loading (the user's values merged over the defaults) and saving changes.
-import fs from 'node:fs';
+// config.json in the data folder: defaults, loading (the user's values merged over the defaults, impossible values replaced by
+// the default) and saving changes. Every key is described in docs/config.md.
 import path from 'node:path';
 import {
   DEFAULT_ANKI,
   DEFAULT_DICT_SETTINGS,
   DEFAULT_HOTKEYS,
+  DESKTOP_KEYS,
+  DICT_NUMBER_RANGES,
+  FREE_CURSOR_MODES,
+  OCR_DEVICES,
+  OCR_ENGINES,
+  POPUP_WIDTHS,
+  READ_HEIGHT_MAX,
+  THEME_MODES,
+  errorMessage,
   type AnkiConfig,
   type DesktopKey,
   type DictPref,
@@ -15,6 +24,7 @@ import {
   type OcrEngineName,
   type ThemeMode,
 } from '../shared/api.ts';
+import { readJsonFile, writeJsonFile } from './files.ts';
 
 export interface DescribeConfig {
   model: string;
@@ -77,28 +87,85 @@ const DEFAULTS: Config = {
 const configFile = (dataDir: string): string =>
   path.join(dataDir, 'config.json');
 
+const among = (list: readonly string[], v: unknown): boolean =>
+  typeof v === 'string' && list.includes(v);
+const wholeIn = (v: unknown, min: number, max: number): boolean =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+/** Puts back the default of every value config.json can't hold (a typo, a hand edit), with a warning in the log. */
+function sanitize(c: Config): Config {
+  const fix = <T extends object, K extends keyof T>(
+    where: string,
+    obj: T,
+    defaults: T,
+    key: K,
+    ok: boolean,
+  ): void => {
+    if (ok) return;
+    console.warn(
+      `[config] ${where}${String(key)} = ${JSON.stringify(obj[key])} is not allowed: using ${JSON.stringify(defaults[key])}`,
+    );
+    obj[key] = defaults[key];
+  };
+  const top = <K extends keyof Config>(key: K, ok: boolean): void =>
+    fix('', c, DEFAULTS, key, ok);
+  top('port', wholeIn(c.port, 1, 65535));
+  top('theme', among(THEME_MODES, c.theme));
+  top('ocrEngine', among(OCR_ENGINES, c.ocrEngine));
+  top('ocrDevice', among(OCR_DEVICES, c.ocrDevice));
+  top('freeCursor', among(FREE_CURSOR_MODES, c.freeCursor));
+  top('desktopKey', among(DESKTOP_KEYS, c.desktopKey));
+  top('readHeight', wholeIn(c.readHeight, 0, READ_HEIGHT_MAX));
+  top(
+    'desktopKeyIgnore',
+    Array.isArray(c.desktopKeyIgnore) &&
+      c.desktopKeyIgnore.every(s => typeof s === 'string'),
+  );
+  const d = c.dictionary;
+  const popup = <K extends keyof DictSettings>(key: K, ok: boolean): void =>
+    fix('dictionary.', d, DEFAULT_DICT_SETTINGS, key, ok);
+  for (const key of ['examples', 'forms', 'furigana', 'pitch'] as const)
+    popup(key, typeof d[key] === 'boolean');
+  for (const [key, [min, max]] of Object.entries(DICT_NUMBER_RANGES))
+    popup(
+      key as keyof DictSettings,
+      wholeIn(d[key as keyof DictSettings], min, max),
+    );
+  popup('width', among(POPUP_WIDTHS, d.width));
+  return c;
+}
+
+/** Keys that were renamed since they were saved. */
+function migrate(user: Partial<Config>): void {
+  // The hold-to-read hotkey used to be saved as "toggleOverlay".
+  const hotkeys = user.hotkeys as
+    (Partial<Hotkeys> & { toggleOverlay?: string }) | undefined;
+  if (hotkeys?.toggleOverlay !== undefined) {
+    hotkeys.hold ??= hotkeys.toggleOverlay;
+    delete hotkeys.toggleOverlay;
+  }
+}
+
+/** The config of the data folder. Malformed JSON stops the server: overwriting it with defaults would lose the user's file. */
 export function loadConfig(dataDir: string): Config {
   const file = configFile(dataDir);
-  const user = fs.existsSync(file)
-    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>)
-    : {};
-  // Hotkeys saved while they were still the old defaults would hide the new defaults; treat them as unset.
-  const old = user.hotkeys as Partial<Hotkeys> | undefined;
-  if (
-    old?.ocr === 'F8' &&
-    old.describe === 'F9' &&
-    old.toggleOverlay === 'F7' &&
-    old.selectRegion === 'Ctrl+F8'
-  )
-    delete user.hotkeys;
-  return {
+  let user: Partial<Config>;
+  try {
+    user = readJsonFile<Partial<Config>>(file) ?? {};
+  } catch (e) {
+    throw new Error(
+      `${file} is not valid JSON (${errorMessage(e)}). Fix it, or delete it to start from the defaults.`,
+    );
+  }
+  migrate(user);
+  return sanitize({
     ...DEFAULTS,
     ...user,
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
     describe: { ...DEFAULTS.describe, ...user.describe },
     anki: { ...DEFAULTS.anki, ...user.anki },
     dictionary: { ...DEFAULTS.dictionary, ...user.dictionary },
-  };
+  });
 }
 
 /** Apply `patch` to the running config and merge it into config.json, leaving every other saved key untouched. */
@@ -109,11 +176,6 @@ export function updateConfig(
 ): void {
   Object.assign(config, patch);
   const file = configFile(dataDir);
-  const current = fs.existsSync(file)
-    ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>)
-    : {};
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ ...current, ...patch }, null, 2) + '\n',
-  );
+  const saved = readJsonFile<Record<string, unknown>>(file) ?? {};
+  writeJsonFile(file, { ...saved, ...patch }, 2);
 }

@@ -6,9 +6,6 @@ import { ENGINE_LABEL, getJson } from '../lib/util.ts';
 import type { DictPanel } from '../panels/dicts.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 
-/** While the text reader starts, the chips are re-checked this often. */
-const STARTING_POLL_MS = 1000;
-
 const chip = (
   state: 'ok' | 'bad' | 'wait',
   text: string,
@@ -22,8 +19,6 @@ export class StatusBar {
   readonly #dicts: DictPanel;
   #status: StatusResponse | null = null;
   #dictPromptShown = false;
-  /** The pending re-check while the text reader starts: one, however many times refresh() is called meanwhile. */
-  #recheck = 0;
 
   constructor(el: HTMLElement, popup: DictionaryPopup, dicts: DictPanel) {
     this.#el = el;
@@ -36,10 +31,8 @@ export class StatusBar {
     return this.#status?.ocr.maxDim ?? DEFAULT_MAX_DIM;
   }
 
-  /** Fetch /api/status and redraw the chips (again shortly while the text reader is starting). */
+  /** Fetch /api/status and redraw the chips. The server's `ocr` and `dict` events call this again when the state moves on. */
   async refresh(): Promise<void> {
-    clearTimeout(this.#recheck);
-    this.#recheck = 0;
     let status: StatusResponse;
     try {
       status = await getJson<StatusResponse>('/api/status');
@@ -79,9 +72,5 @@ export class StatusBar {
     ].join('');
     // Scene descriptions need a Claude API key; without one nothing about them is shown (see body.no-ai in style.css).
     document.body.classList.toggle('no-ai', !describe.available);
-    if (!ocr.ready && !ocr.error && !this.#recheck)
-      this.#recheck = window.setTimeout(() => {
-        void this.refresh();
-      }, STARTING_POLL_MS);
   }
 }

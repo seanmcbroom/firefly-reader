@@ -1,11 +1,11 @@
-// Manages one persistent PowerShell process running native/ocr.ps1 (Windows.Media.Ocr).
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import readline from 'node:readline';
+// Windows' built-in OCR (Windows.Media.Ocr): one long-lived PowerShell process running native/ocr.ps1. It takes one base64 image
+// per line on stdin and answers one JSON line each, in order; its first line says whether the language is installed.
 import {
   DEFAULT_MAX_DIM,
   type OcrChar,
   type OcrLine,
 } from '../../shared/api.ts';
+import { spawnJsonLines, type JsonLinesProcess } from '../jsonl.ts';
 import type { OcrEngine, OcrResponse } from './engine.ts';
 import { encodeGrayBmp, isRaster, type Raster } from './image.ts';
 
@@ -44,7 +44,7 @@ function cleanLine(line: string): string {
 }
 
 /** Split each OCR word into per-character boxes (Japanese words are usually single chars; Latin words get split evenly). */
-function lineChars(line: RawLine): OcrLine {
+function charBoxes(line: RawLine): OcrLine {
   const chars: OcrChar[] = [];
   for (const word of line.words) {
     const letters = Array.from(word.t).filter(c => c.trim());
@@ -64,17 +64,23 @@ function lineChars(line: RawLine): OcrLine {
   return { text: chars.map(b => b.c).join(''), chars };
 }
 
+/** A worker that exits this soon after starting, this many times in a row, is not restarted again. */
+const QUICK_EXIT_MS = 10_000;
+const MAX_QUICK_EXITS = 3;
+
 export class WindowsOcr implements OcrEngine {
   ready = false;
   error: string | null = null;
   maxDim = DEFAULT_MAX_DIM;
+  onChange: (() => void) | null = null;
 
   readonly #script: string;
   readonly #lang: string;
   /** The running worker, and the requests it has not answered yet (its own: answers are matched to them in order). */
-  #proc: ChildProcessWithoutNullStreams | null = null;
+  #worker: JsonLinesProcess | null = null;
   #queue: Pending[] = [];
   #stopped = false;
+  #quickExits = 0;
 
   constructor(script: string, lang: string) {
     this.#script = script;
@@ -82,9 +88,13 @@ export class WindowsOcr implements OcrEngine {
   }
 
   start(): void {
-    this.ready = false;
+    this.#set(false, null);
     this.#stopped = false; // started again after a stop (engine switched back): crashes restart it again
-    const proc = spawn(
+    // Each worker answers only what was sent to it: an old worker exiting must not fail (or take) a new one's requests.
+    const queue: Pending[] = [];
+    let gotStatus = false;
+    const started = Date.now();
+    const worker = spawnJsonLines(
       'powershell.exe',
       [
         '-NoProfile',
@@ -95,54 +105,43 @@ export class WindowsOcr implements OcrEngine {
         this.#script,
         this.#lang,
       ],
-      { windowsHide: true },
+      'ocr',
+      msg => {
+        if (gotStatus) queue.shift()?.(msg as ResultMessage);
+        else {
+          gotStatus = true;
+          if (this.#worker === worker) this.#onStatus(msg as StatusMessage);
+        }
+      },
+      code => {
+        for (const pending of queue.splice(0))
+          pending({ error: 'OCR worker crashed' });
+        if (this.#worker !== worker) return; // stopped, or replaced by a newer worker
+        this.#worker = null; // a read now answers "not running" instead of waiting on a dead worker
+        if (this.#stopped) return this.#set(false, null);
+        this.#quickExits =
+          Date.now() - started < QUICK_EXIT_MS ? this.#quickExits + 1 : 1;
+        if (this.#quickExits >= MAX_QUICK_EXITS)
+          return this.#set(
+            false,
+            'The Windows OCR worker keeps stopping. Restart Hotaru, or use MeikiOCR (Settings > Text reader).',
+          );
+        console.error(`[ocr] worker exited (${code}), restarting`);
+        this.#set(false, null);
+        setTimeout(() => {
+          if (!this.#stopped) this.start();
+        }, 1000);
+      },
     );
-    // Each worker answers only what was sent to it: an old worker exiting must not fail (or take) a new one's requests.
-    const queue: Pending[] = [];
-    this.#proc = proc;
+    this.#worker = worker;
     this.#queue = queue;
-    let gotStatus = false;
-
-    readline.createInterface({ input: proc.stdout }).on('line', raw => {
-      const line = raw.trim();
-      if (!line) return;
-      let msg: unknown;
-      try {
-        msg = JSON.parse(line);
-      } catch {
-        console.error('[ocr] bad output:', line);
-        return;
-      }
-      if (!gotStatus) {
-        gotStatus = true;
-        if (this.#proc === proc) this.#onStatus(msg as StatusMessage);
-      } else {
-        queue.shift()?.(msg as ResultMessage);
-      }
-    });
-    proc.stderr.setEncoding('utf8');
-    proc.stderr.on('data', (d: string) =>
-      console.error('[ocr stderr]', d.trim()),
-    );
-    proc.on('exit', code => {
-      for (const pending of queue.splice(0))
-        pending({ error: 'OCR worker crashed' });
-      if (this.#proc !== proc) return; // stopped, or replaced by a newer worker
-      this.#proc = null; // until the restart, a read answers "not running" instead of waiting on a dead worker
-      this.ready = false;
-      if (this.#stopped) return;
-      console.error(`[ocr] worker exited (${code}), restarting`);
-      setTimeout(() => {
-        if (!this.#stopped) this.start();
-      }, 1000);
-    });
   }
 
   stop(): void {
     this.#stopped = true;
-    this.ready = false;
-    this.#proc?.kill(); // its exit answers what it still owes
-    this.#proc = null;
+    this.#worker?.proc.kill(); // its exit answers what it still owes
+    this.#worker = null;
+    this.#set(false, null);
   }
 
   /**
@@ -155,8 +154,8 @@ export class WindowsOcr implements OcrEngine {
     );
     const t0 = Date.now();
     return new Promise(resolve => {
-      if (!this.#proc) {
-        resolve({ error: 'OCR worker not running' });
+      if (!this.#worker) {
+        resolve({ error: this.error ?? 'OCR worker not running' });
         return;
       }
       this.#queue.push(msg => {
@@ -170,22 +169,30 @@ export class WindowsOcr implements OcrEngine {
           .filter(r => r.text);
         resolve({
           text: read.map(r => r.text).join('\n'),
-          boxes: read.map(r => lineChars(r.l)),
+          boxes: read.map(r => charBoxes(r.l)),
           width: msg.width ?? 0,
           height: msg.height ?? 0,
           ms: Date.now() - t0,
           ...(msg.engineMs === undefined ? {} : { engineMs: msg.engineMs }),
         });
       });
-      this.#proc.stdin.write(payload + '\n');
+      this.#worker.writeLine(payload);
     });
   }
 
   #onStatus(msg: StatusMessage): void {
-    this.ready = msg.ready;
-    this.error = msg.ready ? null : (msg.error ?? 'unknown OCR error');
     if (msg.maxDim) this.maxDim = msg.maxDim;
-    if (msg.ready) console.log(`[ocr] ready (${msg.lang})`);
-    else console.error(`[ocr] ${this.error}`);
+    if (msg.ready) {
+      this.#quickExits = 0;
+      console.log(`[ocr] ready (${msg.lang})`);
+    } else console.error(`[ocr] ${msg.error ?? 'unknown OCR error'}`);
+    this.#set(msg.ready, msg.ready ? null : (msg.error ?? 'unknown OCR error'));
+  }
+
+  #set(ready: boolean, error: string | null): void {
+    if (ready === this.ready && error === this.error) return;
+    this.ready = ready;
+    this.error = error;
+    this.onChange?.();
   }
 }

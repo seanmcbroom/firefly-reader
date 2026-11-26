@@ -18,6 +18,7 @@ import {
 } from '../../shared/furigana.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { parseTag, splitTags } from '../../shared/tags.ts';
+import type { Config } from '../config.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
 import {
@@ -187,12 +188,13 @@ interface Note {
 }
 
 export class Anki {
-  readonly #config: () => AnkiConfig;
+  readonly #app: Config;
   readonly #dict: Dictionary;
   #backfilling = false;
 
-  constructor(config: () => AnkiConfig, dict: Dictionary) {
-    this.#config = config;
+  /** `app` is the running config: its `anki` part is read at each call, so a change in Settings applies at once. */
+  constructor(app: Config, dict: Dictionary) {
+    this.#app = app;
     this.#dict = dict;
   }
 
@@ -202,7 +204,7 @@ export class Anki {
   ): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(this.#config().url, {
+      res = await fetch(this.#app.anki.url, {
         method: 'POST',
         body: JSON.stringify({ action, version: API_VERSION, params }),
         signal: AbortSignal.timeout(ANKI_TIMEOUT_MS),
@@ -213,7 +215,7 @@ export class Anki {
       );
     }
     // Something else on that address (another program, a wrong port) answers, but not like AnkiConnect.
-    const notAnki = `${this.#config().url} is not AnkiConnect`;
+    const notAnki = `${this.#app.anki.url} is not AnkiConnect`;
     if (!res.ok) throw new Error(`${notAnki} (HTTP ${res.status})`);
     let out: { result: T; error: string | null };
     try {
@@ -258,7 +260,7 @@ export class Anki {
     shot: string | null,
     media: GlossaryMedia,
   ): { note: Note; used: Set<string> } {
-    const c = this.#config();
+    const c = this.#app.anki;
     let rows: OriginalRow[] | undefined;
     const { entry } = card;
     const originals = (): OriginalRow[] =>
@@ -328,7 +330,7 @@ export class Anki {
     preview: AnkiBackfillPreview;
     jobs: BackfillJob[];
   }> {
-    const c = this.#config();
+    const c = this.#app.anki;
     const preview: AnkiBackfillPreview = {
       notes: 0,
       matched: 0,
@@ -406,11 +408,11 @@ export class Anki {
   /**
    * Rebuilds the glossary fields of the notes `backfillPreview` counts as matched, from the dictionaries loaded now, replacing
    * what they hold. Other fields are left alone, and a note whose glossary would come out empty is skipped, not blanked.
+   * Resolves with the final progress (its `error` set when it stopped part way); one run at a time (see `backfilling`).
    */
   async backfill(
     progress: (p: AnkiBackfillProgress) => void,
   ): Promise<AnkiBackfillProgress> {
-    if (this.#backfilling) throw new Error('A backfill is already running.');
     this.#backfilling = true;
     const p: AnkiBackfillProgress = {
       done: 0,
@@ -421,7 +423,7 @@ export class Anki {
     try {
       const { jobs } = await this.#scan();
       p.total = jobs.length;
-      const glossary = backfillFields(this.#config()).glossary;
+      const glossary = backfillFields(this.#app.anki).glossary;
       const stored = new Set<string>();
       progress({ ...p });
       for (const job of jobs) {
@@ -455,7 +457,7 @@ export class Anki {
       return p;
     } catch (e) {
       p.error = errorMessage(e);
-      throw Object.assign(new Error(p.error), { progress: p });
+      return p;
     } finally {
       this.#backfilling = false;
     }

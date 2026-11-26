@@ -1,16 +1,18 @@
-// Composition root: builds the services, hands them and the route tables to the HTTP server, opens the app window.
+// Composition root: builds the services, wires what they report to the page's event stream, hands them and the route tables
+// to the HTTP server, and opens the app window (a plain `npm start`). See docs/architecture.md.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorMessage } from '../shared/api.ts';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
-import { loadConfig, updateConfig } from './config.ts';
+import { loadConfig, updateConfig, type Config } from './config.ts';
 import { ApiKeyStore } from './describe/api-key.ts';
 import { describeRoutes } from './describe/routes.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
 import { dictionaryRoutes } from './dictionary/routes.ts';
 import { Events } from './events.ts';
+import { readJsonFile } from './files.ts';
 import { appRoutes } from './http/app-routes.ts';
 import { createServer } from './http/server.ts';
 import { lookupRoutes } from './lookups/routes.ts';
@@ -33,11 +35,15 @@ const DATA =
     : ROOT;
 fs.mkdirSync(path.join(DATA, 'dict'), { recursive: true });
 const config = loadConfig(DATA);
-const { version } = JSON.parse(
-  fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
-) as { version: string };
+const saveConfig = (patch: Partial<Config>): void =>
+  updateConfig(config, DATA, patch);
+const { version } = readJsonFile<{ version: string }>(
+  path.join(ROOT, 'package.json'),
+) ?? { version: '?' };
 // Started by the tray launcher, which quits the server by closing our stdin (see the end of this file).
 const MANAGED = process.argv.includes('--managed');
+
+const events = new Events();
 
 const modelDir = path.join(ROOT, 'models', 'meiki');
 const ocr = new OcrManager(
@@ -46,26 +52,21 @@ const ocr = new OcrManager(
   modelDir,
   config.ocrEngine,
 );
+ocr.onChange = () => events.emit({ type: 'ocr', ...ocr.status() });
 ocr.start();
-
-const events = new Events();
 
 const dict = new Dictionary(path.join(DATA, 'dict'));
 dict.onChange = error =>
   events.emit({ type: 'dict', ...dict.list(), ...(error ? { error } : {}) });
-dict.onPrefs = dicts => updateConfig(config, DATA, { dicts });
+dict.onPrefs = dicts => saveConfig({ dicts });
 void dict.loadDir(config.dicts).then(() => {
-  if (!dict.installedCount)
-    console.log(
-      '[dict] no dictionary installed: download Jitendex or add a Yomitan .zip from the Dictionaries panel in the app',
-    );
-  else if (!dict.loaded)
-    console.log(
-      '[dict] every dictionary is turned off: turn one on in the Dictionaries panel',
-    );
+  const empty = dict.whyEmpty();
+  if (empty) console.log(`[dict] ${empty}`);
 });
+
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
-const anki = new Anki(() => config.anki, dict);
+lookups.onRecord = item => events.emit({ type: 'lookup', item });
+const anki = new Anki(config, dict);
 const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
 const startup = new Startup(ROOT, MANAGED);
 const overlay = new Overlay({
@@ -81,9 +82,9 @@ const overlay = new Overlay({
 
 const server = createServer(
   {
-    dataDir: DATA,
     version,
     config,
+    saveConfig,
     ocr,
     dict,
     overlay,
@@ -117,6 +118,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 
 server.listen(config.port, '127.0.0.1', () => {
   const appUrl = `http://localhost:${config.port}`;
+  // The tray launcher waits for this exact line before it opens the window (TrayApp.ReadyPrefix in native/launcher).
   console.log(`Hotaru running at ${appUrl}`);
   // Started by the tray launcher (maybe --background, so no window): the page would normally start the overlay,
   // but without a window nothing would, and the hotkeys and popups would stay dead.
@@ -144,7 +146,7 @@ function shutdown(code = 0): void {
 }
 process.on('SIGINT', () => shutdown());
 process.on('SIGTERM', () => shutdown());
-// Run by the tray launcher: it quits the server by closing our stdin, and if the launcher dies the pipe closes too.
+// The tray launcher quits the server by closing our stdin; if the launcher dies, the pipe closes too.
 if (MANAGED) {
   process.stdin.on('end', () => shutdown());
   process.stdin.on('error', () => shutdown());

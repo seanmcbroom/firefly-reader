@@ -16,7 +16,7 @@ import { registerSheet, toggleSheet } from './sheets.ts';
 export type Action = keyof Hotkeys;
 
 const LABELS: Record<Action, string> = {
-  toggleOverlay: 'Hold to read (everywhere, games too)',
+  hold: 'Hold to read (everywhere, games too)',
   selectRegion: 'Pick text region (capture card)',
   ocr: 'Read text (capture card)',
   autoOcr: 'Auto-read on/off (capture card)',
@@ -235,7 +235,7 @@ export class Keybinds {
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${escapeHtml(LABELS[a])}</span>
         <kbd>${this.#listening === a ? 'press a key…' : escapeHtml(prettyCombo(this.binds[a]))}</kbd>
-      </button>${a === 'toggleOverlay' ? this.#desktopRows() : ''}`,
+      </button>${a === 'hold' ? this.#desktopRows() : ''}`,
     );
     this.#panel.innerHTML = `<div class="sheet-title">Hotkeys</div>${rows.join('')}
       <div class="keyfoot"><span>Click an action, then press the new key. Esc cancels; Backspace turns the desktop key off.</span>

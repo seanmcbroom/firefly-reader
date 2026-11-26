@@ -78,10 +78,31 @@ export function compileCs(
   }
 }
 
+const MANIFEST = 'Overlay.manifest';
+
 /** Compile the overlay helper in `srcDir` (native/overlay) into `outExe`. */
 export function compileOverlay(srcDir: string, outExe: string): void {
   compileCs(srcDir, outExe, {
-    manifest: path.join(srcDir, 'Overlay.manifest'),
+    manifest: path.join(srcDir, MANIFEST),
     refs: ['System.Web.Extensions.dll'],
   });
+}
+
+/**
+ * The overlay helper of the app in `root`: bin/overlay.exe, compiled first when a file in native/overlay/ is newer. The
+ * packaged app ships it prebuilt, without the sources. Throws with csc's output when the sources don't compile.
+ */
+export function ensureOverlay(root: string): string {
+  const dir = path.join(root, 'native', 'overlay');
+  const exe = path.join(root, 'bin', 'overlay.exe');
+  if (!fs.existsSync(dir)) return exe;
+  const sources = csSources(dir);
+  const newest = Math.max(
+    ...[...sources, path.join(dir, MANIFEST)].map(f => fs.statSync(f).mtimeMs),
+  );
+  const built = fs.statSync(exe, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  if (built >= newest) return exe;
+  console.log(`[overlay] compiling native/overlay/ (${sources.length} files)…`);
+  compileOverlay(dir, exe);
+  return exe;
 }
