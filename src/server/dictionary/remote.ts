@@ -14,10 +14,13 @@ interface RemoteIndex {
   downloadUrl?: string;
 }
 
+/** `v` when it is an https address: the only kind a dictionary may name for updates. */
+export const httpsUrl = (v: unknown): string | undefined =>
+  typeof v === 'string' && /^https:\/\//i.test(v.trim()) ? v.trim() : undefined;
+
 /** Fetch a dictionary's announced latest revision and download address. */
 export async function fetchIndex(url: string): Promise<RemoteIndex> {
-  if (!/^https:\/\//i.test(url))
-    throw new Error('the update address is not https');
+  if (!httpsUrl(url)) throw new Error('the update address is not https');
   let res: Response;
   try {
     res = await fetch(url, {
@@ -33,11 +36,7 @@ export async function fetchIndex(url: string): Promise<RemoteIndex> {
     revision?: unknown;
     downloadUrl?: unknown;
   };
-  const downloadUrl =
-    typeof body.downloadUrl === 'string' &&
-    /^https:\/\//i.test(body.downloadUrl)
-      ? body.downloadUrl
-      : undefined;
+  const downloadUrl = httpsUrl(body.downloadUrl);
   return {
     revision: typeof body.revision === 'string' ? body.revision : '',
     ...(downloadUrl ? { downloadUrl } : {}),

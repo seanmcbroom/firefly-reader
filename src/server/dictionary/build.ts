@@ -1,5 +1,7 @@
-// Converts a Yomitan zip into the on-disk cache (entries.jsonl + index.json). Big dictionaries take a while, so the
-// server runs this file as a worker thread (see Dictionary.add) to keep lookups and SSE responsive during a build.
+// Converts a Yomitan zip into the on-disk cache: entries.jsonl (one cleaned entry per line, CachedEntry), index.json (term or
+// reading -> offsets in entries.jsonl), pitch.json and media/; Dictionary.add writes meta.json from what this returns. The
+// format is described in docs/dictionary.md. Big dictionaries take a while, so the server runs this file as a worker thread
+// (see Dictionary.add) to keep lookups and SSE responsive during a build.
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -9,42 +11,29 @@ import {
   type DictForms,
 } from '../../shared/api.ts';
 import {
+  firstTag,
   isNode,
   kids,
+  linkQuery,
   parseStructured,
   tidy,
   type ContentNode,
-  type Node,
   type ParseContext,
   type StoredSense,
   type TagTable,
 } from './jitendex.ts';
-import { readZip } from './zip.ts';
-
-// --- Yomitan term bank format ---
-export type Gloss =
-  | string
-  | { type: 'text'; text: string }
-  | { type: 'structured-content'; content: ContentNode }
-  | { type: 'image'; [k: string]: unknown }
-  | [string, string[]]; // a redirect: this term is a form of [term], e.g. ["悪どい", ["redirected from 惡どい"]]
-// [term, reading, definitionTags, rules, score, glossary, sequence, termTags]
-export type TermRow = [
-  string,
-  string,
-  string | null,
-  string,
-  number,
-  Gloss[],
-  number,
-  string,
-];
-
-/** term_bank_12.json -> 12: the bank a cache line's `k` names. */
-const bankNumber = (name: string): number =>
-  Number(/^term_bank_(\d+)\.json$/.exec(name)?.[1] ?? NaN);
-// [name, category, order, notes, score]
-type TagRow = [string, string, number, string, number];
+import { httpsUrl } from './remote.ts';
+import {
+  bankNames,
+  bankNumber,
+  readZipJson,
+  tagRows,
+  zipStem,
+  type Gloss,
+  type IndexJson,
+  type TermRow,
+} from './yomitan.ts';
+import { readZip, type ZipArchive } from './zip.ts';
 
 /**
  * One cache line. A redirect (`to`) stands for a form that is only there to be found: Jitendex's search-only spellings
@@ -92,9 +81,7 @@ const SKIP_CONTENT = new Set([
   'sense-note',
   'lang-source',
 ]);
-// 4: entries keep their word class (`p`) for deinflection; 5: misc/field/dialect tags; 6: redirects, the uk tag;
-// 7: Jitendex's structure (`x`), headword tags (`b`), index.json details and the tag bank in meta.json, pictures in media/;
-// 8: each line's place in the zip (`k`); 9: pitch accent banks (term_meta_bank, pitch.json); 10: drop-downs (`d`)
+/** Bump it whenever the cache format changes: every cache is then rebuilt. Its history is in docs/dictionary.md. */
 export const CACHE_VERSION = 10;
 
 /** Pitch accent rows of a dictionary (pitch.json): term -> [reading, downstep positions] for each reading. */
@@ -145,21 +132,6 @@ function takeBlocks(
   return '';
 }
 
-/** The first link's href in structured content, e.g. "?query=悪どい&primary_reading=あくどい". */
-function firstHref(node: ContentNode | undefined): string | undefined {
-  if (Array.isArray(node)) {
-    for (const n of node) {
-      const h = firstHref(n);
-      if (h) return h;
-    }
-    return undefined;
-  }
-  if (!isNode(node)) return undefined;
-  const n: Node = node;
-  if (n.tag === 'a' && typeof n.href === 'string') return n.href;
-  return firstHref(n.content);
-}
-
 /** Where a redirect row points: the term from its [term, reasons] gloss, and the reading from its "⟶ term" link, if any. */
 function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
   const target = glossary.find((g): g is [string, string[]] =>
@@ -174,9 +146,8 @@ function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
       g.type !== 'structured-content'
     )
       continue;
-    const href = firstHref(g.content);
-    if (href)
-      tr = new URLSearchParams(href.replace(/^\?/, '')).get('primary_reading');
+    const href = firstTag(g.content, 'a')?.href; // e.g. "?query=悪どい&primary_reading=あくどい"
+    if (typeof href === 'string') tr = linkQuery(href).get('primary_reading');
   }
   return tr ? { to: target[0], tr } : { to: target[0] };
 }
@@ -205,35 +176,20 @@ export interface BuildResult {
   tags: TagTable;
 }
 
-interface IndexJson {
-  title?: string;
-  revision?: string;
-  attribution?: string;
-  isUpdatable?: boolean;
-  indexUrl?: string;
-  downloadUrl?: string;
-}
-
 const str = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() ? v.trim() : undefined;
-const httpsUrl = (v: unknown): string | undefined => {
-  const s = str(v);
-  return s && /^https:\/\//i.test(s) ? s : undefined;
-};
 
 /** The pitch accent rows of a zip's term_meta banks: [term, "pitch", { reading, pitches: [{ position }] }]. */
-function readPitch(zip: ReturnType<typeof readZip>): {
+function readPitch(zip: ZipArchive): {
   table: PitchTable;
   count: number;
 } {
   const table = Object.create(null) as PitchTable;
   let count = 0;
-  for (const name of zip.names.filter(n =>
-    /^term_meta_bank_\d+\.json$/.test(n),
-  )) {
+  for (const name of bankNames(zip, 'term_meta')) {
     let rows: unknown;
     try {
-      rows = JSON.parse(zip.read(name)?.toString('utf8') ?? '[]');
+      rows = readZipJson(zip, name);
     } catch {
       continue; // a broken bank only loses its rows
     }
@@ -255,7 +211,7 @@ function readPitch(zip: ReturnType<typeof readZip>): {
   return { table, count };
 }
 
-/** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
+/** Convert a Yomitan zip into the cache in `cacheDir`. The zip is read into memory whole; the term banks are parsed one at a time. */
 function buildCache(
   zipFile: string,
   cacheDir: string,
@@ -266,14 +222,12 @@ function buildCache(
   const zip = readZip(fs.readFileSync(zipFile));
   let info: IndexJson = {};
   try {
-    info = JSON.parse(
-      zip.read('index.json')?.toString('utf8') ?? '{}',
-    ) as IndexJson;
+    info = (readZipJson(zip, 'index.json') ?? {}) as IndexJson;
   } catch {
     /* keep the file name as the title */
   }
   const result: BuildResult = {
-    title: str(info.title) ?? path.basename(zipFile, '.zip'),
+    title: str(info.title) ?? zipStem(zipFile),
     count: 0,
     badges: Object.create(null) as Record<string, BadgeInfo>,
     tags: Object.create(null) as TagTable,
@@ -290,20 +244,12 @@ function buildCache(
     if (indexUrl) result.indexUrl = indexUrl;
     if (downloadUrl) result.downloadUrl = downloadUrl;
   }
-  for (const name of zip.names.filter(n => /^tag_bank_\d+\.json$/.test(n))) {
-    try {
-      for (const [tag, cat, , notes] of JSON.parse(
-        zip.read(name)?.toString('utf8') ?? '[]',
-      ) as TagRow[]) {
-        if (typeof tag === 'string' && tag)
-          result.badges[tag] = {
-            cat: String(cat ?? ''),
-            ...(str(notes) ? { notes: String(notes) } : {}),
-          };
-      }
-    } catch {
-      /* a broken tag bank only loses the tag descriptions */
-    }
+  for (const [tag, cat, , notes] of tagRows(zip)) {
+    if (typeof tag === 'string' && tag)
+      result.badges[tag] = {
+        cat: String(cat ?? ''),
+        ...(str(notes) ? { notes: String(notes) } : {}),
+      };
   }
 
   const ctx: ParseContext = { tags: result.tags, images: new Map() };
@@ -314,11 +260,9 @@ function buildCache(
   const add = (key: string, off: number, len: number): void => {
     (index[key] ??= []).push(off, len);
   };
-  const banks = zip.names.filter(n => /^term_bank_\d+\.json$/.test(n));
+  const banks = bankNames(zip, 'term');
   for (const [bi, name] of banks.entries()) {
-    const rows = JSON.parse(
-      zip.read(name)?.toString('utf8') ?? '[]',
-    ) as TermRow[];
+    const rows = (readZipJson(zip, name) ?? []) as TermRow[];
     const bank = bankNumber(name);
     const out: Buffer[] = [];
     for (const [

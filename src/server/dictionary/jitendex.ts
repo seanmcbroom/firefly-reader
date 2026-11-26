@@ -3,7 +3,8 @@
 // Jitendex marks every part of an entry with data-sc-content: sense-group > [tag spans, sense > [tag spans, glossary,
 // extra-info > example-sentence | xref | antonym | info-gloss | sense-note | lang-source | graphic]], then forms and
 // attribution. This walks that structure instead of flattening it to text, so the popups can draw it like Jitendex does
-// (without its HTML). Entries without it (other dictionaries) give null and are flattened as before (build.ts).
+// (without its HTML). Content without it (other dictionaries) gives null: build.ts flattens it to text lines, with its
+// <details> lifted into drop-downs.
 import type {
   DictEntry,
   DictForms,
@@ -78,8 +79,15 @@ const find = (n: ContentNode | undefined, content: string): Node[] =>
   findAll(n, k => k.data?.content === content);
 const first = (n: ContentNode | undefined, content: string): Node | undefined =>
   find(n, content)[0];
-const firstTag = (n: ContentNode | undefined, tag: string): Node | undefined =>
-  findAll(n, k => k.tag === tag)[0];
+/** The first `tag` element under `n`. */
+export const firstTag = (
+  n: ContentNode | undefined,
+  tag: string,
+): Node | undefined => findAll(n, k => k.tag === tag)[0];
+
+/** The query of a link to another entry: "?query=悪どい&primary_reading=あくどい". */
+export const linkQuery = (href: string | undefined): URLSearchParams =>
+  new URLSearchParams((href ?? '').replace(/^\?/, ''));
 
 // --- tags ---
 
@@ -230,7 +238,7 @@ function parseExtras(info: Node, out: StoredSense, ctx: ParseContext): void {
       case 'antonym': {
         const kind = data.content;
         const a = firstTag(first(box, `${kind}-content`), 'a');
-        const q = new URLSearchParams((a?.href ?? '').replace(/^\?/, ''));
+        const q = linkQuery(a?.href);
         const term = q.get('query') || tidy(text(a));
         if (!term) break;
         const reading = q.get('primary_reading');
