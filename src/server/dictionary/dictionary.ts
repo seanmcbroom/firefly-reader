@@ -76,7 +76,7 @@ interface Found {
 }
 
 /** Where a dictionary's newer revisions are announced and downloaded (index.json's indexUrl / downloadUrl). */
-export interface UpdateSource {
+interface UpdateSource {
   revision: string;
   indexUrl: string;
   downloadUrl?: string;
@@ -110,9 +110,6 @@ export class Dictionary {
   }
   get titles(): string[] {
     return this.#sources.map(s => s.title);
-  }
-  get entryCount(): number {
-    return this.#sources.reduce((n, s) => n + s.count, 0);
   }
   get dir(): string {
     return this.#dir;
@@ -151,7 +148,6 @@ export class Dictionary {
 
   /** Load the zips already in the dictionary folder, one after another, in the saved order; the ones turned off are only listed. */
   async loadDir(prefs: DictPref[] = []): Promise<void> {
-    if (!fs.existsSync(this.#dir)) return;
     const zips = fs
       .readdirSync(this.#dir)
       .filter(f => f.toLowerCase().endsWith('.zip'));
@@ -288,7 +284,6 @@ export class Dictionary {
     this.#building.set(id, { stage: 'download', pct: 0 });
     this.onChange?.();
     try {
-      fs.mkdirSync(this.#dir, { recursive: true });
       await downloadFile(url, path.join(this.#dir, id), pct => {
         this.#building.set(id, { stage: 'download', pct });
         this.onChange?.();

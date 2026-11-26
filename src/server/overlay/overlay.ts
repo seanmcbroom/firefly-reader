@@ -99,7 +99,6 @@ export class Overlay {
     proc.on('exit', code => {
       if (this.#proc === proc) this.#proc = null;
       console.log(`[overlay] stopped (${code})`);
-      this.#deps.events.emit({ type: 'overlay', running: false });
     });
     this.setHotkeys(this.#deps.config.hotkeys);
     this.refreshAnki();
@@ -112,7 +111,6 @@ export class Overlay {
     );
     this.setPopupStyle(this.#deps.config.dictionary);
     console.log('[overlay] started');
-    this.#deps.events.emit({ type: 'overlay', running: true });
   }
 
   stop(): void {
@@ -242,7 +240,7 @@ export class Overlay {
           : dict.lookup(String(m.q));
         // Same headword and reading in several dictionaries: one entry with a section per dictionary, in the panel's order.
         const entries = mergeByHeadword(
-          trimForDisplay(lookups.annotate(res.entries), config.dictionary),
+          trimForDisplay(res.entries, config.dictionary),
         ).slice(0, config.dictionary.entries);
         this.#send({
           type: 'lookupResult',

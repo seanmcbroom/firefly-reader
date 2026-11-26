@@ -37,7 +37,7 @@ export type TermRow = [
 ];
 
 /** term_bank_12.json -> 12: the bank a cache line's `k` names. */
-export const bankNumber = (name: string): number =>
+const bankNumber = (name: string): number =>
   Number(/^term_bank_(\d+)\.json$/.exec(name)?.[1] ?? NaN);
 // [name, category, order, notes, score]
 type TagRow = [string, string, number, string, number];
@@ -178,7 +178,7 @@ function redirectOf(glossary: Gloss[]): { to: string; tr?: string } | null {
 }
 
 /** A tag bank entry: its category (popular, archaism…) and what it means. */
-export interface BadgeInfo {
+interface BadgeInfo {
   cat: string;
   notes?: string;
 }
@@ -195,7 +195,6 @@ export interface BuildResult {
   pitchCount?: number;
   revision?: string;
   attribution?: string;
-  url?: string;
   indexUrl?: string;
   downloadUrl?: string;
   badges: Record<string, BadgeInfo>;
@@ -206,7 +205,6 @@ interface IndexJson {
   title?: string;
   revision?: string;
   attribution?: string;
-  url?: string;
   isUpdatable?: boolean;
   indexUrl?: string;
   downloadUrl?: string;
@@ -254,7 +252,7 @@ function readPitch(zip: ReturnType<typeof readZip>): {
 }
 
 /** Convert a Yomitan zip into entries.jsonl + index.json. Streams one term bank at a time to bound memory. */
-export function buildCache(
+function buildCache(
   zipFile: string,
   cacheDir: string,
   onProgress?: (pct: number) => void,
@@ -279,7 +277,6 @@ export function buildCache(
   for (const [key, value] of [
     ['revision', str(info.revision)],
     ['attribution', str(info.attribution)],
-    ['url', str(info.url)],
   ] as const) {
     if (value) result[key] = value;
   }

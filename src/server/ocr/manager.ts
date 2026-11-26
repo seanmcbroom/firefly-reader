@@ -55,9 +55,6 @@ export class OcrManager implements OcrEngine {
   get #current(): OcrEngine {
     return this.#engine === 'meiki' ? this.#meiki : this.#windows;
   }
-  get name(): string {
-    return this.#engine;
-  }
   get engine(): OcrEngineName {
     return this.#engine;
   }
@@ -86,7 +83,7 @@ export class OcrManager implements OcrEngine {
     this.#meiki.stop();
   }
   recognize(
-    image: Buffer | string | Raster,
+    image: Buffer | Raster,
     signal?: AbortSignal,
   ): Promise<OcrResponse> {
     return this.#current.recognize(image, signal);

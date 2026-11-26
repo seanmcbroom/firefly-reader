@@ -83,7 +83,7 @@ const firstTag = (n: ContentNode | undefined, tag: string): Node | undefined =>
 // --- tags ---
 
 /** A tag as the cache stores it ("p:n", "m:col", "u:uk") and what it stands for, kept once per dictionary in meta.json. */
-export interface TagInfo {
+interface TagInfo {
   kind: TagKind;
   label: string;
   title?: string;
@@ -127,7 +127,7 @@ export type StoredSense = Omit<DictSense, 'group' | 'tags'> & {
   group?: string[];
   tags?: string[];
 };
-export interface Structured {
+interface Structured {
   sn: StoredSense[];
   fm?: DictForms;
 }

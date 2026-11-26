@@ -2,14 +2,14 @@
 // dictionary's index.json names an `indexUrl` announcing its latest revision and download. Only used when the user asks.
 
 /** Jitendex's own announcement of its latest revision (the same index.json as in its zip). */
-export const JITENDEX_INDEX_URL = 'https://jitendex.org/static/yomitan.json';
+const JITENDEX_INDEX_URL = 'https://jitendex.org/static/yomitan.json';
 /** Where the latest Jitendex zip is, should the announcement be unreachable. */
-export const JITENDEX_DOWNLOAD_URL =
+const JITENDEX_DOWNLOAD_URL =
   'https://github.com/stephenmk/stephenmk.github.io/releases/latest/download/jitendex-yomitan.zip';
 /** How long to wait for an announcement. */
 const INDEX_TIMEOUT_MS = 15000;
 
-export interface RemoteIndex {
+interface RemoteIndex {
   revision: string;
   downloadUrl?: string;
 }

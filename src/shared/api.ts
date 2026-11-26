@@ -7,9 +7,8 @@ export interface StatusResponse {
     maxDim: number;
     engine: OcrEngineName;
   };
-  dict: { loaded: boolean; titles: string[]; entries: number } & DictsResponse;
-  describe: { available: boolean; model: string };
-  overlay: { running: boolean };
+  dict: { loaded: boolean; titles: string[] } & DictsResponse;
+  describe: { available: boolean };
   anki: { configured: boolean };
 }
 
@@ -124,7 +123,6 @@ export const DEFAULT_HOTKEYS: Hotkeys = {
 /** Pushed to the page over /api/events. */
 export type ServerEvent =
   | { type: 'scene'; text: string }
-  | { type: 'overlay'; running: boolean }
   | { type: 'anki'; configured: boolean }
   | { type: 'ocr-engine'; engine: OcrEngineName }
   | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
@@ -196,7 +194,7 @@ export interface AnkiBackfillProgress {
 
 /** One card to add: the looked-up entry, the sentence it appeared in (with where the match is) and a screenshot. */
 export interface AnkiCardRequest {
-  entry: Omit<DictEntry, 'seen'>;
+  entry: DictEntry;
   sentence?: string;
   start?: number;
   len?: number;
@@ -294,7 +292,7 @@ export interface OcrLine {
 }
 
 export interface OcrResult {
-  lines: string[];
+  /** The lines read, one per line. */
   text: string;
   /** Per-character geometry, one entry per line (same order as `lines`). */
   boxes: OcrLine[];
@@ -324,8 +322,6 @@ export interface DictEntry {
   dict: string;
   /** Inflections undone to reach this entry from the text, outermost first (e.g. ["past", "polite"]). Absent when exact. */
   reasons?: string[];
-  /** How many times this word has been looked up before (0/absent when never). */
-  seen?: number;
   /**
    * Set when entries with the same headword and reading from several dictionaries were merged into this one: the glosses of
    * each dictionary, in order. `glosses` then holds all of them and `dict` the dictionary names joined.
@@ -466,9 +462,7 @@ export interface DescribeRequest {
 
 export interface DescribeResult {
   text: string;
-  model: string;
   truncated: boolean;
-  ms: number;
 }
 export type DescribeResponse = DescribeResult | ErrorResponse;
 

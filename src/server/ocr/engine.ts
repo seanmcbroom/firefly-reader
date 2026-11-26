@@ -7,18 +7,14 @@ export const CANCELLED = 'cancelled';
 
 /** What the server needs from an OCR engine. Windows' built-in OCR and MeikiOCR both provide it. */
 export interface OcrEngine {
-  readonly name: string;
   ready: boolean;
   error: string | null;
   maxDim: number;
   start(): void;
   stop(): void;
   /**
-   * `image` is the file bytes (a PNG from the page), the same bytes base64-encoded, or pixels already decoded (the Desktop helper's
-   * grayscale frame). An engine that can stop part way (MeikiOCR, between batches) answers CANCELLED once `signal` aborts.
+   * `image` is a PNG file (from the page) or pixels already decoded (the Desktop helper's grayscale frame). An engine that can
+   * stop part way (MeikiOCR, between batches) answers CANCELLED once `signal` aborts.
    */
-  recognize(
-    image: Buffer | string | Raster,
-    signal?: AbortSignal,
-  ): Promise<OcrResponse>;
+  recognize(image: Buffer | Raster, signal?: AbortSignal): Promise<OcrResponse>;
 }

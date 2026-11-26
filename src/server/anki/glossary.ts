@@ -412,7 +412,7 @@ function scopeRules(css: string, scope: string): string[] {
 }
 
 /** The dictionary's styles.css, every selector under `.yomitan-glossary [data-dictionary="title"]`. */
-export function scopeCss(css: string, title: string): string {
+function scopeCss(css: string, title: string): string {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   return scopeRules(
     clean,
@@ -422,7 +422,7 @@ export function scopeCss(css: string, title: string): string {
     .replace(/<\//g, '<\\/');
 }
 
-export interface GlossaryOptions {
+interface GlossaryOptions {
   /** Leave out the "(tags, dictionary)" line before each row: Yomitan's {glossary-brief}. */
   brief?: boolean;
 }

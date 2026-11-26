@@ -245,7 +245,6 @@ interface Found {
 }
 
 export class MeikiOcr implements OcrEngine {
-  readonly name = 'meiki';
   ready = false;
   error: string | null = 'Not started';
   maxDim = DEFAULT_MAX_DIM;
@@ -397,7 +396,7 @@ export class MeikiOcr implements OcrEngine {
   }
 
   recognize(
-    image: Buffer | string | Raster,
+    image: Buffer | Raster,
     signal?: AbortSignal,
   ): Promise<OcrResponse> {
     const run = this.#queue.then(() => this.#recognize(image, signal));
@@ -406,7 +405,7 @@ export class MeikiOcr implements OcrEngine {
   }
 
   async #recognize(
-    image: Buffer | string | Raster,
+    image: Buffer | Raster,
     signal?: AbortSignal,
   ): Promise<OcrResponse> {
     const t0 = Date.now();
@@ -416,11 +415,7 @@ export class MeikiOcr implements OcrEngine {
     try {
       const s = await current;
       const { det, rec, device } = s;
-      const img = isRaster(image)
-        ? image
-        : decodeImage(
-            typeof image === 'string' ? Buffer.from(image, 'base64') : image,
-          );
+      const img = isRaster(image) ? image : decodeImage(image);
       const e0 = Date.now();
 
       // The detector wants 960x544. A screen is stretched to fit (as it was trained); a very wide strip would be squashed
@@ -561,10 +556,8 @@ export class MeikiOcr implements OcrEngine {
           result.push({ text: chars.map(c => c.c).join(''), chars });
       });
       const engineMs = Date.now() - e0;
-      const texts = result.map(l => l.text);
       return {
-        lines: texts,
-        text: texts.join('\n'),
+        text: result.map(l => l.text).join('\n'),
         boxes: result,
         width: img.width,
         height: img.height,

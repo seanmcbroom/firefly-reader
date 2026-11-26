@@ -1,6 +1,6 @@
 // Images for the OCR engines, with no dependencies (zlib is built in). Enough for what the app produces itself: the page
-// sends canvas PNGs (8-bit RGB/RGBA, decodePng); the Desktop helper hands over raw 8-bit grayscale pixels (grayRaster). The
-// Windows OCR worker is given a gray BMP (encodeGrayBmp).
+// sends canvas PNGs (8-bit RGB/RGBA, decodePng, for MeikiOCR); the Desktop helper hands over raw 8-bit grayscale pixels
+// (grayRaster), which the Windows OCR worker gets as a gray BMP (encodeGrayBmp).
 import zlib from 'node:zlib';
 
 /** Pixels row by row from the top: RGBA (`channels` 4) or one gray byte per pixel (`channels` 1). */
@@ -30,8 +30,9 @@ export function grayRaster(
   return { width, height, data, channels: 1 };
 }
 
-/** An 8-bit palette BMP of a raster (gray kept as is, RGBA turned gray), for the Windows OCR worker. */
+/** An 8-bit gray-palette BMP of a gray raster (the helper's frame), for the Windows OCR worker. */
 export function encodeGrayBmp(img: Raster): Buffer {
+  if (img.channels !== 1) throw new Error('expected a gray raster');
   const { width: w, height: h, data } = img;
   const stride = (w + 3) & ~3,
     off = 14 + 40 + 1024;
@@ -48,17 +49,8 @@ export function encodeGrayBmp(img: Raster): Buffer {
   buf.writeUInt32LE(256, 46);
   for (let i = 0; i < 256; i++)
     buf.writeUInt32LE((i << 16) | (i << 8) | i, 54 + i * 4);
-  for (let y = 0; y < h; y++) {
-    const row = off + y * stride;
-    if (img.channels === 1) buf.set(data.subarray(y * w, y * w + w), row);
-    else
-      for (let x = 0; x < w; x++) {
-        const o = (y * w + x) * 4;
-        buf[row + x] =
-          ((data[o] ?? 0) * 3 + (data[o + 1] ?? 0) * 6 + (data[o + 2] ?? 0)) /
-          10; // R, G, B as the helper weighs them
-      }
-  }
+  for (let y = 0; y < h; y++)
+    buf.set(data.subarray(y * w, y * w + w), off + y * stride);
   return buf;
 }
 

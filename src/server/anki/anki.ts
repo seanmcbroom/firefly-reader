@@ -72,7 +72,7 @@ function plainList(glosses: string[]): string {
 }
 
 /** The headword's kanji spelling: the headword itself when it has kanji, else the first kanji spelling of its forms. */
-function kanjiOf(entry: Omit<DictEntry, 'seen'>): string {
+function kanjiOf(entry: DictEntry): string {
   if (hasKanji(entry.term)) return entry.term;
   const spellings = [
     ...(entry.forms?.kanji ?? []),
@@ -204,7 +204,7 @@ function backfillFields(c: AnkiConfig): {
 /** One note a backfill will rewrite, with the entry that gives it a glossary. */
 interface BackfillJob {
   noteId: number;
-  entry: Omit<DictEntry, 'seen'>;
+  entry: DictEntry;
 }
 
 interface Note {
@@ -417,10 +417,9 @@ export class Anki {
           continue;
         }
         const src = same.flatMap(e => e.src ?? []);
-        const { seen: _seen, ...entry } = first;
         jobs.push({
           noteId: n.noteId,
-          entry: { ...entry, ...(src.length ? { src } : {}) },
+          entry: { ...first, ...(src.length ? { src } : {}) },
         });
         preview.matched++;
       }

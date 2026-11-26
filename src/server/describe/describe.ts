@@ -7,7 +7,7 @@ import type { ApiKeyStore } from './api-key.ts';
 let client: Anthropic | null = null;
 let clientKey: string | null = null;
 
-/** A client for the saved key, or (no saved key) one that reads ANTHROPIC_API_KEY from the environment. */
+/** A client for the saved key, or (no saved key) one that reads ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN from the environment. */
 function clientFor(key: string | null): Anthropic {
   if (!client || clientKey !== key) {
     client = key ? new Anthropic({ apiKey: key }) : new Anthropic();
@@ -89,10 +89,6 @@ export async function describeScene(
     .flatMap(b => (b.type === 'text' ? [b.text] : []))
     .join('\n')
     .trim();
-  return {
-    text,
-    model: response.model,
-    truncated: response.stop_reason === 'max_tokens',
-    ms: Date.now() - t0,
-  };
+  console.log(`[describe] ${response.model}, ${Date.now() - t0} ms`); // the model that answered (a fallback may stand in)
+  return { text, truncated: response.stop_reason === 'max_tokens' };
 }

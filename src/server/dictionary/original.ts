@@ -49,7 +49,7 @@ const OPEN_SQUARE = 0x5b,
  * The `n`th array or object in the JSON array `buf` (a term bank), without parsing the rest. Brackets, quotes and backslashes
  * are ASCII and never part of a multi-byte UTF-8 character, so the bytes can be scanned as they are.
  */
-export function arrayElement(buf: Buffer, n: number): Buffer | null {
+function arrayElement(buf: Buffer, n: number): Buffer | null {
   const open = buf.indexOf(OPEN_SQUARE);
   if (open < 0) return null;
   let depth = 0,

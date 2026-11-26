@@ -11,7 +11,7 @@ import type { Routes } from './context.ts';
 import { json, readJson } from './server.ts';
 
 export const appRoutes: Routes = {
-  'GET /api/status': ({ config, ocr, dict, overlay, apiKey }, _req, res) => {
+  'GET /api/status': ({ config, ocr, dict, apiKey }, _req, res) => {
     const status: StatusResponse = {
       ocr: {
         ready: ocr.ready,
@@ -22,11 +22,9 @@ export const appRoutes: Routes = {
       dict: {
         loaded: dict.loaded,
         titles: dict.titles,
-        entries: dict.entryCount,
         ...dict.list(),
       },
-      describe: { available: apiKey.available, model: config.describe.model },
-      overlay: { running: overlay.running },
+      describe: { available: apiKey.available },
       anki: { configured: ankiConfigured(config.anki) },
     };
     json(res, 200, status);

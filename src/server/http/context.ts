@@ -30,7 +30,7 @@ export interface AppContext {
   staticDirs: Record<string, string>;
 }
 
-export type Handler = (
+type Handler = (
   ctx: AppContext,
   req: http.IncomingMessage,
   res: http.ServerResponse,

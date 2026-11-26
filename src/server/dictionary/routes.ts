@@ -58,8 +58,6 @@ const isPref = (p: unknown): p is DictPref =>
   typeof (p as DictPref).enabled === 'boolean';
 
 export const dictionaryRoutes: Routes = {
-  'GET /api/dicts': ({ dict }, _req, res) => json(res, 200, dict.list()),
-
   'POST /api/dicts': async ({ dict }, req, res, url) => {
     // The zip is streamed to disk (Jitendex is far bigger than readBody's limit); the cache then builds in a worker.
     const raw = url.searchParams.get('name') ?? '';
@@ -74,7 +72,6 @@ export const dictionaryRoutes: Routes = {
     if (dict.isBuilding(name))
       return json(res, 409, { error: `${name} is already being added.` });
     const dest = path.join(dict.dir, name);
-    fs.mkdirSync(dict.dir, { recursive: true });
     await pipeline(req, fs.createWriteStream(dest));
     json(res, 202, { id: name });
     dict.add(name).catch((e: unknown) => {
@@ -233,15 +230,15 @@ export const dictionaryRoutes: Routes = {
   },
 
   // ?q=text (longest match, deinflected), or ?q=term&exact=1[&r=reading] for a cross-reference's target.
-  'GET /api/lookup': ({ config, dict, lookups }, _req, res, url) => {
+  'GET /api/lookup': ({ config, dict }, _req, res, url) => {
     const q = url.searchParams.get('q') ?? '';
     const found = url.searchParams.get('exact')
       ? dict.lookupExact(q, url.searchParams.get('r') || undefined)
       : dict.lookup(q);
-    found.entries = trimForDisplay(
-      lookups.annotate(found.entries),
-      config.dictionary,
-    ).slice(0, config.dictionary.entries);
+    found.entries = trimForDisplay(found.entries, config.dictionary).slice(
+      0,
+      config.dictionary.entries,
+    );
     json(res, 200, found);
   },
 };

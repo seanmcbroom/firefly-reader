@@ -66,7 +66,6 @@ function lineChars(line: RawLine): OcrLine {
 }
 
 export class WindowsOcr implements OcrEngine {
-  readonly name = 'windows';
   ready = false;
   error: string | null = null;
   maxDim = DEFAULT_MAX_DIM;
@@ -148,17 +147,13 @@ export class WindowsOcr implements OcrEngine {
   }
 
   /**
-   * `image` is the file bytes, the same bytes already base64-encoded (skips a decode/encode round trip for big screenshots), or
-   * decoded pixels (sent on as a gray BMP). A request already sent to the worker can't be stopped, so `signal` is not used.
+   * `image` is a PNG (passed on as it is) or the helper's gray pixels (sent as a gray BMP). A request already sent to the worker
+   * can't be stopped, so this engine takes no AbortSignal.
    */
-  recognize(
-    image: Buffer | string | Raster,
-    _signal?: AbortSignal,
-  ): Promise<OcrResponse> {
-    const payload =
-      typeof image === 'string'
-        ? image
-        : (isRaster(image) ? encodeGrayBmp(image) : image).toString('base64');
+  recognize(image: Buffer | Raster): Promise<OcrResponse> {
+    const payload = (isRaster(image) ? encodeGrayBmp(image) : image).toString(
+      'base64',
+    );
     const t0 = Date.now();
     return new Promise(resolve => {
       if (!this.#proc) {
@@ -170,14 +165,12 @@ export class WindowsOcr implements OcrEngine {
           resolve({ error: msg.error });
           return;
         }
-        // Boxes drive the overlay; `lines` keeps the cleaned text (and its Latin spacing) for display/Describe.
+        // The text keeps the cleaned line (with its Latin spacing); the boxes, one per character, drive the hover layers.
         const read = (msg.lines ?? [])
           .map(l => ({ l, text: cleanLine(l.text) }))
           .filter(r => r.text);
-        const lines = read.map(r => r.text);
         resolve({
-          lines,
-          text: lines.join('\n'),
+          text: read.map(r => r.text).join('\n'),
           boxes: read.map(r => lineChars(r.l)),
           width: msg.width ?? 0,
           height: msg.height ?? 0,

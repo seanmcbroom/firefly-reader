@@ -2,7 +2,7 @@
 // One small JSON file (data/lookups.json), rewritten shortly after each change; nothing runs while idle.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DictEntry, LookupItem } from '../../shared/api.ts';
+import type { LookupItem } from '../../shared/api.ts';
 
 /** The same word reported again this soon is hover jitter, not a new lookup. */
 const REPEAT_WINDOW_MS = 3000;
@@ -33,18 +33,6 @@ export class LookupStore {
 
   list(): LookupItem[] {
     return [...this.#items.values()];
-  }
-
-  #count(term: string, reading: string): number {
-    return this.#items.get(lookupKey(term, reading))?.count ?? 0;
-  }
-
-  /** Tell each entry how often it has been looked up before (`seen`). The popups don't show it; the Lookups tab lists the counts. */
-  annotate(entries: DictEntry[]): DictEntry[] {
-    return entries.map(e => {
-      const seen = this.#count(e.term, e.reading);
-      return seen ? { ...e, seen } : e;
-    });
   }
 
   /** Count one lookup. Returns the updated item, or null when it was a repeat inside the jitter window. */
