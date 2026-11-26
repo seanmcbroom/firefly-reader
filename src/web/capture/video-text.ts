@@ -16,13 +16,19 @@ export class VideoTextLayer {
 
   /** Lay out `result.boxes` (pixels of the OCR'd crop) over the video, given the crop region used (0..1 of the frame). */
   show(result: OcrResult, region: Region): void {
-    const flat: { c: string; x: number; y: number; w: number; h: number }[] =
-      [];
+    const flat: {
+      c: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      vertical?: boolean;
+    }[] = [];
     result.boxes.forEach((line, li) => {
       if (li > 0) flat.push({ c: '\n', x: 0, y: 0, w: 0, h: 0 });
       for (const ch of line.chars) {
         const c = Array.from(ch.c)[0];
-        if (c?.trim()) flat.push({ ...ch, c });
+        if (c?.trim()) flat.push({ ...ch, c, vertical: line.vertical });
       }
     });
     if (!flat.length || !result.width || !result.height) {
@@ -44,6 +50,7 @@ export class VideoTextLayer {
       s.style.top = pct(region.y + (f.y / result.height) * region.h);
       s.style.width = pct((f.w / result.width) * region.w);
       s.style.height = pct((f.h / result.height) * region.h);
+      s.classList.toggle('v', Boolean(f.vertical)); // a column's: the highlight's line runs down its right side
     });
     this.#el.replaceChildren(block);
     this.#el.hidden = !this.#held;

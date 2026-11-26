@@ -327,6 +327,7 @@ body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none 
 #video-text .jp { position: absolute; inset: 0; }
 #video-text .jp span { position: absolute; pointer-events: auto; color: transparent; font-size: 0; overflow: hidden; }
 #video-text .jp span.hl { background: var(--vt-hl-wash); box-shadow: 0 2px 0 var(--vt-hl); }
+#video-text .jp span.v.hl { box-shadow: 2px 0 0 var(--vt-hl); } /* a column: down the right side, as the helper draws it */
 
 /* ---------- the reading column ---------- */
 .pane { display: flex; flex-direction: column; min-height: 0; }
