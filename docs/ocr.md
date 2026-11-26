@@ -91,6 +91,15 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
+- **A segmentation detector** (experimental, from the meikiocr lab): a `detect.onnx` with a single output is read as one
+  (`segDet`), with nothing else to set. It takes the screen at up to 1600 on its long side (never enlarged; sides multiples of
+  32; area-averaged when shrunk) instead of 960×544, so small text on large screens stays readable, and it has no limit on
+  lines. `linesFromTextMap` turns its text map into lines (4-connected regions above 0.3 whose mean is at least 0.5, grown
+  back by the 0.2 shrink the model was trained with); `dropDuplicateLines` and the rest follow as above. Columns are read
+  from a strip a little narrower and further left (`vrecCropBox`), where the vertical recognizer reads best. Lab, synth-v2
+  (CPU, vertical text on): line error rate 0.158 → 0.100, vertical 0.321 → 0.235, small text 0.205 → 0.138, detection F1
+  0.958 → 0.998. With the original detector, reads are byte-identical to before. Not yet tried on the GPU, where each new
+  screen size compiles its own shaders.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU), so it runs one detection and one full batch
   of each recognizer at load time. "Ready" is announced after that.
 

@@ -86,6 +86,18 @@ const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer line
 const DUPLICATE_INSIDE = 0.8,
   DUPLICATE_THICKNESS = 1.5;
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
+// A segmentation detector (a detect.onnx with one output, a map of text "kernels": each line shrunk by SEG_SHRINK of its
+// thickness per side; trained in the meikiocr lab) reads the screen scaled to at most SEG_MAX_SIDE (never enlarged, sides
+// multiples of 32). Its lines are the connected regions of the map above SEG_BIN whose mean is at least SEG_THRESHOLD, grown
+// back by the shrink. It has no limit on lines, and small text on a large screen stays readable.
+const SEG_MAX_SIDE = 1600,
+  SEG_SHRINK = 0.2,
+  SEG_BIN = 0.3,
+  SEG_THRESHOLD = 0.5,
+  SEG_MIN_AREA = 2;
+// With a segmentation detector, a column is read from a slightly narrower strip further left (x1 and x2 move by these
+// fractions of its width), where the vertical recognizer reads best (lab, synth-v2: vertical CER 0.42 -> 0.27).
+const VREC_SEG_CROP = [-0.07, -0.17] as const;
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
@@ -113,6 +125,8 @@ const GPU_STALL_MS = 15_000,
 interface Sessions {
   ort: OrtModule;
   det: OrtSession;
+  /** det is a segmentation detector (one output, a text map) instead of the original 960x544 box detector. */
+  segDet: boolean;
   rec: OrtSession;
   /** The vertical recognizer, loaded only with vertical text on. */
   recV: OrtSession | null;
@@ -121,7 +135,7 @@ interface Sessions {
 
 class GpuStall extends Error {}
 
-type Models = Pick<Sessions, 'det' | 'rec' | 'recV'>;
+type Models = Pick<Sessions, 'det' | 'segDet' | 'rec' | 'recV'>;
 
 /** Load the models with these session options. If one fails, the others are released (on the GPU each holds hundreds of MB). */
 async function createSessions(
@@ -143,7 +157,12 @@ async function createSessions(
     const [det, rec, recV] = loaded.map(
       s => (s as PromiseFulfilledResult<OrtSession>).value,
     );
-    return { det: det!, rec: rec!, recV: recV ?? null };
+    return {
+      det: det!,
+      segDet: det!.outputNames.length === 1,
+      rec: rec!,
+      recV: recV ?? null,
+    };
   }
   for (const s of loaded)
     if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
@@ -170,7 +189,10 @@ interface LineBox {
   vertical?: boolean;
 }
 
-/** Run a MeikiOCR model on `n` CHW float32 images of w x h (both models take the images plus their size; batches work). */
+/**
+ * Run a MeikiOCR model on `n` CHW float32 images of w x h (batches work). The original models also take the images' size; a
+ * segmentation detector takes only the images.
+ */
 function infer(
   ort: OrtModule,
   session: OrtSession,
@@ -184,13 +206,11 @@ function infer(
     sizes[i * 2] = BigInt(w);
     sizes[i * 2 + 1] = BigInt(h);
   }
+  const images = new ort.Tensor('float32', image, [n, 3, h, w]);
+  if (session.inputNames.length === 1)
+    return session.run({ [session.inputNames[0] ?? 'images']: images });
   return session.run({
-    [session.inputNames[0] ?? 'images']: new ort.Tensor('float32', image, [
-      n,
-      3,
-      h,
-      w,
-    ]),
+    [session.inputNames[0] ?? 'images']: images,
     [session.inputNames[1] ?? 'orig_target_sizes']: new ort.Tensor(
       'int64',
       sizes,
@@ -387,6 +407,55 @@ function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
           (mid[(r2 + x) * nc + c] ?? 0) * w2 +
           (mid[(r3 + x) * nc + c] ?? 0) * w3;
         const q = Math.min(255, Math.max(0, Math.round(v))) / 255;
+        if (nc === 1) out[o] = out[o + plane] = out[o + 2 * plane] = q;
+        else out[o + c * plane] = q;
+      }
+    }
+  }
+}
+
+/**
+ * Area-average downscale of a source rectangle into a CHW float32 tensor, like OpenCV's INTER_AREA: each output pixel is the
+ * mean of the source pixels it covers (partly covered ones by their share). For the segmentation detector's input, where
+ * bilinear would alias the thin strokes of small text.
+ */
+function resizeAreaInto(img: Raster, src: Rect, to: Target): void {
+  const { width: sw, data, channels: n } = img;
+  const { x: rx, y: ry, w: rw, h: rh } = src;
+  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
+  const plane = outW * outH,
+    nc = n === 1 ? 1 : 3;
+  // the source cells each output column or row covers, and their shares
+  const spans = (size: number, r: number): [number, number][][] =>
+    Array.from({ length: size }, (_, d) => {
+      const a = (d * r) / size,
+        b = ((d + 1) * r) / size,
+        cells: [number, number][] = [];
+      for (let k = Math.floor(a); k < Math.min(r, Math.ceil(b)); k++)
+        cells.push([k, (Math.min(b, k + 1) - Math.max(a, k)) / (b - a)]);
+      return cells;
+    });
+  const xs = spans(dw, rw),
+    ys = spans(dh, rh);
+  const row = new Float64Array(dw * nc);
+  for (let y = 0; y < dh; y++) {
+    row.fill(0);
+    for (const [sy, wy] of ys[y] ?? []) {
+      const line = (ry + sy) * sw + rx;
+      for (let x = 0; x < dw; x++)
+        for (const [sx, wx] of xs[x] ?? []) {
+          const p = (line + sx) * n,
+            w = wx * wy;
+          for (let c = 0; c < nc; c++)
+            row[x * nc + c] =
+              (row[x * nc + c] ?? 0) +
+              (data[p + (n === 1 ? 0 : 2 - c)] ?? 0) * w;
+        }
+    }
+    for (let x = 0; x < dw; x++) {
+      const o = base + (y + oy) * outW + x + ox;
+      for (let c = 0; c < nc; c++) {
+        const q = (row[x * nc + c] ?? 0) / 255;
         if (nc === 1) out[o] = out[o + plane] = out[o + 2 * plane] = q;
         else out[o + c * plane] = q;
       }
@@ -626,7 +695,11 @@ export class MeikiOcr implements OcrEngine {
       const e0 = Date.now();
       const detected = await this.#detect(s, img);
       const lines = s.recV ? layoutLines(detected) : detected;
-      const found = await this.#readLines(s, img, lines, signal);
+      // a segmentation detector's columns are read where the vertical recognizer reads best (VREC_SEG_CROP)
+      const reading = s.segDet
+        ? lines.map(l => (l.vertical ? vrecCropBox(l) : l))
+        : lines;
+      const found = await this.#readLines(s, img, reading, signal);
       if (!found) return { error: CANCELLED };
       const result: OcrLine[] = [];
       lines.forEach((l, li) => {
@@ -665,6 +738,7 @@ export class MeikiOcr implements OcrEngine {
    * with its own average colour instead.
    */
   async #detect(s: Sessions, img: Raster): Promise<LineBox[]> {
+    if (s.segDet) return this.#detectSeg(s, img);
     const input = new Float32Array(3 * DET_H * DET_W);
     const ratio = img.width / img.height / (DET_W / DET_H);
     let sx = DET_W / img.width,
@@ -713,6 +787,33 @@ export class MeikiOcr implements OcrEngine {
       );
       if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2, conf });
     }
+    return dropDuplicateLines(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+  }
+
+  /**
+   * The text lines found by a segmentation detector: the screen scaled to at most SEG_MAX_SIDE (sides multiples of 32, never
+   * enlarged), its text map turned into lines (`linesFromTextMap`), duplicates dropped, top to bottom.
+   */
+  async #detectSeg(s: Sessions, img: Raster): Promise<LineBox[]> {
+    const [w, h] = segInputSize(img.width, img.height);
+    const input = new Float32Array(3 * w * h);
+    const full = { x: 0, y: 0, w: img.width, h: img.height };
+    const target = { out: input, outW: w, outH: h, w, h };
+    if (w < img.width) resizeAreaInto(img, full, target);
+    else resizeInto(img, full, target);
+    const out = await this.#run(s, s.det, input, w, h);
+    const map = out[s.det.outputNames[0] ?? 'prob'];
+    if (!map) return [];
+    const [mh, mw] = map.dims.slice(-2) as [number, number];
+    const lines = linesFromTextMap(
+      map.data,
+      mw,
+      mh,
+      img.width / mw,
+      img.height / mh,
+      img.width,
+      img.height,
+    );
     return dropDuplicateLines(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
   }
 
@@ -826,6 +927,91 @@ export class MeikiOcr implements OcrEngine {
     }
     return true;
   }
+}
+
+/** The segmentation detector's input size for a w x h image: scaled to at most SEG_MAX_SIDE, sides rounded to multiples of 32. */
+export function segInputSize(w: number, h: number): [number, number] {
+  const s = Math.min(1, SEG_MAX_SIDE / Math.max(w, h));
+  return [
+    Math.max(32, Math.round((w * s) / 32) * 32),
+    Math.max(32, Math.round((h * s) / 32) * 32),
+  ];
+}
+
+/**
+ * Text lines from a segmentation detector's map (`mw` x `mh` probabilities, row by row). Cells above SEG_BIN form 4-connected
+ * regions; one of at least SEG_MIN_AREA cells whose mean is at least SEG_THRESHOLD is a line's kernel, grown back on every side
+ * by its thickness x SEG_SHRINK / (1 - 2 x SEG_SHRINK), then scaled to image pixels (`sx`, `sy` per cell) and clamped.
+ */
+export function linesFromTextMap(
+  map: ArrayLike<number | bigint>,
+  mw: number,
+  mh: number,
+  sx: number,
+  sy: number,
+  width: number,
+  height: number,
+): ScoredLine[] {
+  const seen = new Uint8Array(mw * mh),
+    stack = new Int32Array(mw * mh);
+  const on = (i: number): boolean => Number(map[i]) > SEG_BIN;
+  const lines: ScoredLine[] = [];
+  for (let start = 0; start < mw * mh; start++) {
+    if (seen[start] || !on(start)) continue;
+    let top = 0,
+      area = 0,
+      sum = 0,
+      x1 = mw,
+      y1 = mh,
+      x2 = 0,
+      y2 = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    while (top) {
+      const i = stack[--top] ?? 0,
+        x = i % mw,
+        y = (i - x) / mw;
+      area++;
+      sum += Number(map[i]);
+      x1 = Math.min(x1, x);
+      x2 = Math.max(x2, x);
+      y1 = Math.min(y1, y);
+      y2 = Math.max(y2, y);
+      const next = [
+        x > 0 ? i - 1 : -1,
+        x < mw - 1 ? i + 1 : -1,
+        y > 0 ? i - mw : -1,
+        y < mh - 1 ? i + mw : -1,
+      ];
+      for (const j of next)
+        if (j >= 0 && !seen[j] && on(j)) {
+          seen[j] = 1;
+          stack[top++] = j;
+        }
+    }
+    const conf = sum / area;
+    if (area < SEG_MIN_AREA || conf < SEG_THRESHOLD) continue;
+    // cell k covers [k, k + 1)
+    const d =
+      (Math.min(x2 + 1 - x1, y2 + 1 - y1) * SEG_SHRINK) / (1 - 2 * SEG_SHRINK);
+    const line = {
+      x1: Math.max(0, Math.floor((x1 - d) * sx)),
+      y1: Math.max(0, Math.floor((y1 - d) * sy)),
+      x2: Math.min(width, Math.ceil((x2 + 1 + d) * sx)),
+      y2: Math.min(height, Math.ceil((y2 + 1 + d) * sy)),
+      conf,
+    };
+    if (line.x2 > line.x1 && line.y2 > line.y1) lines.push(line);
+  }
+  return lines;
+}
+
+/** The strip of a segmentation detector's column that the vertical recognizer reads (VREC_SEG_CROP). */
+export function vrecCropBox(l: LineBox): LineBox {
+  const w = l.x2 - l.x1,
+    x1 = Math.max(0, Math.round(l.x1 + VREC_SEG_CROP[0] * w)),
+    x2 = Math.round(l.x2 + VREC_SEG_CROP[1] * w);
+  return x2 > x1 ? { ...l, x1, x2 } : l;
 }
 
 /** The image's average colour as R, G, B in 0..1, from about 4000 of its pixels. */
