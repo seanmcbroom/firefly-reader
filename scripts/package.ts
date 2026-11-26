@@ -187,7 +187,8 @@ compileCs(
       'Microsoft.Web.WebView2.WinForms.dll',
     ].map(f => path.join(webview2, f)),
     resources: [[icon, 'Hotaru.icon.ico']],
-    extraSources: [info],
+    // The overlay helper's palettes: the window opens in the page's colour (AppWindow.PageColor).
+    extraSources: [info, path.join(ROOT, 'native', 'overlay', 'Theme.cs')],
   },
 );
 fs.rmSync(info);
@@ -235,6 +236,7 @@ if (iscc) {
     [
       '/Q',
       `/DAppVersion=${version}`,
+      `/DNumericVersion=${numeric}`,
       `/DSourceDir=${STAGE}`,
       `/DOutputDir=${OUT}`,
       `/DIconFile=${icon}`,

@@ -6,6 +6,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; The file version must be numbers only ("0.5.0" for a "0.5.0-beta.1" release).
+#ifndef NumericVersion
+  #define NumericVersion AppVersion
+#endif
 #ifndef SourceDir
   #define SourceDir "..\release\Hotaru"
 #endif
@@ -21,10 +25,9 @@ AppId={{72B51AFA-E951-4309-9A60-2680F710806E}
 AppName=Hotaru Reader
 AppVersion={#AppVersion}
 AppVerName=Hotaru Reader {#AppVersion}
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#NumericVersion}
 VersionInfoProductName=Hotaru Reader
 DefaultDirName={localappdata}\Programs\Hotaru
-DefaultGroupName=Hotaru Reader
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -43,7 +46,7 @@ CloseApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "startup"; Description: "Start Hotaru with Windows (it waits in the tray)"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "startup"; Description: "Start Hotaru with Windows (it waits in the tray)"; GroupDescription: "Other:"; Flags: unchecked
 
 [InstallDelete]
 ; Upgrades replace the app files wholesale, so files dropped from a newer version don't linger.
