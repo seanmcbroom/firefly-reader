@@ -1,7 +1,8 @@
 // npm run package: builds the self-contained Windows app in release/Hotaru/, zips it into releases/, and (when
 // Inno Setup 6 is installed) wraps it in an installer. Layout:
-//   release/Hotaru/Hotaru.exe   tray launcher (native/launcher)
-//   release/Hotaru/app/         node.exe, server .ts sources, static/, dist/, prebuilt bin/overlay.exe, models/, node_modules/
+//   release/Hotaru/Hotaru.exe   tray launcher (native/launcher), with the WebView2 SDK DLLs and NOTICES.txt beside it
+//   release/Hotaru/app/         node.exe, package.json, src/server + src/shared (.ts, run as they are), static/, dist/,
+//                               native/ocr.ps1, prebuilt bin/overlay.exe, models/meiki, production node_modules/
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +15,9 @@ import {
 // onnxruntime-node ships two GPU providers. MeikiOCR's GPU option uses WebGPU (Dawn on Direct3D 12), which needs
 // dxcompiler.dll. DirectML finds no text with these models, so DirectML.dll stays out of the package (18 MB).
 const DROP_FROM_ORT = ['DirectML.dll'];
-// Nothing at run time reads type declarations, source maps or docs.
+// Nothing at run time reads type declarations, source maps or docs. Licence files stay, whatever their extension.
 const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
+const LICENCE = /^(licen[cs]e|notice|copying)/i;
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const STAGE = path.join(ROOT, 'release', 'Hotaru');
@@ -92,6 +94,7 @@ fs.mkdirSync(APP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 step('Compiling the web client');
+fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true }); // tsc never deletes the output of a removed module
 execFileSync(
   process.execPath,
   [
@@ -144,7 +147,7 @@ if (fs.existsSync(ortBin)) {
 
 // Drop what only development uses, and the SDK's TypeScript sources (about 15 MB together).
 for (const f of filesUnder(path.join(APP, 'node_modules')))
-  if (DEV_ONLY.test(f)) fs.rmSync(f);
+  if (DEV_ONLY.test(f) && !LICENCE.test(path.basename(f))) fs.rmSync(f);
 fs.rmSync(path.join(APP, 'node_modules', '@anthropic-ai', 'sdk', 'src'), {
   recursive: true,
   force: true,
