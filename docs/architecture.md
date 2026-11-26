@@ -69,8 +69,8 @@ Holding the key over a popup instead looks up the Japanese inside it, in a neste
 ### Capture card
 
 1. The page shows the card with `getUserMedia`. The user drags a text region over the video once (saved per card).
-2. Alt+Q (or Auto-read, when the region stops changing) crops the region from the video, upscales it to at least 240 px
-   high, and `POST /api/ocr`s it as a PNG.
+2. Alt+Q (or Auto-read, when the region's text has changed and settled) crops the region from the video, upscales it to at
+   least 240 px high (160 for Auto-read), and `POST /api/ocr`s it as a PNG.
 3. The answer becomes a line in the Lines tab (`jpBlock`: one `<span>` per character) and an invisible copy laid over the
    video, hoverable while the hold key is down.
 4. Hovering a character asks `GET /api/lookup?q=…` and shows the page's popup; 700 ms later it `POST /api/lookups`.

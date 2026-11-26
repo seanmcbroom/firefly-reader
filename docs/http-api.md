@@ -39,7 +39,7 @@ started in the background; its progress comes as events.
 
 | Route | Request | Response |
 | --- | --- | --- |
-| `POST /api/ocr` | a PNG body | `OcrResult`; 500 `{ error }` if the read failed (`CANCELLED` when cancelled) |
+| `POST /api/ocr` | a PNG body | `OcrResult`; 500 `{ error }` if the read failed |
 | `GET /api/ocr/settings` | | `OcrSettingsResponse` |
 | `POST /api/ocr/settings` | `OcrSettingsRequest` (`engine` and/or `device`) | `OcrSettingsResponse` |
 | `POST /api/ocr/models` | | 202; progress as `ocr-models` events |
