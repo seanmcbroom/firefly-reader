@@ -153,7 +153,9 @@ different `seq` stay apart, each with its own forms table. The page's popup list
 ## Memory
 
 Only the `index.json` map stays in memory (plus `meta.json` and `pitch.json`); entries are read from `entries.jsonl` by
-offset at each lookup. Jitendex's index still costs ~500 MB; a lower-memory on-disk index is on the plan.
+offset at each lookup. Measured (server working set, idle, on a Ryzen 5 1600): about 70 MB with no dictionary, about 160 MB
+with Jitendex (333 MB at the peak while its index loads), about 270 MB with five dictionaries (565 MB peak). A lower-memory
+on-disk index is on the plan.
 
 ## Testing
 

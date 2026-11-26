@@ -19,12 +19,12 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Hot
 - **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
 - **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
 - **A full dictionary:** Jitendex, a free Japanese–English dictionary, one click away on first start, with grouped senses, notes, example sentences, other spellings and pitch accent (with a pitch dictionary). Conjugated words are found too.
-- **The dictionaries you already have:** Hotaru reads Yomitan's dictionary `.zip` files, bilingual or Japanese–Japanese. Put them in your order and turn them on or off.
+- **The dictionaries you already have:** Hotaru reads Yomitan's dictionary `.zip` files: word dictionaries, bilingual or Japanese–Japanese, and pitch-accent dictionaries. Put them in your order and turn them on or off. (Kanji dictionaries and frequency lists aren't supported yet.)
 - **Words inside the popup:** hold the key over a popup and point at its Japanese to look those words up too.
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout, so your note types keep working.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
 - **Games and consoles too:** two text readers (Windows' own, and MeikiOCR, trained on game text, on the CPU or GPU), a free mouse in games that lock it, and a capture-card mode for console games.
-- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen, using your own API key.
+- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen in the Hotaru window, using your own API key (**Settings > Scene description**).
 - Five themes: Light, Cocoa, Dark, Hanami, and Auto (follows Windows).
 
 ## Light on your PC
@@ -35,12 +35,13 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
 - **Pay only for what you pick.** The MeikiOCR runtime isn't loaded unless you choose that reader, and your graphics card is used only if you set **Runs on: GPU**.
 
-| Measured                                 | Result                            |
-| ---------------------------------------- | --------------------------------- |
-| Server memory, idle, no dictionary       | about 75 MB                       |
-| Reading a 4-line screen, Windows' reader | about 35 ms                       |
-| Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                      |
-| Reading a 60-line page, MeikiOCR         | about 0.47 s on GPU, 1.2 s on CPU |
+| Measured                                 | Result                                          |
+| ---------------------------------------- | ----------------------------------------------- |
+| Server memory, idle, no dictionary       | about 70 MB                                     |
+| Server memory, idle, with Jitendex       | about 160 MB (330 MB at its peak while loading) |
+| Reading a 4-line screen, Windows' reader | about 35 ms                                     |
+| Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                                    |
+| Reading a 60-line page, MeikiOCR         | about 0.47 s on GPU, 1.2 s on CPU               |
 
 <sub>Measured on a Ryzen 5 1600 with a GTX 1070.</sub>
 
@@ -81,8 +82,8 @@ Change them under **Hotkeys**.
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
   ```
-- **Anki:** install the AnkiConnect add-on, then pick a deck and note type under **Settings > Anki**.
-- **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel.
+- **Anki:** install the AnkiConnect add-on and keep Anki open. Under **Settings > Anki**, pick a deck and a note type, and give each field you want filled a template such as `{expression}`, `{glossary}` or `{sentence}`. The **+** shows up once one is set.
+- **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel. Each one that's on stays loaded (Jitendex adds about 90 MB), so turn off the ones you don't use.
 - **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
 - Your settings, history and dictionaries live in `%APPDATA%\Hotaru`. Upgrading or uninstalling leaves them alone.
 
