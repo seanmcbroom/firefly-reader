@@ -3,7 +3,8 @@
 // each end, in drawing order (top to bottom, left to right); the span between is highlighted and copied on release. The window
 // never takes focus, so Ctrl+C can't reach it: releasing the button copies, as a terminal does.
 // The same records serve nested lookups: while the hold key is down, the Japanese character under the mouse and the text after
-// it are looked up (OnScan), and the word a nested popup shows is painted under the highlighter here (MarkScanned).
+// it are looked up (OnScan), and the word a nested popup shows is painted under the highlighter here (MarkScanned). The
+// headword and its reading are recorded too (they can be selected) but never looked up: the popup already shows that word.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -21,10 +22,13 @@ partial class PopupWindow
         public RectangleF R;
         public StringFormat Sf;
         public RectangleF[] Chars;
+        /// <summary>Part of the headword or its reading: selectable, but a nested lookup never starts on it.</summary>
+        public bool NoScan;
     }
 
     readonly List<TextRun> textRuns = new List<TextRun>();
     bool recording; // the current PaintContent pass is a drawing one
+    bool drawingHeadword; // the strings Txt() draws now are the headword and its reading (TextRun.NoScan)
     bool selecting; // the button is down on text
     int anchorRun = -1, anchorCaret, focusRun = -1, focusCaret; // the selection's two ends; caret n sits before character n
 
@@ -42,7 +46,7 @@ partial class PopupWindow
         Region marked = null; // the characters of the word a nested popup shows: on the highlighter, in its ink
         if (recording && s.Length > 0)
         {
-            var run = new TextRun { Text = s, F = f, R = r, Sf = sf };
+            var run = new TextRun { Text = s, F = f, R = r, Sf = sf, NoScan = drawingHeadword };
             textRuns.Add(run);
             int a, z;
             if (SelectedPart(textRuns.Count - 1, out a, out z))
@@ -290,7 +294,7 @@ partial class PopupWindow
         for (int r = textRuns.Count - 1; r >= 0; r--)
         {
             TextRun t = textRuns[r];
-            if (!t.R.Contains(p)) continue;
+            if (t.NoScan || !t.R.Contains(p)) continue;
             RectangleF[] cr = Chars(t);
             for (int i = 0; i < cr.Length; i++)
                 if (cr[i].Contains(p) && IsJapanese(t.Text[i])) { run = r; ch = i; return true; }

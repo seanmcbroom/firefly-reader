@@ -67,8 +67,9 @@ the normal width (page 370/460/600 px before scaling), `maxHeight` is a percenta
 While the hold key is down, pointing at Japanese **inside a popup** looks up the word starting there and opens a popup for it
 above that one; the word is marked with the highlighter in the popup below.
 
-- The query is up to 16 characters of the same line or paragraph, starting at the character under the mouse. Furigana,
-  pitch morae and the forms table's stamps are never scanned.
+- The query is up to 16 characters of the same line or paragraph, starting at the character under the mouse. Never
+  scanned: the headword and its reading (the popup already shows that word), furigana, pitch morae and the forms table's
+  stamps. They can still be selected and copied.
 - Another word in popup N replaces everything above N. A click inside popup N closes the popups above it; a click outside all
   of them closes all.
 - Each level has its own entries, back row and Anki buttons. A card from a nested popup takes the popup's text around the
@@ -76,13 +77,14 @@ above that one; the word is marked with the highlighter in the popup below.
 - Nested lookups count in the history like any other.
 
 **Page**: a stack of `Layer`s: `#popup` plus `.popup` boxes made on demand, z-index from 10 up. The character comes from
-`caretPositionFromPoint`; the mark is a CSS Custom Highlight (`::highlight(popup-word)`). In capture-card mode the page
+`caretPositionFromPoint`, skipping `NOT_SCANNED` (`.term` is the headword); the mark is a CSS Custom Highlight
+(`::highlight(popup-word)`). In capture-card mode the page
 handles the hold key itself; in Desktop mode the helper holds it globally, and the page gets it only through the desktop key
 in its own window.
 
 **Native**: `PopupStack` owns the `PopupWindow`s (level 0 at the bottom, made on demand and reused) and the click-off;
 `Program.Lookup.cs` keeps each level's state (`Level`). Text is hit-tested on the runs `Txt()` recorded while painting
-(`PopupWindow.Select.cs`). `LayeredForm.Present` sets `HWND_TOPMOST` on every redraw, so each popup's `Below` keeps it under
+(`PopupWindow.Select.cs`); the headword's are recorded with `NoScan` (set by `drawingHeadword` while it is drawn). `LayeredForm.Present` sets `HWND_TOPMOST` on every redraw, so each popup's `Below` keeps it under
 the one opened from it.
 
 ## Text selection (native)
