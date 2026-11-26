@@ -128,7 +128,10 @@ export class OcrManager implements OcrEngine {
     report();
     try {
       const dir = this.#meiki.modelDir;
-      const models = Object.values(MEIKI_MODELS);
+      // Only the missing ones (a download is renamed into place only when complete, so a file that is there is whole).
+      const models = Object.values(MEIKI_MODELS).filter(
+        m => !fs.existsSync(path.join(dir, m.file)),
+      );
       fs.mkdirSync(dir, { recursive: true });
       for (const [n, src] of models.entries()) {
         try {

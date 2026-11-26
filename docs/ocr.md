@@ -38,7 +38,7 @@ Looks like an engine itself, so the rest of the server just calls `ocr.recognize
 - `useDevice(device)` moves MeikiOCR between CPU and GPU (now, if it is the engine in use).
 - `onChange` fires when the engine changes or the one in use becomes ready or fails; `main.ts` turns that into the `ocr`
   event, so the page never polls for it. `status()` is what `/api/status` and the event carry.
-- `downloadMeikiModels(onProgress)` fetches the two models into `models/meiki/` when they are missing, with whole-percent
+- `downloadMeikiModels(onProgress)` fetches the models missing from `models/meiki/` (only those), with whole-percent
   progress (`ocr-models` events), then loads them if MeikiOCR is in use.
 
 ## Windows OCR (`windows.ts`, `native/ocr.ps1`)
