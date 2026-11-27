@@ -96,7 +96,8 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   32; area-averaged when shrunk) instead of 960×544, so small text on large screens stays readable, and it has no limit on
   lines. `linesFromTextMap` turns its text map into lines (4-connected regions above 0.3 whose mean is at least 0.5, grown
   back by the 0.2 shrink the model was trained with); `dropDuplicateLines` and the rest follow as above. Columns are read
-  from a strip a little narrower and further left (`vrecCropBox`), where the vertical recognizer reads best. Lab, synth-v2
+  from a strip a little narrower and further left (`vrecCropBox`), where the shipped vertical recognizer reads best; a lab-trained vertical model reads them as they are, and
+  `recognize-vertical.json` beside it (`{"segCrop": [0, 0]}`) says so (`readSegCrop`). Lab, synth-v2
   (CPU, vertical text on): line error rate 0.158 → 0.100, vertical 0.321 → 0.235, small text 0.205 → 0.138, detection F1
   0.958 → 0.998. With the original detector, reads are byte-identical to before. Not yet tried on the GPU, where each new
   screen size compiles its own shaders.

@@ -99,8 +99,10 @@ const SEG_MAX_SIDE = 1600,
   SEG_THRESHOLD = 0.5,
   SEG_MIN_AREA = 2;
 // With a segmentation detector, a column is read from a slightly narrower strip further left (x1 and x2 move by these
-// fractions of its width), where the vertical recognizer reads best (lab, synth-v2: vertical CER 0.42 -> 0.27).
-const VREC_SEG_CROP = [-0.07, -0.17] as const;
+// fractions of its width), where the shipped vertical recognizer reads best (lab, synth-v2: vertical CER 0.42 -> 0.27).
+// A vertical model trained in the lab reads segmentation boxes as they are; it comes with recognize-vertical.json,
+// {"segCrop": [0, 0]}, which replaces these fractions (readSegCrop).
+const VREC_SEG_CROP: readonly [number, number] = [-0.07, -0.17];
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
@@ -130,6 +132,8 @@ interface Sessions {
   det: OrtSession;
   /** det is a segmentation detector (one output, a text map) instead of the original 960x544 box detector. */
   segDet: boolean;
+  /** How a segmentation detector's columns are cropped for the vertical recognizer (VREC_SEG_CROP, or readSegCrop's). */
+  vrecSegCrop: readonly [number, number];
   rec: OrtSession;
   /** The vertical recognizer, loaded only with vertical text on. */
   recV: OrtSession | null;
@@ -138,7 +142,27 @@ interface Sessions {
 
 class GpuStall extends Error {}
 
-type Models = Pick<Sessions, 'det' | 'segDet' | 'rec' | 'recV'>;
+type Models = Pick<Sessions, 'det' | 'segDet' | 'vrecSegCrop' | 'rec' | 'recV'>;
+
+/** The vertical model's own column crop from recognize-vertical.json beside it ({"segCrop": [x1, x2]}), else VREC_SEG_CROP. */
+function readSegCrop(dir: string): readonly [number, number] {
+  try {
+    const crop: unknown = (
+      JSON.parse(
+        fs.readFileSync(path.join(dir, 'recognize-vertical.json'), 'utf8'),
+      ) as { segCrop?: unknown }
+    ).segCrop;
+    if (
+      Array.isArray(crop) &&
+      crop.length === 2 &&
+      crop.every(v => typeof v === 'number' && Number.isFinite(v))
+    )
+      return [crop[0] as number, crop[1] as number];
+  } catch {
+    // no file (the shipped model) or not JSON: the default
+  }
+  return VREC_SEG_CROP;
+}
 
 /** Load the models with these session options. If one fails, the others are released (on the GPU each holds hundreds of MB). */
 async function createSessions(
@@ -163,6 +187,7 @@ async function createSessions(
     return {
       det: det!,
       segDet: det!.outputNames.length === 1,
+      vrecSegCrop: readSegCrop(dir),
       rec: rec!,
       recV: recV ?? null,
     };
@@ -699,9 +724,11 @@ export class MeikiOcr implements OcrEngine {
       const detected = await this.#detect(s, img);
       const lines = s.recV ? layoutLines(detected) : detected;
       // a segmentation detector's columns are read where the vertical recognizer reads best (VREC_SEG_CROP)
-      const reading = s.segDet
-        ? lines.map(l => (l.vertical ? vrecCropBox(l) : l))
-        : lines;
+      const crop = s.vrecSegCrop;
+      const reading =
+        s.segDet && (crop[0] || crop[1])
+          ? lines.map(l => (l.vertical ? vrecCropBox(l, crop) : l))
+          : lines;
       const found = await this.#readLines(s, img, reading, signal);
       if (!found) return { error: CANCELLED };
       const result: OcrLine[] = [];
@@ -1016,11 +1043,14 @@ export function linesFromTextMap(
   return lines;
 }
 
-/** The strip of a segmentation detector's column that the vertical recognizer reads (VREC_SEG_CROP). */
-export function vrecCropBox(l: LineBox): LineBox {
+/** The strip of a segmentation detector's column that the vertical recognizer reads (x1, x2 moved by crop x width). */
+export function vrecCropBox(
+  l: LineBox,
+  crop: readonly [number, number] = VREC_SEG_CROP,
+): LineBox {
   const w = l.x2 - l.x1,
-    x1 = Math.max(0, Math.round(l.x1 + VREC_SEG_CROP[0] * w)),
-    x2 = Math.round(l.x2 + VREC_SEG_CROP[1] * w);
+    x1 = Math.max(0, Math.round(l.x1 + crop[0] * w)),
+    x2 = Math.round(l.x2 + crop[1] * w);
   return x2 > x1 ? { ...l, x1, x2 } : l;
 }
 
