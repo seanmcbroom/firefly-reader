@@ -92,7 +92,7 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
 - **A segmentation detector** (experimental, from the meikiocr lab): a `detect.onnx` with a single output is read as one
-  (`segDet`), with nothing else to set. It takes the screen at up to 1600 on its long side (never enlarged; sides multiples of
+  (`segDet`), with nothing else to set. It takes the screen at up to 1600 on its long side (one under 960 is enlarged to 960; sides multiples of
   32; area-averaged when shrunk) instead of 960×544, so small text on large screens stays readable, and it has no limit on
   lines. `linesFromTextMap` turns its text map into lines (4-connected regions above 0.3 whose mean is at least 0.5, grown
   back by the 0.2 shrink the model was trained with); `dropDuplicateLines` and the rest follow as above. Columns are read

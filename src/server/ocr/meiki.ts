@@ -89,10 +89,11 @@ const DUPLICATE_INSIDE = 0.8,
   DUPLICATE_THICKNESS = 1.5;
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
 // A segmentation detector (a detect.onnx with one output, a map of text "kernels": each line shrunk by SEG_SHRINK of its
-// thickness per side; trained in the meikiocr lab) reads the screen scaled to at most SEG_MAX_SIDE (never enlarged, sides
-// multiples of 32). Its lines are the connected regions of the map above SEG_BIN whose mean is at least SEG_THRESHOLD, grown
+// thickness per side; trained in the meikiocr lab) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
+// SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the connected regions of the map above SEG_BIN whose mean is at least SEG_THRESHOLD, grown
 // back by the shrink. It has no limit on lines, and small text on a large screen stays readable.
 const SEG_MAX_SIDE = 1600,
+  SEG_MIN_SIDE = 960,
   SEG_SHRINK = 0.2,
   SEG_BIN = 0.3,
   SEG_THRESHOLD = 0.5,
@@ -793,8 +794,8 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /**
-   * The text lines found by a segmentation detector: the screen scaled to at most SEG_MAX_SIDE (sides multiples of 32, never
-   * enlarged), its text map turned into lines (`linesFromTextMap`), duplicates dropped, top to bottom.
+   * The text lines found by a segmentation detector: the screen scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE
+   * (`segInputSize`), its text map turned into lines (`linesFromTextMap`), duplicates dropped, top to bottom.
    */
   async #detectSeg(s: Sessions, img: Raster): Promise<LineBox[]> {
     const [w, h] = segInputSize(img.width, img.height);
@@ -931,9 +932,16 @@ export class MeikiOcr implements OcrEngine {
   }
 }
 
-/** The segmentation detector's input size for a w x h image: scaled to at most SEG_MAX_SIDE, sides rounded to multiples of 32. */
+/**
+ * The segmentation detector's input size for a w x h image: scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE when its
+ * long side is shorter (lab, real screenshots: desktop line error rate 0.356 -> 0.288), sides rounded to multiples of 32.
+ */
 export function segInputSize(w: number, h: number): [number, number] {
-  const s = Math.min(1, SEG_MAX_SIDE / Math.max(w, h));
+  const long = Math.max(w, h),
+    s =
+      long < SEG_MIN_SIDE
+        ? SEG_MIN_SIDE / long
+        : Math.min(1, SEG_MAX_SIDE / long);
   return [
     Math.max(32, Math.round((w * s) / 32) * 32),
     Math.max(32, Math.round((h * s) / 32) * 32),
