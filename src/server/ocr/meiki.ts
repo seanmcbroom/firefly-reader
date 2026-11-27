@@ -90,14 +90,23 @@ const DUPLICATE_INSIDE = 0.8,
 const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
 // A segmentation detector (a detect.onnx with one output, a map of text "kernels": each line shrunk by SEG_SHRINK of its
 // thickness per side; trained in the meikiocr lab) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
-// SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the connected regions of the map above SEG_BIN whose mean is at least SEG_THRESHOLD, grown
-// back by the shrink. It has no limit on lines, and small text on a large screen stays readable.
+// SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the
+// connected regions of the map above SEG_BIN, split where several rows touch (SEG_SPLIT), whose mean is at least SEG_THRESHOLD,
+// grown back by the shrink, then pieces of one line rejoined (SEG_MERGE_*). It has no limit on lines, and small text on a large
+// screen stays readable. Lab, 15 hand-labelled game screenshots: line error rate 0.496 -> 0.247 with the split, the rejoin and
+// SEG_THRESHOLD 0.7 rather than 0.5 (20-40% fewer false lines on game art and UI at the same F1 on the validation sets).
 const SEG_MAX_SIDE = 1600,
   SEG_MIN_SIDE = 960,
   SEG_SHRINK = 0.2,
   SEG_BIN = 0.3,
-  SEG_THRESHOLD = 0.5,
-  SEG_MIN_AREA = 2;
+  SEG_THRESHOLD = 0.7,
+  SEG_MIN_AREA = 2,
+  // a region is cut at a row (column) whose summed probability is under this share of the fullest row on each side of it
+  SEG_SPLIT = 0.65,
+  // two pieces of a row (column) are one line when they share this share of the thinner one's height and lie at most
+  // SEG_MERGE_GAP of the thicker one's height apart
+  SEG_MERGE_OVERLAP = 0.6,
+  SEG_MERGE_GAP = 0.5;
 // With a segmentation detector, a column is read from a slightly narrower strip further left (x1 and x2 move by these
 // fractions of its width), where the shipped vertical recognizer reads best (lab, synth-v2: vertical CER 0.42 -> 0.27).
 // A vertical model trained in the lab reads segmentation boxes as they are; it comes with recognize-vertical.json,
@@ -822,7 +831,8 @@ export class MeikiOcr implements OcrEngine {
 
   /**
    * The text lines found by a segmentation detector: the screen scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE
-   * (`segInputSize`), its text map turned into lines (`linesFromTextMap`), duplicates dropped, top to bottom.
+   * (`segInputSize`), its text map turned into lines (`linesFromTextMap`), pieces of a line rejoined (`mergeRowFragments`),
+   * duplicates dropped, top to bottom.
    */
   async #detectSeg(s: Sessions, img: Raster): Promise<LineBox[]> {
     const [w, h] = segInputSize(img.width, img.height);
@@ -844,7 +854,9 @@ export class MeikiOcr implements OcrEngine {
       img.width,
       img.height,
     );
-    return dropDuplicateLines(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
+    return dropDuplicateLines(mergeRowFragments(lines)).sort(
+      (a, b) => a.y1 - b.y1 || a.x1 - b.x1,
+    );
   }
 
   /**
@@ -977,8 +989,9 @@ export function segInputSize(w: number, h: number): [number, number] {
 
 /**
  * Text lines from a segmentation detector's map (`mw` x `mh` probabilities, row by row). Cells above SEG_BIN form 4-connected
- * regions; one of at least SEG_MIN_AREA cells whose mean is at least SEG_THRESHOLD is a line's kernel, grown back on every side
- * by its thickness x SEG_SHRINK / (1 - 2 x SEG_SHRINK), then scaled to image pixels (`sx`, `sy` per cell) and clamped.
+ * regions. A region of at least SEG_MIN_AREA cells whose mean is at least SEG_THRESHOLD is cut into its rows or columns where
+ * they touch (`splitBands`); each piece that again passes both is a line's kernel, grown back on every side by its thickness x
+ * SEG_SHRINK / (1 - 2 x SEG_SHRINK), then scaled to image pixels (`sx`, `sy` per cell) and clamped.
  */
 export function linesFromTextMap(
   map: ArrayLike<number | bigint>,
@@ -989,12 +1002,14 @@ export function linesFromTextMap(
   width: number,
   height: number,
 ): ScoredLine[] {
-  const seen = new Uint8Array(mw * mh),
+  const label = new Int32Array(mw * mh),
     stack = new Int32Array(mw * mh);
   const on = (i: number): boolean => Number(map[i]) > SEG_BIN;
   const lines: ScoredLine[] = [];
+  let k = 0;
   for (let start = 0; start < mw * mh; start++) {
-    if (seen[start] || !on(start)) continue;
+    if (label[start] || !on(start)) continue;
+    k++;
     let top = 0,
       area = 0,
       sum = 0,
@@ -1003,7 +1018,7 @@ export function linesFromTextMap(
       x2 = 0,
       y2 = 0;
     stack[top++] = start;
-    seen[start] = 1;
+    label[start] = k;
     while (top) {
       const i = stack[--top] ?? 0,
         x = i % mw,
@@ -1021,26 +1036,156 @@ export function linesFromTextMap(
         y < mh - 1 ? i + mw : -1,
       ];
       for (const j of next)
-        if (j >= 0 && !seen[j] && on(j)) {
-          seen[j] = 1;
+        if (j >= 0 && !label[j] && on(j)) {
+          label[j] = k;
           stack[top++] = j;
         }
     }
-    const conf = sum / area;
-    if (area < SEG_MIN_AREA || conf < SEG_THRESHOLD) continue;
-    // cell k covers [k, k + 1)
-    const d =
-      (Math.min(x2 + 1 - x1, y2 + 1 - y1) * SEG_SHRINK) / (1 - 2 * SEG_SHRINK);
-    const line = {
-      x1: Math.max(0, Math.floor((x1 - d) * sx)),
-      y1: Math.max(0, Math.floor((y1 - d) * sy)),
-      x2: Math.min(width, Math.ceil((x2 + 1 + d) * sx)),
-      y2: Math.min(height, Math.ceil((y2 + 1 + d) * sy)),
-      conf,
-    };
-    if (line.x2 > line.x1 && line.y2 > line.y1) lines.push(line);
+    if (area < SEG_MIN_AREA || sum / area < SEG_THRESHOLD) continue;
+    const w = x2 + 1 - x1,
+      h = y2 + 1 - y1;
+    const pieces: [number, number, number, number][] =
+      Math.min(w, h) > 2
+        ? splitBands(map, label, k, mw, x1, y1, w, h)
+        : [[0, h, 0, w]];
+    for (const [r0, r1, c0, c1] of pieces) {
+      let cells = 0,
+        psum = 0;
+      for (let r = r0; r < r1; r++)
+        for (let c = c0; c < c1; c++) {
+          const i = (y1 + r) * mw + x1 + c;
+          if (label[i] !== k) continue;
+          cells++;
+          psum += Number(map[i]);
+        }
+      if (cells < SEG_MIN_AREA || psum / cells < SEG_THRESHOLD) continue;
+      // cell k covers [k, k + 1)
+      const d =
+        (Math.min(c1 - c0, r1 - r0) * SEG_SHRINK) / (1 - 2 * SEG_SHRINK);
+      const line = {
+        x1: Math.max(0, Math.floor((x1 + c0 - d) * sx)),
+        y1: Math.max(0, Math.floor((y1 + r0 - d) * sy)),
+        x2: Math.min(width, Math.ceil((x1 + c1 + d) * sx)),
+        y2: Math.min(height, Math.ceil((y1 + r1 + d) * sy)),
+        conf: psum / cells,
+      };
+      if (line.x2 > line.x1 && line.y2 > line.y1) lines.push(line);
+    }
   }
   return lines;
+}
+
+/**
+ * Region `k` of the map (its `w` x `h` bounding box at `x0`, `y0`; `label` gives each cell's region) cut into the rows of a block
+ * whose lines touch: across its rows if it is at least as wide as tall, else across its columns. A row (column) is a gap when
+ * its summed probability is under SEG_SPLIT of the fullest one on each side of it. Bands under a third of the thickest one's
+ * thickness are edge noise and dropped. Answers [r0, r1, c0, c1] boxes in the region's cells (the whole region if uncut).
+ */
+function splitBands(
+  map: ArrayLike<number | bigint>,
+  label: Int32Array,
+  k: number,
+  mw: number,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+): [number, number, number, number][] {
+  const across = w >= h,
+    n = across ? h : w;
+  const profile = new Float64Array(n);
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < w; c++) {
+      const i = (y0 + r) * mw + x0 + c;
+      const p = across ? r : c;
+      if (label[i] === k) profile[p] = (profile[p] ?? 0) + Number(map[i]);
+    }
+  const left = new Float64Array(n),
+    right = new Float64Array(n);
+  for (let i = 0; i < n; i++)
+    left[i] = Math.max(i > 0 ? (left[i - 1] ?? 0) : 0, profile[i] ?? 0);
+  for (let i = n - 1; i >= 0; i--)
+    right[i] = Math.max(i < n - 1 ? (right[i + 1] ?? 0) : 0, profile[i] ?? 0);
+  const runs: [number, number][] = [];
+  let start = -1;
+  for (let i = 0; i <= n; i++) {
+    const p = profile[i] ?? 0;
+    const full =
+      i < n &&
+      (i === 0 || i === n - 1
+        ? p > 0
+        : p >= SEG_SPLIT * Math.min(left[i - 1] ?? 0, right[i + 1] ?? 0));
+    if (full && start < 0) start = i;
+    else if (!full && start >= 0) {
+      runs.push([start, i]);
+      start = -1;
+    }
+  }
+  if (runs.length < 2) return [[0, h, 0, w]];
+  const thickest = Math.max(...runs.map(([a, b]) => b - a));
+  const out: [number, number, number, number][] = [];
+  for (const [a, b] of runs) {
+    if (3 * (b - a) < thickest) continue;
+    // the band's extent along the other axis
+    let lo = Infinity,
+      hi = -1;
+    for (let r = across ? a : 0; r < (across ? b : h); r++)
+      for (let c = across ? 0 : a; c < (across ? w : b); c++)
+        if (label[(y0 + r) * mw + x0 + c] === k) {
+          const o = across ? c : r;
+          lo = Math.min(lo, o);
+          hi = Math.max(hi, o);
+        }
+    if (hi >= 0) out.push(across ? [a, b, lo, hi + 1] : [lo, hi + 1, a, b]);
+  }
+  return out;
+}
+
+/**
+ * The lines with the pieces of one line joined back: faint or dithered glyphs leave holes in the map. Two rows (w >= h) that
+ * share at least SEG_MERGE_OVERLAP of the thinner one's height and lie at most SEG_MERGE_GAP of the thicker one's height apart
+ * become one line, and two columns likewise along their length; the joined line's confidence is the area-weighted mean.
+ */
+export function mergeRowFragments(lines: ScoredLine[]): ScoredLine[] {
+  const out = lines.map(l => ({ ...l }));
+  for (let merged = true; merged;) {
+    merged = false;
+    search: for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) {
+        const a = out[i],
+          b = out[j];
+        if (!a || !b) continue;
+        const va = a.y2 - a.y1 > a.x2 - a.x1,
+          vb = b.y2 - b.y1 > b.x2 - b.x1;
+        if (va !== vb) continue;
+        // along the reading axis (x for rows, y for columns) and across it
+        const [a0, a1, b0, b1, ac0, ac1, bc0, bc1] = va
+          ? [a.y1, a.y2, b.y1, b.y2, a.x1, a.x2, b.x1, b.x2]
+          : [a.x1, a.x2, b.x1, b.x2, a.y1, a.y2, b.y1, b.y2];
+        const thickA = ac1 - ac0,
+          thickB = bc1 - bc0,
+          shared = Math.min(ac1, bc1) - Math.max(ac0, bc0),
+          space = Math.max(a0, b0) - Math.min(a1, b1);
+        if (
+          shared < SEG_MERGE_OVERLAP * Math.min(thickA, thickB) ||
+          space > SEG_MERGE_GAP * Math.max(thickA, thickB)
+        )
+          continue;
+        const areaA = (a.x2 - a.x1) * (a.y2 - a.y1),
+          areaB = (b.x2 - b.x1) * (b.y2 - b.y1);
+        out[i] = {
+          x1: Math.min(a.x1, b.x1),
+          y1: Math.min(a.y1, b.y1),
+          x2: Math.max(a.x2, b.x2),
+          y2: Math.max(a.y2, b.y2),
+          conf: (a.conf * areaA + b.conf * areaB) / Math.max(1, areaA + areaB),
+        };
+        out.splice(j, 1);
+        merged = true;
+        break search;
+      }
+  }
+  return out;
 }
 
 /** The strip of a segmentation detector's column that the vertical recognizer reads (x1, x2 moved by crop x width). */
