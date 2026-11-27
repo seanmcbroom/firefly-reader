@@ -41,7 +41,7 @@ started in the background; its progress comes as events.
 | --- | --- | --- |
 | `POST /api/ocr` | a PNG body | `OcrResult`; 500 `{ error }` if the read failed |
 | `GET /api/ocr/settings` | | `OcrSettingsResponse` |
-| `POST /api/ocr/settings` | `OcrSettingsRequest` (any of `engine`, `device`, `vertical`) | `OcrSettingsResponse` |
+| `POST /api/ocr/settings` | `OcrSettingsRequest` (any of `engine`, `device`, `vertical`, `models`) | `OcrSettingsResponse` |
 | `POST /api/ocr/models` | | 202; progress as `ocr-models` events |
 
 ### Desktop mode (`overlay/routes.ts`)

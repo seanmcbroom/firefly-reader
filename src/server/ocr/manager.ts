@@ -7,6 +7,7 @@ import {
   type MeikiStatus,
   type OcrDevice,
   type OcrEngineName,
+  type OcrModels,
   type StatusResponse,
 } from '../../shared/api.ts';
 import { downloadFile } from '../download.ts';
@@ -74,6 +75,10 @@ export class OcrManager implements OcrEngine {
   get vertical(): boolean {
     return this.#meiki.vertical;
   }
+  /** MeikiOCR's model set. */
+  get models(): OcrModels {
+    return this.#meiki.models;
+  }
 
   start(): void {
     this.#current.start();
@@ -108,6 +113,11 @@ export class OcrManager implements OcrEngine {
     this.#meiki.setVertical(vertical, this.#engine === 'meiki');
   }
 
+  /** Switch MeikiOCR's model set; when it is the engine in use, the old set is freed and the new one loads now. */
+  useModels(models: OcrModels): void {
+    this.#meiki.setModels(models, this.#engine === 'meiki');
+  }
+
   async meikiStatus(): Promise<MeikiStatus> {
     return {
       runtime: meikiRuntimeInstalled(),
@@ -125,7 +135,10 @@ export class OcrManager implements OcrEngine {
     };
   }
 
-  /** Download the MeikiOCR models into models/meiki/, reporting percent done. Safe to call again after a failure. */
+  /**
+   * Download rtr46's MeikiOCR models (the games set) into models/meiki/, reporting percent done. Safe to call again after a
+   * failure. The desktop set comes only with Hotaru.
+   */
   async downloadMeikiModels(
     onProgress: (p: ModelDownload) => void,
   ): Promise<void> {
@@ -136,6 +149,10 @@ export class OcrManager implements OcrEngine {
     const report = (): void => onProgress(this.#download());
     report();
     try {
+      if (this.#meiki.models !== 'games')
+        throw new Error(
+          "The desktop models come with Hotaru and can't be downloaded: reinstall Hotaru, or set Models to Games.",
+        );
       const dir = this.#meiki.modelDir;
       // Only the missing ones (a download is renamed into place only when complete, so a file that is there is whole).
       const models = Object.values(MEIKI_MODELS).filter(

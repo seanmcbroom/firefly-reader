@@ -1,5 +1,5 @@
-// Settings > Text reader: the OCR engine, where MeikiOCR runs, whether it reads vertical text, and downloading its models when
-// they are missing.
+// Settings > Text reader: the OCR engine, where MeikiOCR runs, its model set, whether it reads vertical text, and downloading
+// its models when they are missing.
 import {
   errorMessage,
   type OcrSettingsRequest,
@@ -51,6 +51,8 @@ export class OcrSection {
   readonly #engine = $<HTMLSelectElement>('#ocr-engine');
   readonly #device = $<HTMLSelectElement>('#ocr-device');
   readonly #deviceRow = $('#ocr-device-row');
+  readonly #models = $<HTMLSelectElement>('#ocr-models');
+  readonly #modelsRow = $('#ocr-models-row');
   readonly #vertical = $<HTMLInputElement>('#ocr-vertical');
   readonly #verticalRow = $('#ocr-vertical-row');
   readonly #chip = $('#ocr-chip');
@@ -70,6 +72,11 @@ export class OcrSection {
     this.#device.addEventListener('change', () => {
       void this.#set({
         device: this.#device.value as OcrSettingsResponse['device'],
+      });
+    });
+    this.#models.addEventListener('change', () => {
+      void this.#set({
+        models: this.#models.value as OcrSettingsResponse['models'],
       });
     });
     this.#vertical.addEventListener('change', () => {
@@ -118,6 +125,8 @@ export class OcrSection {
     this.#device.value = s.device;
     const meiki = s.engine === 'meiki';
     this.#deviceRow.hidden = !meiki;
+    this.#models.value = s.models;
+    this.#modelsRow.hidden = !meiki;
     this.#vertical.checked = s.vertical;
     this.#verticalRow.hidden = !meiki;
     // The download callout shows only while MeikiOCR is the chosen engine and not yet set up; it stands in for the error.
@@ -126,7 +135,11 @@ export class OcrSection {
     this.#meiki.hidden = !setup;
     this.#meikiText.textContent = !m.runtime
       ? 'MeikiOCR\'s runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout, then restart.'
-      : `MeikiOCR needs its models, about ${s.vertical ? 44 : 31} MB.`;
+      : s.models === 'games'
+        ? `MeikiOCR needs its models, about ${s.vertical ? 44 : 31} MB.`
+        : "MeikiOCR's desktop models are missing. Reinstall Hotaru, or set Models to Games.";
+    // The desktop set comes only with Hotaru: missing, it can't be downloaded.
+    this.#download.hidden = s.models !== 'games';
     this.#download.disabled = !m.runtime || m.downloading;
     this.#progress.textContent = m.error ?? (m.downloading ? `${m.pct}%` : '');
     setChip(this.#chip, ...chipOf(s));

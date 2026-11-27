@@ -48,9 +48,13 @@ const events = new Events();
 const ocr = new OcrManager(
   new WindowsOcr(path.join(ROOT, 'native', 'ocr.ps1'), config.ocrLanguage),
   new MeikiOcr(
-    path.join(ROOT, 'models', 'meiki'),
+    {
+      games: path.join(ROOT, 'models', 'meiki'),
+      desktop: path.join(ROOT, 'models', 'meiki-desktop'),
+    },
     config.ocrDevice,
     config.ocrVertical,
+    config.ocrModels,
   ),
   config.ocrEngine,
 );

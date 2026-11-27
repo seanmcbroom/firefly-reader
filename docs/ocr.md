@@ -72,13 +72,22 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
   `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
   with "not a valid Win32 application".
-- **Models** (LGPL-3.0, ~19 MB, committed and packaged): smaller ones trained in the meikiocr lab
-  ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers.
-  `models/meiki/detect.onnx` is a segmentation detector (see "A segmentation detector" below), `recognize.onnx` reads rows (960×32)
-  and, for vertical text only, `recognize-vertical.onnx` reads columns (32×480), with `recognize-vertical.json` beside it.
-  rtr46's original models (~44 MB; their detector takes 960×544) work in their place: a missing file is downloaded from
-  their Hugging Face repositories (`MEIKI_MODELS`), so deleting all of `models/meiki/` and downloading gives the originals.
-  `installed` asks for the vertical one only while vertical text is on.
+- **Models** (LGPL-3.0, committed and packaged): two sets with the same file names, and Settings > Text reader > Models
+  (`config.json` `ocrModels`) picks one. Only that one is loaded; switching frees the old set and loads the new one.
+  - **Games** (`games`, the default): rtr46's own, in `models/meiki/` (~44 MB). The detector takes 960×544 and finds at
+    most 64 lines; `recognize.onnx` reads rows (960×32) and, for vertical text only, `recognize-vertical.onnx` reads
+    columns (32×480). A missing file is downloaded from their Hugging Face repositories (`MEIKI_MODELS`).
+  - **Desktop pages** (`desktop`): smaller ones trained in the meikiocr lab
+    ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers, in
+    `models/meiki-desktop/` (~19 MB). The detector is a segmentation one (see "A segmentation detector" below), and
+    `recognize-vertical.json` sets the vertical model's column crop. They come only with Hotaru: they can't be
+    downloaded, so a missing file asks for a reinstall.
+  - Why two: on the lab's 20 hand-labelled screenshots
+    ([benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)),
+    page error rate on desktop pages is 0.281 with Games and 0.179 with Desktop pages, and small text reads better too.
+    On game screens it's 0.141 against 0.180, and the desktop set misreads some game fonts badly (Steins;Gate's
+    dialogue).
+  - `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
      the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
@@ -95,7 +104,7 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
-- **A segmentation detector** (experimental, from the meikiocr lab): a `detect.onnx` with a single output is read as one
+- **A segmentation detector** (the Desktop pages set's, from the meikiocr lab): a `detect.onnx` with a single output is read as one
   (`segDet`), with nothing else to set. It takes the screen at up to 1600 on its long side (one under 960 is enlarged to
   960; sides multiples of 32; area-averaged when shrunk) instead of 960×544, so small text on large screens stays
   readable, and it has no limit on lines. `linesFromTextMap` turns its text map into lines: 4-connected regions above 0.3
@@ -149,9 +158,9 @@ horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU giv
   may still be running).
 - Measured on a GTX 1070 (comment in `meiki.ts`), with rtr46's models: detection 58 ms against 115 ms on the CPU, a 60-line
   page 0.47 s against 1.2 s, 630–670 MB of GPU memory.
-- With the shipped models, on the meikiocr lab's 20 real screenshots (vertical text on, medians): a game screen 89 ms on the
-  GPU against 208 ms on the CPU, a desktop page 159 ms against 537 ms. rtr46's models in the same run: 128 / 259 ms and
-  357 / 804 ms. GPU memory after those reads: 1.9 GB, against 1.26 GB with rtr46's
+- On the meikiocr lab's 20 real screenshots (vertical text on, medians), GPU / CPU: Games models, a game screen 128 / 259 ms
+  and a desktop page 357 / 804 ms; Desktop pages models, 89 / 208 ms and 159 / 537 ms. GPU memory after those reads: 1.26 GB
+  with the Games models, 1.9 GB with the Desktop pages ones
   ([lab benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)).
 
 ## Testing OCR

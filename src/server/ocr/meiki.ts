@@ -4,15 +4,17 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The models (LGPL-3.0)
-// live in models/meiki/: the repo and the packaged app ship smaller ones trained in the meikiocr lab
-// (https://github.com/seanmcbroom/meikiocr) with rtr46's as teachers. OcrManager.downloadMeikiModels (manager.ts) fetches
-// rtr46's originals from MEIKI_MODELS' addresses if files are missing; both kinds work.
+// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). Two model sets (LGPL-3.0)
+// ship with the repo and the packaged app, and Settings picks one (`ocrModels`); only that one is loaded:
+// - games: rtr46's own, in models/meiki/, the best on game fonts. OcrManager.downloadMeikiModels (manager.ts) fetches them
+//   from MEIKI_MODELS' addresses if files are missing.
+// - desktop: smaller ones trained in the meikiocr lab (https://github.com/seanmcbroom/meikiocr) with rtr46's as teachers, in
+//   models/meiki-desktop/: better on desktop pages and small text, and faster, but weaker on some game fonts.
 //
 // A read: the detector finds the text lines on the whole image, then the recognizer reads every line, in pieces of at most
-// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. The shipped detect.onnx
-// has a single output: a segmentation detector (#detectSeg) that reads the screen at up to SEG_MAX_SIDE with no limit on
-// lines. rtr46's original detector (#detect) reads it at 960x544 and returns at most 64 lines.
+// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. rtr46's detector
+// (#detect) reads the screen at 960x544 and returns at most 64 lines. The lab's detect.onnx has a single output: a
+// segmentation detector (#detectSeg) that reads the screen at up to SEG_MAX_SIDE with no limit on lines.
 //
 // Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
 // than it is wide is read as a column (layoutLines), and columns side by side are put in reading order, right to left.
@@ -25,12 +27,13 @@ import {
   type OcrChar,
   type OcrDevice,
   type OcrLine,
+  type OcrModels,
 } from '../../shared/api.ts';
 import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
 const HF = 'https://huggingface.co/rtr46';
-/** The models: their file in models/meiki/, and where rtr46's originals are downloaded from when one is missing. */
+/** The models' files (the same in both sets' folders), and where rtr46's are downloaded from when one is missing. */
 export const MEIKI_MODELS = {
   detect: {
     file: 'detect.onnx',
@@ -517,18 +520,26 @@ export class MeikiOcr implements OcrEngine {
   /** Set to the GPU but running on the CPU: why. */
   gpuFallback: string | null = null;
 
-  readonly #dir: string;
+  readonly #dirs: Readonly<Record<OcrModels, string>>;
   #device: OcrDevice;
   #vertical: boolean;
+  #models: OcrModels;
   #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
   /** The runtime failed to load: the next read tries again (start), instead of failing until a restart. */
   #retryLoad = false;
 
-  constructor(modelDir: string, device: OcrDevice = 'cpu', vertical = false) {
-    this.#dir = modelDir;
+  /** `modelDirs`: where each model set lives (models/meiki/, models/meiki-desktop/); `models` is the one to load. */
+  constructor(
+    modelDirs: Readonly<Record<OcrModels, string>>,
+    device: OcrDevice = 'cpu',
+    vertical = false,
+    models: OcrModels = 'games',
+  ) {
+    this.#dirs = modelDirs;
     this.#device = device;
     this.#vertical = vertical;
+    this.#models = models;
   }
 
   get device(): OcrDevice {
@@ -537,9 +548,12 @@ export class MeikiOcr implements OcrEngine {
   get vertical(): boolean {
     return this.#vertical;
   }
-  /** models/meiki/ */
+  get models(): OcrModels {
+    return this.#models;
+  }
+  /** The chosen model set's folder: models/meiki/ or models/meiki-desktop/. */
   get modelDir(): string {
-    return this.#dir;
+    return this.#dirs[this.#models];
   }
   /** Are the models it needs there? (The vertical one only with vertical text on.) */
   get installed(): boolean {
@@ -548,7 +562,7 @@ export class MeikiOcr implements OcrEngine {
       MEIKI_MODELS.recognize,
       ...(this.#vertical ? [MEIKI_MODELS.recognizeVertical] : []),
     ];
-    return needed.every(m => fs.existsSync(path.join(this.#dir, m.file)));
+    return needed.every(m => fs.existsSync(path.join(this.modelDir, m.file)));
   }
 
   /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
@@ -565,13 +579,22 @@ export class MeikiOcr implements OcrEngine {
     if (active) this.start();
   }
 
+  /** Use the other model set from now on. `active` (MeikiOCR is the engine in use) frees the old set and loads it now. */
+  setModels(models: OcrModels, active: boolean): void {
+    if (models === this.#models) return;
+    this.#models = models;
+    if (active) this.start();
+  }
+
   start(): void {
     this.stop();
     this.gpuFallback = null;
     if (!this.installed)
       return this.#set(
         false,
-        'MeikiOCR models are not downloaded yet (Settings > Text reader).',
+        this.#models === 'games'
+          ? 'MeikiOCR models are not downloaded yet (Settings > Text reader).'
+          : "MeikiOCR's desktop models are missing from models/meiki-desktop/. Reinstall Hotaru, or set Models to Games.",
       );
     this.#set(false, null);
     this.#use(this.#load(this.#device));
@@ -654,12 +677,13 @@ export class MeikiOcr implements OcrEngine {
       throw e;
     }
     const vertical = this.#vertical;
+    const dir = this.modelDir;
     if (device === 'gpu') {
       try {
         return {
           ort,
           device,
-          ...(await createSessions(ort, this.#dir, GPU_OPTIONS, vertical)),
+          ...(await createSessions(ort, dir, GPU_OPTIONS, vertical)),
         };
       } catch (e) {
         this.gpuFallback = shortError(e);
@@ -671,7 +695,7 @@ export class MeikiOcr implements OcrEngine {
     return {
       ort,
       device: 'cpu',
-      ...(await createSessions(ort, this.#dir, CPU_OPTIONS, vertical)),
+      ...(await createSessions(ort, dir, CPU_OPTIONS, vertical)),
     };
   }
 

@@ -115,6 +115,13 @@ export type OcrEngineName = (typeof OCR_ENGINES)[number];
 export const OCR_DEVICES = ['cpu', 'gpu'] as const;
 export type OcrDevice = (typeof OCR_DEVICES)[number];
 
+/**
+ * MeikiOCR's model set: rtr46's own (models/meiki/, the best on game fonts) or the smaller ones trained from them in the
+ * meikiocr lab (models/meiki-desktop/, better on desktop pages and small text). Only the chosen set is loaded.
+ */
+export const OCR_MODELS = ['games', 'desktop'] as const;
+export type OcrModels = (typeof OCR_MODELS)[number];
+
 /** Largest image side a text reader accepts unless it says otherwise. */
 export const DEFAULT_MAX_DIM = 10000;
 
@@ -163,6 +170,8 @@ export interface OcrSettingsResponse {
   device: OcrDevice;
   /** Whether MeikiOCR also reads vertical text (loads a third model). */
   vertical: boolean;
+  /** MeikiOCR's model set. */
+  models: OcrModels;
   /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
   gpuFallback?: string;
   ready: boolean;
@@ -170,7 +179,7 @@ export interface OcrSettingsResponse {
   meiki: MeikiStatus;
 }
 export type OcrSettingsRequest = Partial<
-  Pick<OcrSettingsResponse, 'engine' | 'device' | 'vertical'>
+  Pick<OcrSettingsResponse, 'engine' | 'device' | 'vertical' | 'models'>
 >;
 
 // ---- Desktop mode: POST /api/overlay, GET/POST /api/overlay/settings ----

@@ -40,10 +40,10 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 | Server memory, idle, no dictionary       | about 70 MB                                     |
 | Server memory, idle, with Jitendex       | about 160 MB (330 MB at its peak while loading) |
 | Reading a 4-line screen, Windows' reader | about 35 ms                                     |
-| Reading a game screen, MeikiOCR          | about 210 ms on CPU, 90 ms on GPU               |
+| Reading a game screen, MeikiOCR          | about 260 ms on CPU, 130 ms on GPU              |
 | Reading a desktop page, MeikiOCR         | about 0.54 s on CPU, 0.16 s on GPU              |
 
-<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each), vertical text on.</sub>
+<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots with its Games models and 5 desktop pages (14-54 lines each) with its Desktop pages models, vertical text on.</sub>
 
 ## Install
 
@@ -77,7 +77,7 @@ Change them under **Hotkeys**.
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
-- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card.
+- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card. Its **Models** setting picks **Games** (the default) or **Desktop pages**, smaller models that read web pages, documents and small text better and faster but some game fonts worse.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
@@ -98,7 +98,7 @@ How it all fits together is in [docs/](docs/README.md); how to contribute is in 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
-- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Hotaru's text reader is a port of its pipeline. The models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, LGPL-3.0 like theirs. They run with ONNX Runtime (MIT).
+- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Hotaru's text reader is a port of its pipeline. Its models by rtr46 are the Games models, LGPL-3.0. The Desktop pages models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, also LGPL-3.0. They run with ONNX Runtime (MIT).
 - [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Hotaru reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
 - Microsoft WebView2 SDK, BSD 3-clause.
