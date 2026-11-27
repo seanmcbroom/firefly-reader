@@ -4,12 +4,14 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The two models (LGPL-3.0)
+// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The models (LGPL-3.0)
 // live in models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them
 // from MEIKI_MODELS' addresses if they are missing.
 //
 // A read: the detector finds the text lines on the whole image (#detect), then the recognizer reads every line, in pieces of at
-// most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box.
+// most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. A detect.onnx with a
+// single output is a segmentation detector from the meikiocr lab instead (#detectSeg): it reads the screen at up to
+// SEG_MAX_SIDE with no limit on lines.
 //
 // Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
 // than it is wide is read as a column (layoutLines), and columns side by side are put in reading order, right to left.
@@ -27,7 +29,7 @@ import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
 const HF = 'https://huggingface.co/rtr46';
-/** The two models: their file in models/meiki/, and where they are downloaded from when they are missing. */
+/** The models: their file in models/meiki/, and where they are downloaded from when they are missing. */
 export const MEIKI_MODELS = {
   detect: {
     file: 'detect.onnx',
