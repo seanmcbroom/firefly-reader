@@ -72,9 +72,13 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
   `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
   with "not a valid Win32 application".
-- **Models** (`MEIKI_MODELS`, LGPL-3.0, ~44 MB): `models/meiki/detect.onnx` (960×544 input), `recognize.onnx` (960×32)
-  and, for vertical text only, `recognize-vertical.onnx` (32×480); committed and packaged; downloaded from Hugging Face only if
-  missing. `installed` asks for the vertical one only while vertical text is on.
+- **Models** (LGPL-3.0, ~19 MB, committed and packaged): smaller ones trained in the meikiocr lab
+  ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers.
+  `models/meiki/detect.onnx` is a segmentation detector (see "A segmentation detector" below), `recognize.onnx` reads rows (960×32)
+  and, for vertical text only, `recognize-vertical.onnx` reads columns (32×480), with `recognize-vertical.json` beside it.
+  rtr46's original models (~44 MB; their detector takes 960×544) work in their place: a missing file is downloaded from
+  their Hugging Face repositories (`MEIKI_MODELS`), so deleting all of `models/meiki/` and downloading gives the originals.
+  `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
      the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
@@ -105,7 +109,8 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   text 0.205 → 0.138, detection F1 0.958 → 0.998. Lab, 15 hand-labelled game screenshots: line error rate 0.496 → 0.247
   with the cut, the join and the 0.7 threshold (0.5 before; 20-40% fewer false lines on game art and UI at the same F1 on
   the validation sets); 5 desktop screenshots: page error rate 0.244 → 0.204. With the original detector, reads are
-  byte-identical to before. Not yet tried on the GPU, where each new screen size compiles its own shaders.
+  byte-identical to before. On the GPU (WebGPU) it reads the same text as on the CPU, and a screen size it hasn't seen
+  before costs little: the lab's first pass over 20 screenshots had a median of 104 ms per screen, against 78-98 ms later.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU), so it runs one detection and one full batch
   of each recognizer at load time. "Ready" is announced after that.
 
@@ -142,8 +147,12 @@ horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU giv
 - A GPU run can't be cancelled, so one that takes over 15 s (60 s during warm-up) is taken as stuck: the read fails with "The
   GPU stopped responding: MeikiOCR moved to the CPU", and MeikiOCR reloads on the CPU. The stuck session isn't released (it
   may still be running).
-- Measured on a GTX 1070 (comment in `meiki.ts`): detection 58 ms against 115 ms on the CPU, a 60-line page 0.47 s against
-  1.2 s, 630–670 MB of GPU memory.
+- Measured on a GTX 1070 (comment in `meiki.ts`), with rtr46's models: detection 58 ms against 115 ms on the CPU, a 60-line
+  page 0.47 s against 1.2 s, 630–670 MB of GPU memory.
+- With the shipped models, on the meikiocr lab's 20 real screenshots (vertical text on, medians): a game screen 89 ms on the
+  GPU against 208 ms on the CPU, a desktop page 159 ms against 537 ms. rtr46's models in the same run: 128 / 259 ms and
+  357 / 804 ms. GPU memory after those reads: 1.9 GB, against 1.26 GB with rtr46's
+  ([lab benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)).
 
 ## Testing OCR
 

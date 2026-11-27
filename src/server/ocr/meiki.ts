@@ -5,13 +5,14 @@
 // box per character, which is exactly what the hover overlay needs.
 //
 // onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The models (LGPL-3.0)
-// live in models/meiki/: the repo and the packaged app ship them, and OcrManager.downloadMeikiModels (manager.ts) fetches them
-// from MEIKI_MODELS' addresses if they are missing.
+// live in models/meiki/: the repo and the packaged app ship smaller ones trained in the meikiocr lab
+// (https://github.com/seanmcbroom/meikiocr) with rtr46's as teachers. OcrManager.downloadMeikiModels (manager.ts) fetches
+// rtr46's originals from MEIKI_MODELS' addresses if files are missing; both kinds work.
 //
-// A read: the detector finds the text lines on the whole image (#detect), then the recognizer reads every line, in pieces of at
-// most MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. A detect.onnx with a
-// single output is a segmentation detector from the meikiocr lab instead (#detectSeg): it reads the screen at up to
-// SEG_MAX_SIDE with no limit on lines.
+// A read: the detector finds the text lines on the whole image, then the recognizer reads every line, in pieces of at most
+// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. The shipped detect.onnx
+// has a single output: a segmentation detector (#detectSeg) that reads the screen at up to SEG_MAX_SIDE with no limit on
+// lines. rtr46's original detector (#detect) reads it at 960x544 and returns at most 64 lines.
 //
 // Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
 // than it is wide is read as a column (layoutLines), and columns side by side are put in reading order, right to left.
@@ -29,7 +30,7 @@ import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
 const HF = 'https://huggingface.co/rtr46';
-/** The models: their file in models/meiki/, and where they are downloaded from when they are missing. */
+/** The models: their file in models/meiki/, and where rtr46's originals are downloaded from when one is missing. */
 export const MEIKI_MODELS = {
   detect: {
     file: 'detect.onnx',

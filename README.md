@@ -40,10 +40,10 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 | Server memory, idle, no dictionary       | about 70 MB                                     |
 | Server memory, idle, with Jitendex       | about 160 MB (330 MB at its peak while loading) |
 | Reading a 4-line screen, Windows' reader | about 35 ms                                     |
-| Reading a 4-line screen, MeikiOCR on CPU | about 240 ms                                    |
-| Reading a 60-line page, MeikiOCR         | about 0.47 s on GPU, 1.2 s on CPU               |
+| Reading a game screen, MeikiOCR          | about 210 ms on CPU, 90 ms on GPU               |
+| Reading a desktop page, MeikiOCR         | about 0.54 s on CPU, 0.16 s on GPU              |
 
-<sub>Measured on a Ryzen 5 1600 with a GTX 1070.</sub>
+<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each), vertical text on.</sub>
 
 ## Install
 
@@ -98,7 +98,7 @@ How it all fits together is in [docs/](docs/README.md); how to contribute is in 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
-- MeikiOCR models by rtr46, LGPL-3.0, run with ONNX Runtime (MIT).
+- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Hotaru's text reader is a port of its pipeline. The models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, LGPL-3.0 like theirs. They run with ONNX Runtime (MIT).
 - [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Hotaru reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
 - Microsoft WebView2 SDK, BSD 3-clause.

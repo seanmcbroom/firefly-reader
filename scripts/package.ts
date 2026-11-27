@@ -204,8 +204,9 @@ Hotaru Reader bundles these third-party components:
 - Node.js ${process.version} (app\\node.exe), MIT license, https://nodejs.org
 - ONNX Runtime (app\\node_modules\\onnxruntime-node), MIT license, https://onnxruntime.ai
 - Anthropic TypeScript SDK (app\\node_modules\\@anthropic-ai\\sdk), MIT license
-- MeikiOCR models (app\\models\\meiki), LGPL-3.0, https://github.com/rtr46/meikiocr
-  and https://huggingface.co/rtr46
+- MeikiOCR models (app\\models\\meiki), LGPL-3.0, trained in https://github.com/seanmcbroom/meikiocr
+  with rtr46's models (https://github.com/rtr46/meikiocr, https://huggingface.co/rtr46) as teachers
+- MeikiOCR's pipeline (ported in app\\src\\server\\ocr\\meiki.ts), Apache-2.0, https://github.com/rtr46/meikiocr
 - Noto Serif JP (app\\static\\fonts), SIL Open Font License 1.1, see app\\static\\fonts\\OFL.txt
 - Microsoft WebView2 SDK (Microsoft.Web.WebView2.*.dll, WebView2Loader.dll), BSD 3-clause license,
   https://www.nuget.org/packages/Microsoft.Web.WebView2
