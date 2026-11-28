@@ -75,7 +75,7 @@ const DEFAULTS: Config = {
   ocrEngine: 'windows',
   ocrDevice: 'cpu',
   ocrVertical: false,
-  ocrModels: 'games',
+  ocrModels: 'desktop',
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,

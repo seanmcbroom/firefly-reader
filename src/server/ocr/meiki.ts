@@ -534,7 +534,7 @@ export class MeikiOcr implements OcrEngine {
     modelDirs: Readonly<Record<OcrModels, string>>,
     device: OcrDevice = 'cpu',
     vertical = false,
-    models: OcrModels = 'games',
+    models: OcrModels = 'desktop',
   ) {
     this.#dirs = modelDirs;
     this.#device = device;

@@ -40,10 +40,10 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 | Server memory, idle, no dictionary       | about 70 MB                                     |
 | Server memory, idle, with Jitendex       | about 160 MB (330 MB at its peak while loading) |
 | Reading a 4-line screen, Windows' reader | about 35 ms                                     |
-| Reading a game screen, MeikiOCR          | about 260 ms on CPU, 130 ms on GPU              |
-| Reading a desktop page, MeikiOCR         | about 0.54 s on CPU, 0.16 s on GPU              |
+| Reading a game screen, MeikiOCR          | about 250 ms on CPU, 75 ms on GPU               |
+| Reading a desktop page, MeikiOCR         | about 0.58 s on CPU, 0.16 s on GPU              |
 
-<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots with its Games models and 5 desktop pages (14-54 lines each) with its Desktop pages models, vertical text on.</sub>
+<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each) with its Desktop pages models (the default), vertical text on.</sub>
 
 ## Install
 
@@ -77,7 +77,7 @@ Change them under **Hotkeys**.
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
-- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card. Its **Models** setting picks **Games** (the default) or **Desktop pages**, smaller models that read web pages, documents and small text better and faster but some game fonts worse.
+- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card. Its **Models** setting picks **Desktop pages** (the default): smaller, faster models that read web pages, documents, small text and most games well. Or it picks **Games**: rtr46's original models, still the best on clean game dialogue.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"

@@ -74,10 +74,10 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   with "not a valid Win32 application".
 - **Models** (LGPL-3.0, committed and packaged): two sets with the same file names, and Settings > Text reader > Models
   (`config.json` `ocrModels`) picks one. Only that one is loaded; switching frees the old set and loads the new one.
-  - **Games** (`games`, the default): rtr46's own, in `models/meiki/` (~44 MB). The detector takes 960×544 and finds at
+  - **Games** (`games`): rtr46's own, in `models/meiki/` (~44 MB). The detector takes 960×544 and finds at
     most 64 lines; `recognize.onnx` reads rows (960×32) and, for vertical text only, `recognize-vertical.onnx` reads
     columns (32×480). A missing file is downloaded from their Hugging Face repositories (`MEIKI_MODELS`).
-  - **Desktop pages** (`desktop`): smaller ones trained in the meikiocr lab
+  - **Desktop pages** (`desktop`, the default): smaller ones trained in the meikiocr lab
     ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers, in
     `models/meiki-desktop/` (~19 MB). The detector is a segmentation one (see "A segmentation detector" below), and
     `recognize-vertical.json` sets the vertical model's column crop. They come only with Hotaru: they can't be
