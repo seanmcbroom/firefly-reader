@@ -82,10 +82,12 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
     `models/meiki-desktop/` (~19 MB). The detector is a segmentation one (see "A segmentation detector" below), and
     `recognize-vertical.json` sets the vertical model's column crop. They come only with Hotaru: they can't be
     downloaded, so a missing file asks for a reinstall.
-  - Why two: on the lab's 20 hand-labelled screenshots
+  - Why two: on 23 pages of everyday browsing (Japanese Wikipedia, a prefecture's site, X, a dictionary site; the lab's
+    `real-desktop2`, [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#the-users-own-desktop-real-desktop2)),
+    page error rate is 0.145 with Games and 0.110 with Desktop pages. On the lab's 20 older hand-labelled screenshots
     ([benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)),
-    page error rate on desktop pages is 0.281 with Games and 0.182 with Desktop pages, and small text reads better too.
-    On game screens it's 0.141 against 0.177.
+    it's 0.281 against 0.181 on desktop pages, with small text reading better too, and 0.141 against 0.174 on game
+    screens.
   - The Desktop pages detector was fine-tuned with rtr46's models judging real game frames. It leaves HUD icons,
     counters, button glyphs and furigana alone, as theirs does, and is taught the Japanese lines they find that it
     missed.
@@ -97,6 +99,10 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
     89% of the lines (87% before), and 85% of its boxes are text (83%).
   - Desktop pages are unchanged (0.179 before), game screenshots 0.180 -> 0.177. Taiko no Tatsujin's stylized song
     lists read worse (0.689 -> 0.730).
+  - The horizontal reader was then fine-tuned on synthetic lines with Wikipedia-style citation marks (`[58]`, small and
+    raised), most of its symbol errors on desktop pages (`hrec-r7`). Everyday desktop pages 0.116 -> 0.110; in lines
+    with Japanese, 6.7% of characters wrong -> 5.7%. The other sets hold: game screenshots 0.177 -> 0.174, desktop pages
+    0.182 -> 0.181, held-out games 0.185 -> 0.186, Taiko 0.730.
   - `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
