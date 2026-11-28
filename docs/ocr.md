@@ -84,15 +84,19 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
     downloaded, so a missing file asks for a reinstall.
   - Why two: on the lab's 20 hand-labelled screenshots
     ([benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)),
-    page error rate on desktop pages is 0.281 with Games and 0.180 with Desktop pages, and small text reads better too.
-    On game screens it's 0.141 against 0.187, and the desktop set misreads some game fonts badly (Steins;Gate's
-    dialogue).
+    page error rate on desktop pages is 0.281 with Games and 0.182 with Desktop pages, and small text reads better too.
+    On game screens it's 0.141 against 0.177.
   - The Desktop pages detector was fine-tuned with rtr46's models judging real game frames. It leaves HUD icons,
     counters, button glyphs and furigana alone, as theirs does, and is taught the Japanese lines they find that it
     missed.
-  - On 55 frames of three games neither set was trained on, its page error rate fell from 0.267 to 0.246. It finds 90%
-    of the lines (87% before), and 86% of its boxes are text (83%). Desktop pages are unchanged (0.179 before).
-  - It reads Taiko no Tatsujin's stylized song lists worse (0.689 -> 0.745).
+  - The Desktop pages horizontal reader trained on 34 fonts instead of 12, so it copes with odd game fonts. A short
+    fine-tune followed on real game lines from five games plus other frames of Steins;Gate, whose broken-stroke
+    dialogue font it misread.
+  - Together, on 55 frames of three games: page error rate 0.267 -> 0.185 (FF, Zelda and Steins;Gate). Zelda and FF
+    were never trained on. The reader alone gets 94% of Steins;Gate's dialogue characters right (79% before). It finds
+    89% of the lines (87% before), and 85% of its boxes are text (83%).
+  - Desktop pages are unchanged (0.179 before), game screenshots 0.180 -> 0.177. Taiko no Tatsujin's stylized song
+    lists read worse (0.689 -> 0.730).
   - `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
