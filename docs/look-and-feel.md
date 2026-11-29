@@ -60,10 +60,11 @@ After touching any colour token, re-run a contrast audit for every theme: **AA**
 ## Name and mark
 
 - The app bar shows the name "Firefly Reader" in Noto Serif JP (`.brand`), no logo.
-- **The mark** (蛍, firefly): a firefly's amber glow settled on an open dictionary, lighting one line. It is used only for
-  the window, taskbar and tray icon, and the README's picture.
-  - `docs/images/mark.svg` is the drawing; `docs/images/mark-small.svg` the 16 and 24 px version (no text lines or sparkles,
-    which only blur at that size).
+- **The mark**: a red book with 蛍 (firefly) debossed on its cover. It is used only for the window, taskbar and tray icon,
+  and the README's picture.
+  - `docs/images/mark.svg` is the drawing; `docs/images/mark-small.svg` the 16 and 24 px version: no blurred shadow, sheen
+    or page lines (they only smudge at that size), edges on the 16 px grid, and a larger 蛍 drawn with a stroke so it holds
+    together.
   - `powershell -File scripts/make-icon.ps1 [preview.png]` renders both with headless Edge into `static/icon.ico` (16, 24, 32,
     48 and 256 px). Rerun it after changing either SVG.
   - The page's favicon (the taskbar icon of an `npm start` Edge window) is `/icon.ico?v=N` in `index.html`: **bump `N` when

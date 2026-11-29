@@ -1,20 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
-  <!-- The mark at 16 and 24 px (scripts/make-icon.ps1): the book and the firefly's light, without the text lines and sparkles that only blur at that size. mark.svg beside it is the full drawing. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- The mark at 16 and 24 px (scripts/make-icon.ps1): the book of mark.svg without its blurred shadow, sheen and page lines, which only smudge at that size. Its edges sit on the 16 px grid (16 units = 1 px), it fills more of the square, and 蛍 is larger, darker and drawn with a stroke so it holds together. -->
   <title>Firefly Reader</title>
-  <symbol id="mark" viewBox="0 0 64 64">
-    <path d="M0.5 15V58C11 55.6 24 56.4 32 61C40 56.4 53 55.6 63.5 58V15z" style="fill:rgba(58, 40, 30, .43)" transform="translate(2.2 2.2)"/>
-    <path d="M0.5 15V58C11 55.6 24 56.4 32 61C40 56.4 53 55.6 63.5 58V15z" style="fill:#c97a12;stroke:#3a281e" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M32 19.3C24 12.8 11 12.3 3 14.8V55.8C12 53.4 24 54.2 32 58.8z" style="fill:#fbf6ee;stroke:#3a281e" stroke-width="1.82" stroke-linejoin="round"/>
-    <path d="M32 19.3C40 12.8 53 12.3 61 14.8V55.8C52 53.4 40 54.2 32 58.8z" style="fill:#fbf6ee;stroke:#3a281e" stroke-width="1.82" stroke-linejoin="round"/>
-    <path d="M3 54.4C12 52 24 52.8 32 57.4" style="fill:none;stroke:#3a281e" stroke-width="1.17" opacity="0.6"/>
-    <path d="M61 54.4C52 52 40 52.8 32 57.4" style="fill:none;stroke:#3a281e" stroke-width="1.17" opacity="0.6"/>
-    <path d="M32 16.5C24 10 11 9.5 3 12V53C12 50.6 24 51.4 32 56z" style="fill:#fbf6ee;stroke:#3a281e" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M32 16.5C40 10 53 9.5 61 12V53C52 50.6 40 51.4 32 56z" style="fill:#fbf6ee;stroke:#3a281e" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M32 16.5V56" style="fill:none;stroke:#3a281e" stroke-width="1.3"/>
-    <path d="M34 33C41 30 51 29.5 58 30.5v5C51 34.5 41 35 34 38z" style="fill:#f6a92b"/>
-    <path d="M34 24a12 12 0 1 0 24 0a12 12 0 1 0 -24 0z" style="fill:#f6a92b" fill-opacity="0.4"/>
-    <path d="M39 24a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z" style="fill:#f6a92b;stroke:#3a281e" stroke-width="3"/>
-    <path d="M43 24a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z" style="fill:#ffe6b0"/>
-  </symbol>
-  <use href="#mark"/>
+  <defs>
+    <linearGradient id="cover" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#FF7C57"/>
+      <stop offset="1" stop-color="#EA5535"/>
+    </linearGradient>
+  </defs>
+  <!-- back board, then the page block showing under the cover -->
+  <rect x="16" y="16" width="208" height="224" rx="24" fill="#9A3220"/>
+  <rect x="32" y="176" width="192" height="48" rx="8" fill="#F3E2C6"/>
+  <!-- front cover and its hinge -->
+  <rect x="48" y="0" width="192" height="208" rx="24" fill="url(#cover)"/>
+  <rect x="48" y="12" width="16" height="184" fill="#B8432C" opacity="0.45"/>
+  <!-- 蛍 -->
+  <path transform="translate(66.6 158.9) scale(0.153 -0.153)" fill="#5A1A0E" stroke="#5A1A0E" stroke-width="35" stroke-linejoin="round" d="M181 828 171 821C209 779 250 711 256 654C340 587 421 763 181 828ZM411 846 400 841C428 795 458 726 458 667C538 591 636 759 411 846ZM658 152 652 142C688 121 720 90 745 58L549 50V221H713V178H728C758 178 805 195 806 202V390C826 394 841 403 847 411L749 485L703 435H549V527C572 531 580 540 581 553L456 564V435H304L208 475V155H221C257 155 297 174 297 183V221H456V46C300 40 171 36 99 35L139 -78C150 -76 161 -68 168 -56C428 -22 619 8 763 34C783 5 797 -24 805 -47C852 -129 937 -60 892 17C854 78 772 125 658 152ZM713 250H549V406H713ZM297 250V406H456V250ZM728 841C703 773 659 680 617 613H188C185 633 179 654 171 677H157C160 620 125 563 94 540C66 525 49 498 61 468C75 435 120 432 147 454C175 476 195 521 192 584H813C802 548 785 503 771 474L782 467C827 491 889 533 924 565C944 566 955 569 963 576L867 668L811 613H648C714 663 783 727 825 776C847 773 860 781 865 792Z"/>
 </svg>
