@@ -68,8 +68,8 @@ jobs:
         shell: bash
         run: |
           version="${TAG#v}"
-          zip="releases/Hotaru-$version-portable.zip"
-          setup="releases/Hotaru-$version-setup.exe"
+          zip="releases/Firefly-$version-portable.zip"
+          setup="releases/Firefly-$version-setup.exe"
           # A missing installer means Inno Setup was not found: do not publish half a release.
           [ -f "$zip" ] && [ -f "$setup" ] || { echo "missing $zip or $setup"; ls releases; exit 1; }
-          gh release create "$TAG" "$zip" "$setup" --title "Hotaru Reader $version" --generate-notes --verify-tag
+          gh release create "$TAG" "$zip" "$setup" --title "Firefly Reader $version" --generate-notes --verify-tag

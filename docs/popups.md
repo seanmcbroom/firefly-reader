@@ -105,7 +105,7 @@ aren't copied. The page's popup is ordinary HTML.
   falling back to Yu Mincho and Segoe UI.
 - Not drawn natively: furigana on example sentences, pictures.
 
-`HOTARU_DEBUG_MAXH=<px>` forces a short popup so scrolling can be tried.
+`FIREFLY_DEBUG_MAXH=<px>` forces a short popup so scrolling can be tried.
 
 ## Checking a change
 

@@ -71,7 +71,7 @@ export const appRoutes: Routes = {
     try {
       startup.set(enabled);
     } catch (e) {
-      throw new HttpError(400, errorMessage(e)); // a source checkout has no Hotaru.exe to start
+      throw new HttpError(400, errorMessage(e)); // a source checkout has no Firefly.exe to start
     }
     json(res, 200, startup.settings());
   },

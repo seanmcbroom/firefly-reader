@@ -79,7 +79,7 @@ export const DEFAULT_HOTKEYS: Hotkeys = {
 };
 
 /**
- * Start with Windows. `available` is false when Hotaru runs from a source checkout (there is no Hotaru.exe to start);
+ * Start with Windows. `available` is false when Firefly runs from a source checkout (there is no Firefly.exe to start);
  * `enabled` is whether Windows starts it at sign-in.
  */
 export interface StartupSettingsResponse {
@@ -500,7 +500,7 @@ export const DEFAULT_ANKI: AnkiConfig = {
   deck: '',
   model: '',
   fields: {},
-  tags: ['hotaru'],
+  tags: ['firefly'],
   allowDuplicates: false,
 };
 

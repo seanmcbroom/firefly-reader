@@ -48,7 +48,7 @@ sealed class AppWindow : Form
         this.url = url;
         origin = new Uri(url).GetLeftPart(UriPartial.Authority);
         stateFile = Path.Combine(data, "window.txt");
-        Text = "Hotaru Reader";
+        Text = "Firefly Reader";
         Icon = icon;
         BackColor = PageColor(data);
         MinimumSize = new Size(720, 480);
@@ -78,7 +78,7 @@ sealed class AppWindow : Form
         try { await view.EnsureCoreWebView2Async(); }
         catch (Exception ex)
         {
-            Launcher.ShowError("Hotaru could not open its window:\n" + ex.Message);
+            Launcher.ShowError("Firefly could not open its window:\n" + ex.Message);
             Close();
         }
     }

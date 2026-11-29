@@ -27,7 +27,7 @@ $imgs = foreach ($s in $sizes) {
     "<img src=""$uri"" width=""$s"" height=""$s"" style=""position:absolute;left:${x}px;top:0"">"
     $x += $s + 8
 }
-$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("hotaru-icon-" + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("firefly-icon-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null
 try {
     $html = Join-Path $tmp 'icon.html'

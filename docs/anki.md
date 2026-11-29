@@ -1,6 +1,6 @@
 # Anki cards
 
-`src/server/anki/`. Hotaru adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
+`src/server/anki/`. Firefly adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
 add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, so cards
 made by either look alike. Nothing runs until a **+** is clicked; every call to AnkiConnect times out after 8 s.
 
@@ -45,7 +45,7 @@ shows on the card.
 | `{glossary-first}` | only the first dictionary's rows |
 | `{sentence}` | the sentence with the word in `<b>` |
 | `{sentence-plain}` | the sentence without markup |
-| `{screenshot}` | `<img>` of the screenshot (`hotaru_<random>.jpg` in Anki's media) |
+| `{screenshot}` | `<img>` of the screenshot (`firefly_<random>.jpg` in Anki's media) |
 | `{dictionary}` | the dictionary's name (names, for a merged entry) |
 
 Everything is HTML-escaped.

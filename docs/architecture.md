@@ -1,13 +1,13 @@
 # Architecture
 
-Hotaru Reader is a popup dictionary for Japanese anywhere on a Windows screen. It reads the screen with OCR, looks the
+Firefly Reader is a popup dictionary for Japanese anywhere on a Windows screen. It reads the screen with OCR, looks the
 pointed-at word up in Yomitan dictionaries, and can add it to Anki. It is built to sit beside a 3D game: nothing runs while
 idle, and nothing heavy is loaded unless it is used.
 
 ## The processes
 
 ```
- Hotaru.exe  (tray launcher, C#: native/launcher)
+ Firefly.exe  (tray launcher, C#: native/launcher)
    │ starts, and stops by closing its stdin
    ▼
  node.exe src/server/main.ts   ── HTTP on 127.0.0.1:7272 ──  the page (static/ + dist/), in the app window (WebView2)
@@ -41,7 +41,7 @@ idle, and nothing heavy is loaded unless it is used.
    in `dict/` one after another, in the saved order), `LookupStore`, `Anki`, `ApiKeyStore`, `Startup`, `Overlay`.
 3. Wires what the services report to the event stream: the OCR state (`ocr`), the dictionaries (`dict`), each counted
    lookup (`lookup`). The dictionary order is saved through `saveConfig`.
-4. Starts the HTTP server with every feature's route table. When it listens it prints `Hotaru running at <url>` (the tray
+4. Starts the HTTP server with every feature's route table. When it listens it prints `Firefly running at <url>` (the tray
    launcher waits for that line), starts the overlay helper if the launcher started it (`--managed`: there may be no window
    to ask for it), and opens an Edge `--app` window unless `openBrowser` is off or `--no-browser` is given.
 
@@ -53,7 +53,7 @@ stdin closes) and the OCR engines.
 ### Desktop mode: hold to read
 
 1. The helper registered the hold key (Alt+E) with `RegisterHotKey`. On the press it captures the screen under the cursor
-   (or a strip, Settings > Hold to read > Area), writes it as raw 8-bit gray to `%TEMP%\hotaru-<pid>-<seq>.gray`, and sends
+   (or a strip, Settings > Hold to read > Area), writes it as raw 8-bit gray to `%TEMP%\firefly-<pid>-<seq>.gray`, and sends
    `{type:"ocr", raw, w, h, seq}`. A game that captures the mouse loses focus to an invisible window meanwhile (free cursor).
 2. The server reads and deletes the frame, runs the OCR engine on it (cancelled if the key goes up first: `ocrCancel`), and
    answers `{type:"boxes", seq, lines}`: one box per character.
@@ -142,7 +142,7 @@ docs/              these pages and the README's images (not packaged)
 
 ## The data folder
 
-`--data` (the packaged app passes `%APPDATA%\Hotaru`; a checkout uses the repo root) holds:
+`--data` (the packaged app passes `%APPDATA%\Firefly`; a checkout uses the repo root) holds:
 
 | Path | What |
 | --- | --- |
@@ -150,7 +150,7 @@ docs/              these pages and the README's images (not packaged)
 | `data/lookups.json` | the lookup history |
 | `data/anthropic-key` | the Claude API key saved from Settings (never in config.json) |
 | `dict/*.zip` | installed dictionaries; `dict/.cache/<name>/` their caches |
-| `logs/hotaru.log`, `window.txt`, `webview/` | the packaged app only: the server's log, the window's position, WebView2's profile |
+| `logs/firefly.log`, `window.txt`, `webview/` | the packaged app only: the server's log, the window's position, WebView2's profile |
 
 ## What "lightweight" means here
 

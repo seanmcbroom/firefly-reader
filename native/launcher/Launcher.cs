@@ -1,13 +1,13 @@
-// Hotaru.exe: the packaged app's tray launcher. Runs the Node server (app\node.exe app\src\server\main.ts) without a
-// console, logs its output to <data>\logs\hotaru.log, opens the app window once the server is listening, and keeps a
+// Firefly.exe: the packaged app's tray launcher. Runs the Node server (app\node.exe app\src\server\main.ts) without a
+// console, logs its output to <data>\logs\firefly.log, opens the app window once the server is listening, and keeps a
 // tray icon (Open / data folder / log / Quit). Quitting closes the server's stdin, which it treats as "shut down".
 // The window is its own (AppWindow.cs: WebView2, no Windows title bar); without the WebView2 runtime it is an Edge app
 // window (msedge --app) instead.
 //
-//   Hotaru.exe                  start (or, if already running, open the window)
-//   Hotaru.exe --background     start without opening the window (Start with Windows)
-//   Hotaru.exe --quit           ask a running instance to quit, and wait (up to 10 s) until it has
-//   --data <dir>                   user data folder (default %APPDATA%\Hotaru)
+//   Firefly.exe                 start (or, if already running, open the window)
+//   Firefly.exe --background    start without opening the window (Start with Windows)
+//   Firefly.exe --quit          ask a running instance to quit, and wait (up to 10 s) until it has
+//   --data <dir>                user data folder (default %APPDATA%\Firefly)
 //
 // C# 5 only (.NET Framework csc.exe): no string interpolation, ?. or expression-bodied members.
 // Event driven: no timers or polling while running.
@@ -25,10 +25,10 @@ using Microsoft.Win32;
 static class Launcher
 {
     // One instance at a time (same port, same data folder). The installer runs "--quit" before it upgrades or uninstalls
-    // (see installer/hotaru.iss).
-    public const string MutexName = "HotaruApp";
-    public const string QuitEventName = "HotaruQuit";
-    public const string OpenEventName = "HotaruOpen";
+    // (see installer/firefly.iss).
+    public const string MutexName = "FireflyApp";
+    public const string QuitEventName = "FireflyQuit";
+    public const string OpenEventName = "FireflyOpen";
 
     [STAThread]
     static int Main(string[] args)
@@ -69,10 +69,10 @@ static class Launcher
         return 0;
     }
 
-    /// <summary>%APPDATA%\Hotaru.</summary>
+    /// <summary>%APPDATA%\Firefly.</summary>
     static string DefaultDataFolder()
     {
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Hotaru");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Firefly");
     }
 
     /// <summary>Open a file, folder or link the way Explorer would; nothing happens when it can't be.</summary>
@@ -84,7 +84,7 @@ static class Launcher
 
     public static void ShowError(string text)
     {
-        MessageBox.Show(text, "Hotaru Reader", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(text, "Firefly Reader", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     static bool Signal(string name)
@@ -113,7 +113,7 @@ static class Launcher
 
 class TrayApp : ApplicationContext
 {
-    const string ReadyPrefix = "Hotaru running at ";
+    const string ReadyPrefix = "Firefly running at ";
     const int TailLines = 20;
 
     readonly string data;
@@ -139,7 +139,7 @@ class TrayApp : ApplicationContext
         openWhenReady = openWindow;
         appDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
         logDir = Path.Combine(data, "logs");
-        logFile = Path.Combine(logDir, "hotaru.log");
+        logFile = Path.Combine(logDir, "firefly.log");
         ui = new Control();
         var unused = ui.Handle; // force handle creation now, on this thread
         quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Launcher.QuitEventName);
@@ -156,7 +156,7 @@ class TrayApp : ApplicationContext
         string main = Path.Combine(appDir, "src", "server", "main.ts");
         if (!File.Exists(nodeExe) || !File.Exists(main))
         {
-            Launcher.ShowError("Hotaru's app files are missing:\n" + appDir + "\n\nReinstall Hotaru or unzip it again.");
+            Launcher.ShowError("Firefly's app files are missing:\n" + appDir + "\n\nReinstall Firefly or unzip it again.");
             return false;
         }
         OpenLog();
@@ -183,7 +183,7 @@ class TrayApp : ApplicationContext
         }
         catch (Exception e)
         {
-            Launcher.ShowError("Could not start Hotaru's server:\n" + e.Message);
+            Launcher.ShowError("Could not start Firefly's server:\n" + e.Message);
             return false;
         }
         node.BeginOutputReadLine();
@@ -195,23 +195,23 @@ class TrayApp : ApplicationContext
     void ShowTray()
     {
         var menu = new ContextMenuStrip();
-        var open = menu.Items.Add("Open Hotaru", null, delegate { OpenWindow(); });
+        var open = menu.Items.Add("Open Firefly", null, delegate { OpenWindow(); });
         var bold = new Font(open.Font, FontStyle.Bold);
         open.Font = bold;
         menu.Disposed += delegate { bold.Dispose(); };
         menu.Items.Add("Open data folder", null, delegate { Launcher.Shell(data); });
         menu.Items.Add("Open log", null, delegate { Launcher.Shell(logFile); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Quit Hotaru", null, delegate { Quit(); });
+        menu.Items.Add("Quit Firefly", null, delegate { Quit(); });
 
-        tray = new NotifyIcon { Icon = LoadIcon(SystemInformation.SmallIconSize), Text = "Hotaru", ContextMenuStrip = menu };
+        tray = new NotifyIcon { Icon = LoadIcon(SystemInformation.SmallIconSize), Text = "Firefly", ContextMenuStrip = menu };
         tray.MouseClick += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenWindow(); };
         tray.Visible = true;
     }
 
     static Icon LoadIcon(Size size)
     {
-        Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Hotaru.icon.ico");
+        Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Firefly.icon.ico");
         if (s != null) using (s) return new Icon(s, size);
         return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     }
@@ -237,18 +237,18 @@ class TrayApp : ApplicationContext
     void OnReady(string address)
     {
         url = address;
-        if (tray != null) tray.Text = "Hotaru (" + url.Replace("http://", "") + ")";
+        if (tray != null) tray.Text = "Firefly (" + url.Replace("http://", "") + ")";
         if (openWhenReady) OpenWindow();
         ShowFirstRunTip();
     }
 
-    /// <summary>The first time, say that closing the window leaves Hotaru running here.</summary>
+    /// <summary>The first time, say that closing the window leaves Firefly running here.</summary>
     void ShowFirstRunTip()
     {
         string marker = Path.Combine(logDir, "tray-tip-shown");
         if (File.Exists(marker) || tray == null) return;
         try { File.WriteAllText(marker, ""); } catch (IOException) { }
-        tray.ShowBalloonTip(8000, "Hotaru is running",
+        tray.ShowBalloonTip(8000, "Firefly is running",
             "It stays here in the tray when you close its window, so the hotkeys keep working. Right-click to quit.", ToolTipIcon.None);
     }
 
@@ -286,7 +286,7 @@ class TrayApp : ApplicationContext
             lock (logLock) lines = string.Join("\n", tail.ToArray());
             int code = 0;
             try { code = node.ExitCode; } catch (InvalidOperationException) { }
-            Launcher.ShowError("Hotaru stopped (exit code " + code + ").\n\n" + lines + "\n\nThe full log is in " + logFile);
+            Launcher.ShowError("Firefly stopped (exit code " + code + ").\n\n" + lines + "\n\nThe full log is in " + logFile);
             ExitThread();
         });
     }
@@ -328,7 +328,7 @@ class TrayApp : ApplicationContext
         try
         {
             Directory.CreateDirectory(logDir);
-            string previous = Path.Combine(logDir, "hotaru.1.log");
+            string previous = Path.Combine(logDir, "firefly.1.log");
             if (File.Exists(logFile))
             {
                 if (File.Exists(previous)) File.Delete(previous);

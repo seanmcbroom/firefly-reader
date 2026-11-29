@@ -22,13 +22,13 @@ Keep `npm run typecheck` and `npm run lint` clean.
 
 ## A scratch server
 
-**A running Hotaru holds port 7272 and serves its own (maybe stale) code**, the installed app too; its overlay helper holds
+**A running Firefly holds port 7272 and serves its own (maybe stale) code**, the installed app too; its overlay helper holds
 the global hotkeys. Check with `Get-NetTCPConnection -LocalPort 7272`. Test on another port with scratch data:
 
 ```powershell
-mkdir $env:TEMP\hotaru-scratch
-'{ "port": 7373, "openBrowser": false }' | Set-Content $env:TEMP\hotaru-scratch\config.json
-node src/server/main.ts --data $env:TEMP\hotaru-scratch --no-browser
+mkdir $env:TEMP\firefly-scratch
+'{ "port": 7373, "openBrowser": false }' | Set-Content $env:TEMP\firefly-scratch\config.json
+node src/server/main.ts --data $env:TEMP\firefly-scratch --no-browser
 ```
 
 Then hit the routes with `curl` ([http-api.md](http-api.md)). Compiling the page first (`npm run build`) matters for page
@@ -45,7 +45,7 @@ Headless Edge:
 - `--remote-debugging-port=<n>` to drive it over the Chrome DevTools Protocol from a small Node script: screenshots
   (`Page.captureScreenshot`), key presses (`Input.dispatchKeyEvent`), hovering (`Input.dispatchMouseEvent`), reading state
   (`Runtime.evaluate`).
-- **The page asks for the overlay helper** on load (Desktop mode), which would fight a running Hotaru for the hotkeys:
+- **The page asks for the overlay helper** on load (Desktop mode), which would fight a running Firefly for the hotkeys:
   intercept `POST /api/overlay` with CDP `Fetch.enable` and fail the `{"enabled":true}` request.
 - A fake capture card: `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream
   --use-file-for-fake-video-capture=<file.y4m or .mjpeg>` with a picture of Japanese text, then choose it as the source, mark
@@ -88,10 +88,10 @@ run, and diff the logged requests ([anki.md](anki.md)).
 
 - Its messages without a mouse: spawn the exe from a small Node script, write settings and stale answers to its stdin, close
   stdin, and check it exits with 0 and logs nothing unexpected.
-- Live (the hold key over real apps, the desktop key, the free cursor in a game, nested popups): quit any running Hotaru
+- Live (the hold key over real apps, the desktop key, the free cursor in a game, nested popups): quit any running Firefly
   first (it holds the hotkeys), then try Desktop mode **in every theme**. This needs a person at the keyboard.
-- `HOTARU_DEBUG_CAPTURE=1` keeps the overlay's windows visible to screen capture (so screenshots show them).
-  `HOTARU_DEBUG_MAXH=<px>` caps the popup's height so scrolling can be tried.
+- `FIREFLY_DEBUG_CAPTURE=1` keeps the overlay's windows visible to screen capture (so screenshots show them).
+  `FIREFLY_DEBUG_MAXH=<px>` caps the popup's height so scrolling can be tried.
 
 ### The native popup alone
 
@@ -109,7 +109,7 @@ each sample in every theme before and after a change and compare the PNGs pixel 
 
 ## The launcher and app window
 
-- `npm run package` compiles the launcher. The packaged `Hotaru.exe` can't run beside an installed copy (the `HotaruApp`
+- `npm run package` compiles the launcher. The packaged `Firefly.exe` can't run beside an installed copy (the `FireflyApp`
   mutex): quit the installed one first.
 - The window alone: compile `native/launcher/AppWindow.cs` and `native/overlay/Theme.cs` with a tiny `Main` (and a stub
   `Launcher` class with `ShowError` and `Shell`) against the SDK DLLs in `native/launcher/webview2/`. Setting

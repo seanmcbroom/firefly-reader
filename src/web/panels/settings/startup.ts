@@ -1,4 +1,4 @@
-// Settings > Startup: start with Windows (only the installed or portable Hotaru.exe can be started by Windows).
+// Settings > Startup: start with Windows (only the installed or portable Firefly.exe can be started by Windows).
 import type {
   StartupRequest,
   StartupSettingsResponse,

@@ -1,4 +1,4 @@
-# Hotaru Reader: how it works
+# Firefly Reader: how it works
 
 These pages explain the code: what each part does, how the parts talk, and the rules that keep them in step. They are written
 for whoever changes the code next, people or Claude. Start with **architecture.md**, then read the page for the part you are

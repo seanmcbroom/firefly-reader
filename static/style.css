@@ -1,4 +1,4 @@
-/* Hotaru Reader: a study desk. Paper and ink, a red pen for marks, a highlighter for the word you are on.
+/* Firefly Reader: a study desk. Paper and ink, a red pen for marks, a highlighter for the word you are on.
    Noto Serif JP for headings and Japanese text. Square-ish (2px) corners, hairline ink borders, no blurred shadows.
    Every colour is a token, one set per theme: Light (the default and Auto's light side), Cocoa, Dark and Hanami. The native
    popup's palettes (native/overlay/Theme.cs) mirror them. The dark set is written twice (explicit and for Auto under

@@ -134,11 +134,11 @@ export class OcrSection {
     const setup = needsSetup(s);
     this.#meiki.hidden = !setup;
     this.#meikiText.textContent = !m.runtime
-      ? 'MeikiOCR\'s runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout, then restart.'
+      ? 'MeikiOCR\'s runtime (onnxruntime-node) is missing. Reinstall Firefly, or run "npm install" in a source checkout, then restart.'
       : s.models === 'games'
         ? `MeikiOCR needs its models, about ${s.vertical ? 44 : 31} MB.`
-        : "MeikiOCR's desktop models are missing. Reinstall Hotaru, or set Models to Games.";
-    // The desktop set comes only with Hotaru: missing, it can't be downloaded.
+        : "MeikiOCR's desktop models are missing. Reinstall Firefly, or set Models to Games.";
+    // The desktop set comes only with Firefly: missing, it can't be downloaded.
     this.#download.hidden = s.models !== 'games';
     this.#download.disabled = !m.runtime || m.downloading;
     this.#progress.textContent = m.error ?? (m.downloading ? `${m.pct}%` : '');

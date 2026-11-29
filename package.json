@@ -1,5 +1,5 @@
 {
-  "name": "hotaru",
+  "name": "firefly-reader",
   "version": "0.5.13",
   "description": "Lightweight OCR, popup dictionary and Anki mining for reading Japanese anywhere on your screen",
   "private": true,

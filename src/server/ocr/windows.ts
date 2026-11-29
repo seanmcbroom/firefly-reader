@@ -124,7 +124,7 @@ export class WindowsOcr implements OcrEngine {
         if (this.#quickExits >= MAX_QUICK_EXITS)
           return this.#set(
             false,
-            'The Windows OCR worker keeps stopping. Restart Hotaru, or use MeikiOCR (Settings > Text reader).',
+            'The Windows OCR worker keeps stopping. Restart Firefly, or use MeikiOCR (Settings > Text reader).',
           );
         console.error(`[ocr] worker exited (${code}), restarting`);
         this.#set(false, null);

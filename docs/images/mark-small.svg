@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">
   <!-- The mark at 16 and 24 px (scripts/make-icon.ps1): the book and the firefly's light, without the text lines and sparkles that only blur at that size. mark.svg beside it is the full drawing. -->
-  <title>Hotaru Reader</title>
+  <title>Firefly Reader</title>
   <symbol id="mark" viewBox="0 0 64 64">
     <path d="M0.5 15V58C11 55.6 24 56.4 32 61C40 56.4 53 55.6 63.5 58V15z" style="fill:rgba(58, 40, 30, .43)" transform="translate(2.2 2.2)"/>
     <path d="M0.5 15V58C11 55.6 24 56.4 32 61C40 56.4 53 55.6 63.5 58V15z" style="fill:#c97a12;stroke:#3a281e" stroke-width="2.6" stroke-linejoin="round"/>

@@ -26,7 +26,7 @@ import { overlayRoutes } from './overlay/routes.ts';
 import { Startup } from './startup.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
-// checkout; the packaged launcher passes --data %APPDATA%\Hotaru.
+// checkout; the packaged launcher passes --data %APPDATA%\Firefly.
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const dataArg = process.argv.indexOf('--data');
 const DATA =
@@ -116,7 +116,7 @@ const server = createServer(
 server.on('error', (e: NodeJS.ErrnoException) => {
   console.error(
     e.code === 'EADDRINUSE'
-      ? `Port ${config.port} is in use. Is Hotaru already running?`
+      ? `Port ${config.port} is in use. Is Firefly already running?`
       : e,
   );
   shutdown(1);
@@ -125,7 +125,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 server.listen(config.port, '127.0.0.1', () => {
   const appUrl = `http://localhost:${config.port}`;
   // The tray launcher waits for this exact line before it opens the window (TrayApp.ReadyPrefix in native/launcher).
-  console.log(`Hotaru running at ${appUrl}`);
+  console.log(`Firefly running at ${appUrl}`);
   // Started by the tray launcher (maybe --background, so no window): the page would normally start the overlay,
   // but without a window nothing would, and the hotkeys and popups would stay dead.
   if (MANAGED) {

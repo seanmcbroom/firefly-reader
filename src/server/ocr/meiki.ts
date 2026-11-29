@@ -290,7 +290,7 @@ function loadRuntime(): OrtModule {
     throw new Error(
       meikiRuntimeInstalled()
         ? `Could not load the MeikiOCR runtime: ${shortError(e)}`
-        : 'The MeikiOCR runtime (onnxruntime-node) is missing. Reinstall Hotaru, or run "npm install" in a source checkout.',
+        : 'The MeikiOCR runtime (onnxruntime-node) is missing. Reinstall Firefly, or run "npm install" in a source checkout.',
       { cause: e },
     );
   }
@@ -594,7 +594,7 @@ export class MeikiOcr implements OcrEngine {
         false,
         this.#models === 'games'
           ? 'MeikiOCR models are not downloaded yet (Settings > Text reader).'
-          : "MeikiOCR's desktop models are missing from models/meiki-desktop/. Reinstall Hotaru, or set Models to Games.",
+          : "MeikiOCR's desktop models are missing from models/meiki-desktop/. Reinstall Firefly, or set Models to Games.",
       );
     this.#set(false, null);
     this.#use(this.#load(this.#device));

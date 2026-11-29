@@ -9,7 +9,7 @@ reads to the one chosen in Settings > Text reader (`config.json` `ocrEngine`), s
   for Auto-read, where speed matters more; never past the engine's `maxDim`), and sent as a PNG body to `POST /api/ocr`
   (`src/web/app/reader.ts`, `capture/capture.ts`).
 - **Desktop mode** (the helper): the screen under the cursor (or a `readHeight` strip) is written as raw 8-bit gray to
-  `%TEMP%\hotaru-<pid>-<seq>.gray` and announced with `{type:"ocr", raw, w, h, seq}`. `overlay.ts` reads it (only files named
+  `%TEMP%\firefly-<pid>-<seq>.gray` and announced with `{type:"ocr", raw, w, h, seq}`. `overlay.ts` reads it (only files named
   like that, then deletes it) into a `Raster` (`image.ts` `grayRaster`): a quarter of the bytes of a colour frame.
 
 `image.ts` has no dependencies: `decodePng` (8-bit RGB/RGBA, through the built-in zlib) for MeikiOCR, and `encodeGrayBmp`,
@@ -80,7 +80,7 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   - **Desktop pages** (`desktop`, the default): smaller ones trained in the meikiocr lab
     ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers, in
     `models/meiki-desktop/` (~19 MB). The detector is a segmentation one (see "A segmentation detector" below), and
-    `recognize-vertical.json` sets the vertical model's column crop. They come only with Hotaru: they can't be
+    `recognize-vertical.json` sets the vertical model's column crop. They come only with Firefly: they can't be
     downloaded, so a missing file asks for a reinstall.
   - Why two: on 23 pages of everyday browsing (Japanese Wikipedia, a prefecture's site, X, a dictionary site; the lab's
     `real-desktop2`, [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#the-users-own-desktop-real-desktop2)),

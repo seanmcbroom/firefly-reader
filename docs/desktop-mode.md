@@ -17,7 +17,7 @@ capture the screen or draw over other programs, so a small native helper does: `
 - It runs through `spawnJsonLines` ([server.md](server.md#files-and-child-processes)). Right after starting, the server sends
   every setting (`update(...SETTINGS)`); later, each route that changes one sends just that one (`overlay.update('theme')`).
 - `stop()` closes the helper's stdin (it exits when stdin closes) and kills it 500 ms later if it hasn't.
-- Only one helper can hold the global hotkeys: a second Hotaru (or a test server) that starts one gets "could not register
+- Only one helper can hold the global hotkeys: a second Firefly (or a test server) that starts one gets "could not register
   hotkey … (already in use?)" in its log.
 
 ## The protocol
@@ -70,7 +70,7 @@ to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#settin
    popup's text instead (nested lookups, [popups.md](popups.md#nested-lookups)). Otherwise the hover layer is cleared, popups
    are hidden, and `DoOcr` captures the screen under the cursor (24-bit `CopyFromScreen` of that monitor), keeps it as the
    card screenshot, converts the read area (the whole screen, or a `readHeight` strip centred on the cursor) to 8-bit gray,
-   writes `%TEMP%\hotaru-<pid>-<seq>.gray` and sends `ocr`. Only then does the free cursor engage (it would cover the
+   writes `%TEMP%\firefly-<pid>-<seq>.gray` and sends `ocr`. Only then does the free cursor engage (it would cover the
    capture).
 2. **While held**: `RegisterHotKey` reports only presses, so `holdTimer` polls `GetAsyncKeyState` every 30 ms for the
    release, **only while held**. When `boxes` arrive, `TextLayer` (a click-through, per-pixel-alpha topmost window) gets a box
@@ -85,7 +85,7 @@ to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#settin
    The free cursor is released unless a popup is up (its buttons must stay clickable).
 
 Frames the server never picked up are deleted at the helper's start (`CleanReadFiles`: older than a minute). The server reads
-only files named like `hotaru-<pid>-<seq>.gray` with an absolute path.
+only files named like `firefly-<pid>-<seq>.gray` with an absolute path.
 
 ## The desktop hold key (`Program.Keys.cs`)
 
@@ -97,7 +97,7 @@ A second hold key for desktop apps, held on its own like Yomitan's Shift (`confi
 - It reads only after being held **alone for 180 ms** (`desktopTimer`): any other key going down first is typing.
 - It does nothing when the foreground window looks like a game: the cursor is hidden or clipped (`CursorCaptured`), or a
   window covers its whole screen without being maximised or having a title bar (`Fullscreen`; the desktop itself doesn't
-  count). Nor in a program listed in `desktopKeyIgnore`, nor in Hotaru's own window (title "Hotaru Reader": the page handles
+  count). Nor in a program listed in `desktopKeyIgnore`, nor in Firefly's own window (title "Firefly Reader": the page handles
   the key itself there, as its hold key).
 - It never engages the free cursor. Over a popup it always works (scanning the popup).
 
@@ -136,7 +136,7 @@ Everything else is event driven. The timers, all idle unless something is happen
 
 `LayeredForm` asks for `WDA_EXCLUDEFROMCAPTURE` so the overlay needn't be hidden before a capture. On some systems (this
 development machine) the call fails with error 8; then the helper hides its windows before each capture
-(`HideForCapture`). Nothing depends on it working. `HOTARU_DEBUG_CAPTURE=1` keeps the overlay visible to screenshots, for
+(`HideForCapture`). Nothing depends on it working. `FIREFLY_DEBUG_CAPTURE=1` keeps the overlay visible to screenshots, for
 testing.
 
 ## C# 5 only
@@ -172,7 +172,7 @@ checks and `delegate` lambdas where the code already does.
 
 ## Testing
 
-Live Desktop mode needs a real mouse and keyboard and the global hotkeys, which a running Hotaru already holds: quit it
+Live Desktop mode needs a real mouse and keyboard and the global hotkeys, which a running Firefly already holds: quit it
 first. Without that, compile the helper (delete `bin/overlay.exe`, or run `csc` yourself from PowerShell: Git Bash mangles
 its paths), feed it messages on stdin from a small Node script, and render popups to PNGs with the popup-only harness
 ([development.md](development.md#the-native-popup-alone)).

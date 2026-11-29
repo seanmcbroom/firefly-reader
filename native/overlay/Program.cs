@@ -1,4 +1,4 @@
-// Hotaru's Desktop mode helper (compiled with the .NET Framework csc.exe that ships with Windows; C# 5). docs/desktop-mode.md
+// Firefly's Desktop mode helper (compiled with the .NET Framework csc.exe that ships with Windows; C# 5). docs/desktop-mode.md
 // explains it in full.
 //
 // Hold the hold key: the screen under the cursor is read, and a transparent, click-through, always-on-top window (TextLayer)

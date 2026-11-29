@@ -1,6 +1,6 @@
 # Dictionaries
 
-`src/server/dictionary/`. Hotaru reads [Yomitan](https://github.com/yomidevs/yomitan) dictionary zips. None is bundled:
+`src/server/dictionary/`. Firefly reads [Yomitan](https://github.com/yomidevs/yomitan) dictionary zips. None is bundled:
 Jitendex (CC BY-SA 4.0) is offered for download on first run. Each zip is converted once into an on-disk cache, and only a
 small index stays in memory.
 

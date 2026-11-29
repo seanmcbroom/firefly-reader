@@ -10,7 +10,7 @@ static partial class Program
 {
     // The key is watched (RawKeys), not registered, so it still types everywhere. It reads only once it has been held alone for
     // DesktopDelay ms: Shift+A is typing. It does nothing in games, where it usually has a job of its own (a locked or hidden
-    // cursor, a fullscreen window), in the programs listed in Settings, and in Hotaru's own window (the page handles it there).
+    // cursor, a fullscreen window), in the programs listed in Settings, and in Firefly's own window (the page handles it there).
     // Over a popup it always works: it looks the popup's text up (nested lookups).
     const int DesktopDelay = 180;
     static RawKeys keys;
@@ -53,12 +53,12 @@ static partial class Program
         if (popups.Covers(Cursor.Position) || DesktopKeyApplies()) BeginHold(desktopVk);
     }
 
-    /// <summary>Should the desktop key read in the window that has the focus? Not in a game, a listed program, or Hotaru's own window.</summary>
+    /// <summary>Should the desktop key read in the window that has the focus? Not in a game, a listed program, or Firefly's own window.</summary>
     static bool DesktopKeyApplies()
     {
         IntPtr fg = Native.GetForegroundWindow();
         if (fg == IntPtr.Zero) return true;
-        if (WindowText(fg) == "Hotaru Reader") return false; // the app's window (WebView2 or Edge): its page takes the key itself
+        if (WindowText(fg) == "Firefly Reader") return false; // the app's window (WebView2 or Edge): its page takes the key itself
         string program = ProgramOf(fg);
         if (program.Length > 0 && desktopIgnore.Contains(program + ".exe")) return false;
         if (CursorCaptured()) return false; // a game has the mouse

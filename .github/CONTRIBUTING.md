@@ -1,4 +1,4 @@
-# Contributing to Hotaru Reader
+# Contributing to Firefly Reader
 
 Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 
@@ -49,7 +49,7 @@ missed:
 - UI uses the design tokens, never hard-coded colours or radii. Anything visible in both popups changes in
   `static/style.css` and `native/overlay/Theme.cs` together.
 - Settings: one row per control with a short label; a longer explanation goes in a "?" mark.
-- The name: **Hotaru Reader** in titles, **Hotaru** in running text and behind the scenes.
+- The name: **Firefly Reader** in titles, **Firefly** in running text and behind the scenes.
 - Third-party code, fonts or models go in the Credits sheet and in `NOTICES.txt` (`scripts/package.ts`).
 - Update the matching page in `docs/` when you change behaviour it describes.
 

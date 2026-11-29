@@ -137,7 +137,7 @@ export class OcrManager implements OcrEngine {
 
   /**
    * Download rtr46's MeikiOCR models (the games set) into models/meiki/, reporting percent done. Safe to call again after a
-   * failure. The desktop set comes only with Hotaru.
+   * failure. The desktop set comes only with Firefly.
    */
   async downloadMeikiModels(
     onProgress: (p: ModelDownload) => void,
@@ -151,7 +151,7 @@ export class OcrManager implements OcrEngine {
     try {
       if (this.#meiki.models !== 'games')
         throw new Error(
-          "The desktop models come with Hotaru and can't be downloaded: reinstall Hotaru, or set Models to Games.",
+          "The desktop models come with Firefly and can't be downloaded: reinstall Firefly, or set Models to Games.",
         );
       const dir = this.#meiki.modelDir;
       // Only the missing ones (a download is renamed into place only when complete, so a file that is there is whole).

@@ -5,7 +5,7 @@ read the page for the part you are changing before you change it.
 
 ## What this is
 
-Hotaru Reader (蛍 *hotaru*, "firefly"; **Hotaru** for short) is a deliberately minimal alternative to GameSentenceMiner for
+Firefly Reader (蛍; **Firefly** for short) is a deliberately minimal alternative to GameSentenceMiner for
 reading Japanese anywhere on screen, games first: OCR (the Windows desktop or a capture card), a hover popup dictionary
 (Yomitan zips; Jitendex downloaded on first run), Anki mining and Claude scene descriptions. Windows only.
 **Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
@@ -57,8 +57,8 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 - The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` in `index.html`, and
   never put `--` inside an SVG comment. Rerun `scripts/make-popup-fonts.py` if the Noto woff2 changes.
 - Third-party code, fonts or models go in the Credits sheet (`static/index.html`) and `scripts/package.ts`'s NOTICES.txt.
-- The name: **Hotaru Reader** in titles (window, `<title>`, installer, Start menu, About, releases); **Hotaru** in running text
-  and behind the scenes (`Hotaru.exe`, `%APPDATA%\Hotaru`, the Run value, logs, temp files, the default Anki tag).
+- The name: **Firefly Reader** in titles (window, `<title>`, installer, Start menu, About, releases); **Firefly** in running text
+  and behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files, the default Anki tag).
 - Settings UI: one `.row` per control with a short label; longer explanations in a `?` mark (`class="tip" data-tip`); a
   section's state is the chip in its heading, its `.note` shows only when something needs doing.
 
@@ -66,7 +66,7 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 
 Recipes in [docs/development.md](docs/development.md).
 
-1. A running Hotaru holds port 7272 and serves its own code (the installed app does too), and its helper holds the global
+1. A running Firefly holds port 7272 and serves its own code (the installed app does too), and its helper holds the global
    hotkeys. Test on another port with scratch data (`--data <dir>` with a `config.json` setting `port`).
 2. Start it with `--no-browser`, hit routes with curl, drive the page with headless Edge over CDP, and fail its
    `POST /api/overlay` (CDP `Fetch`) so it doesn't start a second helper.

@@ -313,7 +313,7 @@ export class Anki {
 
   async add(card: AnkiCardRequest): Promise<number> {
     const shot = card.image
-      ? `hotaru_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
+      ? `firefly_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`
       : null;
     const media: GlossaryMedia = new Map();
     const { note, used } = this.#note(card, shot, media);

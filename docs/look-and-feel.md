@@ -59,7 +59,7 @@ After touching any colour token, re-run a contrast audit for every theme: **AA**
 
 ## Name and mark
 
-- The app bar shows the name "Hotaru Reader" in Noto Serif JP (`.brand`), no logo.
+- The app bar shows the name "Firefly Reader" in Noto Serif JP (`.brand`), no logo.
 - **The mark** (蛍, firefly): a firefly's amber glow settled on an open dictionary, lighting one line. It is used only for
   the window, taskbar and tray icon, and the README's picture.
   - `docs/images/mark.svg` is the drawing; `docs/images/mark-small.svg` the 16 and 24 px version (no text lines or sparkles,
@@ -69,6 +69,6 @@ After touching any colour token, re-run a contrast audit for every theme: **AA**
   - The page's favicon (the taskbar icon of an `npm start` Edge window) is `/icon.ico?v=N` in `index.html`: **bump `N` when
     the icon changes**, or Edge keeps showing the old one.
   - **No `--` inside SVG comments**: it is invalid XML and the file stops rendering.
-- Naming: **Hotaru Reader** in titles (window, `<title>`, installer, Start menu, About, release titles); **Hotaru** in running
-  text and everything behind the scenes (`Hotaru.exe`, `%APPDATA%\Hotaru`, the Run value, logs, temp files, the default Anki
+- Naming: **Firefly Reader** in titles (window, `<title>`, installer, Start menu, About, release titles); **Firefly** in running
+  text and everything behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files, the default Anki
   tag).

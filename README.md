@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/images/mark.svg" width="175" alt=""></p>
-<h1 align="center">Hotaru Reader</h1>
+<h1 align="center">Firefly Reader</h1>
 <p align="center"><b>Look up any Japanese word on your screen.</b></p>
 
-Hotaru Reader (蛍 *hotaru*, "firefly") is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
+Firefly Reader (蛍) is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
 
 https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
@@ -14,22 +14,22 @@ https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
 
 ## What it does
 
-Browser popup dictionaries are great until the Japanese isn't on a web page. Hotaru brings the same point-and-read habit to the rest of your PC:
+Browser popup dictionaries are great until the Japanese isn't on a web page. Firefly brings the same point-and-read habit to the rest of your PC:
 
 - **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
 - **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
 - **A full dictionary:** Jitendex, a free Japanese–English dictionary, one click away on first start, with grouped senses, notes, example sentences, other spellings and pitch accent (with a pitch dictionary). Conjugated words are found too.
-- **The dictionaries you already have:** Hotaru reads Yomitan's dictionary `.zip` files: word dictionaries, bilingual or Japanese–Japanese, and pitch-accent dictionaries. Put them in your order and turn them on or off. (Kanji dictionaries and frequency lists aren't supported yet.)
+- **The dictionaries you already have:** Firefly reads Yomitan's dictionary `.zip` files: word dictionaries, bilingual or Japanese–Japanese, and pitch-accent dictionaries. Put them in your order and turn them on or off. (Kanji dictionaries and frequency lists aren't supported yet.)
 - **Words inside the popup:** hold the key over a popup and point at its Japanese to look those words up too.
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout, so your note types keep working.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
 - **Games and consoles too:** two text readers (Windows' own, and MeikiOCR, trained on game text, on the CPU or GPU), a free mouse in games that lock it, and a capture-card mode for console games.
-- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen in the Hotaru window, using your own API key (**Settings > Scene description**).
+- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen in the Firefly window, using your own API key (**Settings > Scene description**).
 - Five themes: Light, Cocoa, Dark, Hanami, and Auto (follows Windows).
 
 ## Light on your PC
 
-Hotaru is built to sit next to a 3D game without costing it frames:
+Firefly is built to sit next to a 3D game without costing it frames:
 
 - **Idle means idle.** There's no polling and no background work. With no key held, the app used 0.000 s of CPU over a 30-second sample.
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
@@ -49,10 +49,10 @@ Hotaru is built to sit next to a 3D game without costing it frames:
 
 Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/hotaru/releases/latest):
 
-- **Installer** (`Hotaru-<version>-setup.exe`) installs for your user only, with no admin rights needed.
-- **Portable** (`Hotaru-<version>-portable.zip`): unzip it anywhere and run `Hotaru.exe`.
+- **Installer** (`Firefly-<version>-setup.exe`) installs for your user only, with no admin rights needed.
+- **Portable** (`Firefly-<version>-portable.zip`): unzip it anywhere and run `Firefly.exe`.
 
-On first start, click **Download Jitendex** (about 40 MB). Hotaru lives in the tray: closing its window keeps the hotkeys working. Right-click its tray icon to quit.
+On first start, click **Download Jitendex** (about 40 MB). Firefly lives in the tray: closing its window keeps the hotkeys working. Right-click its tray icon to quit.
 
 ## Use it
 
@@ -71,7 +71,7 @@ On first start, click **Download Jitendex** (about 40 MB). Hotaru lives in the t
 
 Change them under **Hotkeys**.
 
-<p align="center"><img src="docs/images/app.png" alt="The Hotaru Reader window with the lookup history"></p>
+<p align="center"><img src="docs/images/app.png" alt="The Firefly Reader window with the lookup history"></p>
 
 ### Tips
 
@@ -85,11 +85,11 @@ Change them under **Hotkeys**.
 - **Anki:** install the AnkiConnect add-on and keep Anki open. Under **Settings > Anki**, pick a deck and a note type, and give each field you want filled a template such as `{expression}`, `{glossary}` or `{sentence}`. The **+** shows up once one is set.
 - **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel. Each one that's on stays loaded (Jitendex adds about 90 MB), so turn off the ones you don't use.
 - **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
-- Your settings, history and dictionaries live in `%APPDATA%\Hotaru`. Upgrading or uninstalling leaves them alone.
+- Your settings, history and dictionaries live in `%APPDATA%\Firefly`. Upgrading or uninstalling leaves them alone.
 
 ## Build from source
 
-Install [Node.js](https://nodejs.org) 24+, then `npm ci` and `npm start`. From a checkout, Hotaru keeps `config.json`, `data/` and `dict/` in the repo folder. `npm run package` builds the portable zip and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php), the installer.
+Install [Node.js](https://nodejs.org) 24+, then `npm ci` and `npm start`. From a checkout, Firefly keeps `config.json`, `data/` and `dict/` in the repo folder. `npm run package` builds the portable zip and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php), the installer.
 
 How it all fits together is in [docs/](docs/README.md); how to contribute is in [CONTRIBUTING](.github/CONTRIBUTING.md).
 
@@ -98,8 +98,8 @@ How it all fits together is in [docs/](docs/README.md); how to contribute is in 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
-- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Hotaru's text reader is a port of its pipeline. Its models by rtr46 are the Games models, LGPL-3.0. The Desktop pages models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, also LGPL-3.0. They run with ONNX Runtime (MIT).
-- [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Hotaru reads its dictionary format and follows its Anki card fields and furigana splitting.
+- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Firefly's text reader is a port of its pipeline. Its models by rtr46 are the Games models, LGPL-3.0. The Desktop pages models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, also LGPL-3.0. They run with ONNX Runtime (MIT).
+- [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Firefly reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
 - Microsoft WebView2 SDK, BSD 3-clause.
 

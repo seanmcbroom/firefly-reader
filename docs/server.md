@@ -23,13 +23,13 @@ small services. The big features have their own pages: [ocr.md](ocr.md), [dictio
    `ApiKeyStore`, `Startup`, `Overlay`.
 4. The wiring: `ocr.onChange` → `ocr` event; `dict.onChange` → `dict` event; `dict.onPrefs` → `saveConfig({ dicts })`;
    `lookups.onRecord` → `lookup` event. Services don't know about `Events` unless they emit their own progress.
-5. `createServer(context, ...routeTables)` and `listen(config.port, '127.0.0.1')`. Then the `Hotaru running at <url>` line
+5. `createServer(context, ...routeTables)` and `listen(config.port, '127.0.0.1')`. Then the `Firefly running at <url>` line
    (the tray launcher waits for it: don't change its wording without `TrayApp.ReadyPrefix`), the overlay helper when
    `--managed`, and an Edge `--app` window unless `openBrowser` is false or `--no-browser` is passed.
 6. `shutdown()` on SIGINT/SIGTERM, and (`--managed`) when stdin ends: flush the lookup history, stop the helper and the OCR
    engines, exit.
 
-Server flags: `--data <dir>`, `--managed` (started by `Hotaru.exe`: exit when stdin closes, start the overlay at launch,
+Server flags: `--data <dir>`, `--managed` (started by `Firefly.exe`: exit when stdin closes, start the overlay at launch,
 allow Start with Windows), `--no-browser`.
 
 ## Routes
@@ -137,8 +137,8 @@ event. Each event type is a member of `ServerEvent` in `api.ts`; the page handle
 
 ### Start with Windows (`startup.ts`)
 
-The per-user Run value `Hotaru` = `"<app>\Hotaru.exe" --background`, written and read with `reg.exe`. Only possible when the
-tray launcher started the server (`--managed`) and `Hotaru.exe` sits next to the app folder; a source checkout answers 400.
+The per-user Run value `Firefly` = `"<app>\Firefly.exe" --background`, written and read with `reg.exe`. Only possible when the
+tray launcher started the server (`--managed`) and `Firefly.exe` sits next to the app folder; a source checkout answers 400.
 `settings()` reads the registry every time, so a value the installer wrote shows up. The installer's own "Start with
 Windows" task writes the same value ([packaging.md](packaging.md)).
 
@@ -146,4 +146,4 @@ Windows" task writes the same value ([packaging.md](packaging.md)).
 
 Everything goes to stdout/stderr with a `[feature]` prefix (`[config]`, `[http]`, `[dict]`, `[ocr]` (MeikiOCR's lines
 say "MeikiOCR"), `[overlay]`, `[lookups]`, `[describe]`); a JSON-lines child's stderr is `[<tag> stderr]`. The tray
-launcher writes both streams to `<data>\logs\hotaru.log`. The helper's `{type:"log"}` messages are logged as `[overlay]`.
+launcher writes both streams to `<data>\logs\firefly.log`. The helper's `{type:"log"}` messages are logged as `[overlay]`.

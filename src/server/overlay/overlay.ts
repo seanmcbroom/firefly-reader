@@ -43,8 +43,8 @@ const SETTINGS: OverlaySetting[] = [
   'ankiConfig',
 ];
 
-/** The helper's frames: %TEMP%\hotaru-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
-const FRAME_FILE = /^hotaru-\d+-\d+\.gray$/;
+/** The helper's frames: %TEMP%\firefly-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
+const FRAME_FILE = /^firefly-\d+-\d+\.gray$/;
 
 /** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
 async function readFrame(file: string, w: number, h: number): Promise<Raster> {
@@ -119,7 +119,7 @@ export class Overlay {
     if (this.#helper) return;
     const exe = ensureOverlay(this.#deps.root);
     if (!fs.existsSync(exe))
-      throw new Error(`${exe} is missing. Reinstall Hotaru.`);
+      throw new Error(`${exe} is missing. Reinstall Firefly.`);
     const helper = spawnJsonLines(
       exe,
       [],
@@ -270,7 +270,7 @@ export class Overlay {
       });
       this.#send({
         type: 'toast',
-        msg: 'Scene description is in the Hotaru window',
+        msg: 'Scene description is in the Firefly window',
       });
     } catch (e) {
       this.#send({ type: 'toast', msg: `Describe failed: ${errorMessage(e)}` });

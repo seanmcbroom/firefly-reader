@@ -1,8 +1,8 @@
-// npm run package: builds the self-contained Windows app in release/Hotaru/, zips it into releases/, and (when
+// npm run package: builds the self-contained Windows app in release/Firefly/, zips it into releases/, and (when
 // Inno Setup 6 is installed) wraps it in an installer. Layout:
-//   release/Hotaru/Hotaru.exe   tray launcher (native/launcher), with the WebView2 SDK DLLs and NOTICES.txt beside it
-//   release/Hotaru/app/         node.exe, package.json, src/server + src/shared (.ts, run as they are), static/, dist/,
-//                               native/ocr.ps1, prebuilt bin/overlay.exe, models/meiki(-desktop), production node_modules/
+//   release/Firefly/Firefly.exe   tray launcher (native/launcher), with the WebView2 SDK DLLs and NOTICES.txt beside it
+//   release/Firefly/app/          node.exe, package.json, src/server + src/shared (.ts, run as they are), static/, dist/,
+//                                 native/ocr.ps1, prebuilt bin/overlay.exe, models/meiki(-desktop), production node_modules/
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ const DEV_ONLY = /\.(map|d\.ts|d\.mts|d\.cts|md)$/i;
 const LICENCE = /^(licen[cs]e|notice|copying)/i;
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const STAGE = path.join(ROOT, 'release', 'Hotaru');
+const STAGE = path.join(ROOT, 'release', 'Firefly');
 const APP = path.join(STAGE, 'app');
 const OUT = path.join(ROOT, 'releases');
 const { version } = JSON.parse(
@@ -88,7 +88,7 @@ function findIscc(): string | null {
   }
 }
 
-step(`Packaging Hotaru Reader ${version}`);
+step(`Packaging Firefly Reader ${version}`);
 fs.rmSync(path.join(ROOT, 'release'), { recursive: true, force: true });
 fs.mkdirSync(APP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -165,9 +165,9 @@ fs.writeFileSync(
   info,
   [
     'using System.Reflection;',
-    '[assembly: AssemblyTitle("Hotaru Reader")]',
-    '[assembly: AssemblyProduct("Hotaru Reader")]',
-    '[assembly: AssemblyDescription("Hotaru Reader: a popup dictionary for Japanese anywhere on your screen (OCR, Anki mining)")]',
+    '[assembly: AssemblyTitle("Firefly Reader")]',
+    '[assembly: AssemblyProduct("Firefly Reader")]',
+    '[assembly: AssemblyDescription("Firefly Reader: a popup dictionary for Japanese anywhere on your screen (OCR, Anki mining)")]',
     `[assembly: AssemblyVersion("${numeric}.0")]`,
     `[assembly: AssemblyFileVersion("${numeric}.0")]`,
     `[assembly: AssemblyInformationalVersion("${version}")]`,
@@ -175,11 +175,11 @@ fs.writeFileSync(
   ].join('\n'),
 );
 const icon = path.join(ROOT, 'static', 'icon.ico');
-// The launcher's window is WebView2 (native/launcher/AppWindow.cs): its SDK DLLs sit next to Hotaru.exe.
+// The launcher's window is WebView2 (native/launcher/AppWindow.cs): its SDK DLLs sit next to Firefly.exe.
 const webview2 = path.join(ROOT, 'native', 'launcher', 'webview2');
 compileCs(
   path.join(ROOT, 'native', 'launcher'),
-  path.join(STAGE, 'Hotaru.exe'),
+  path.join(STAGE, 'Firefly.exe'),
   {
     manifest: path.join(ROOT, 'native', 'launcher', 'Launcher.manifest'),
     icon,
@@ -187,7 +187,7 @@ compileCs(
       'Microsoft.Web.WebView2.Core.dll',
       'Microsoft.Web.WebView2.WinForms.dll',
     ].map(f => path.join(webview2, f)),
-    resources: [[icon, 'Hotaru.icon.ico']],
+    resources: [[icon, 'Firefly.icon.ico']],
     // The overlay helper's palettes: the window opens in the page's colour (AppWindow.PageColor).
     extraSources: [info, path.join(ROOT, 'native', 'overlay', 'Theme.cs')],
   },
@@ -198,9 +198,9 @@ for (const f of fs.readdirSync(webview2).filter(f => f.endsWith('.dll')))
 
 fs.writeFileSync(
   path.join(STAGE, 'NOTICES.txt'),
-  `Hotaru Reader ${version}
+  `Firefly Reader ${version}
 
-Hotaru Reader bundles these third-party components:
+Firefly Reader bundles these third-party components:
 
 - Node.js ${process.version} (app\\node.exe), MIT license, https://nodejs.org
 - ONNX Runtime (app\\node_modules\\onnxruntime-node), MIT license, https://onnxruntime.ai
@@ -216,18 +216,18 @@ Hotaru Reader bundles these third-party components:
 
 ${fs.readFileSync(path.join(webview2, 'LICENSE.txt'), 'utf8').replace(/\r\n/g, '\n').trim()}
 
-Your settings, lookup history and dictionaries live in %APPDATA%\\Hotaru (tray icon > Open data folder).
+Your settings, lookup history and dictionaries live in %APPDATA%\\Firefly (tray icon > Open data folder).
 `.replace(/\n/g, '\r\n'),
 );
 
 step('Zipping');
-const zip = path.join(OUT, `Hotaru-${version}-portable.zip`);
+const zip = path.join(OUT, `Firefly-${version}-portable.zip`);
 fs.rmSync(zip, { force: true });
 // Windows' own bsdtar (not Git's GNU tar) writes zip archives.
 const tar = path.join(WINDIR, 'System32', 'tar.exe');
 execFileSync(
   tar,
-  ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Hotaru'],
+  ['-a', '-c', '-f', zip, '-C', path.join(ROOT, 'release'), 'Firefly'],
   { stdio: 'inherit' },
 );
 
@@ -244,11 +244,11 @@ if (iscc) {
       `/DSourceDir=${STAGE}`,
       `/DOutputDir=${OUT}`,
       `/DIconFile=${icon}`,
-      path.join(ROOT, 'installer', 'hotaru.iss'),
+      path.join(ROOT, 'installer', 'firefly.iss'),
     ],
     { stdio: 'inherit' },
   );
-  setup = path.join(OUT, `Hotaru-${version}-setup.exe`);
+  setup = path.join(OUT, `Firefly-${version}-setup.exe`);
 } else {
   console.log(
     'Inno Setup 6 not found, so no installer was built. Install it with: winget install JRSoftware.InnoSetup',

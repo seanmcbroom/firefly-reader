@@ -129,8 +129,8 @@ export class Dictionary {
   whyEmpty(): string | null {
     if (this.loaded) return null;
     return this.installedCount
-      ? 'Every dictionary is turned off: turn one on under Dictionaries in the Hotaru window.'
-      : 'No dictionary installed: download Jitendex or add one under Dictionaries in the Hotaru window.';
+      ? 'Every dictionary is turned off: turn one on under Dictionaries in the Firefly window.'
+      : 'No dictionary installed: download Jitendex or add one under Dictionaries in the Firefly window.';
   }
 
   /** The installed dictionaries, on and off, in order. */

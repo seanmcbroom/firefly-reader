@@ -1,29 +1,29 @@
 # Packaging: the launcher, the app window, the installer, releases
 
 A source checkout runs with `npm start` (the server, plus an Edge `--app` window). Users get a self-contained folder:
-`Hotaru.exe`, a tray launcher, beside an `app/` folder with its own `node.exe`. Nothing has to be installed first; the window
+`Firefly.exe`, a tray launcher, beside an `app/` folder with its own `node.exe`. Nothing has to be installed first; the window
 uses WebView2, which Windows 10 and 11 already have.
 
 ## The tray launcher (`native/launcher/Launcher.cs`, C# 5)
 
-`Hotaru.exe`:
+`Firefly.exe`:
 
 | Command | Does |
 | --- | --- |
-| `Hotaru.exe` | start (or, when already running, open the window) |
-| `Hotaru.exe --background` | start without opening the window (Start with Windows) |
-| `Hotaru.exe --quit` | ask a running instance to quit and wait (up to 10 s) until it has |
-| `--data <dir>` | the data folder (default `%APPDATA%\Hotaru`) |
+| `Firefly.exe` | start (or, when already running, open the window) |
+| `Firefly.exe --background` | start without opening the window (Start with Windows) |
+| `Firefly.exe --quit` | ask a running instance to quit and wait (up to 10 s) until it has |
+| `--data <dir>` | the data folder (default `%APPDATA%\Firefly`) |
 
-- **One instance**: the mutex `HotaruApp`. A second start signals the named event `HotaruOpen` (open the window) or
-  `HotaruQuit` and exits. The installer runs `--quit` before it upgrades or uninstalls.
+- **One instance**: the mutex `FireflyApp`. A second start signals the named event `FireflyOpen` (open the window) or
+  `FireflyQuit` and exits. The installer runs `--quit` before it upgrades or uninstalls.
 - **The server**: `app\node.exe --disable-warning=ExperimentalWarning app\src\server\main.ts --no-browser --managed --data
-  <data>`, hidden, with its stdout and stderr written to `<data>\logs\hotaru.log`. The launcher waits for the line
-  `Hotaru running at <url>` (`ReadyPrefix`; don't change one without the other) before it opens the window.
+  <data>`, hidden, with its stdout and stderr written to `<data>\logs\firefly.log`. The launcher waits for the line
+  `Firefly running at <url>` (`ReadyPrefix`; don't change one without the other) before it opens the window.
 - **Quitting** (tray menu, `--quit`, signing out) closes the server's stdin: the server flushes the lookup history, stops the
   overlay helper and the OCR worker, and exits; after 3 s it is killed. If the server stops on its own, the launcher shows its
   last 20 log lines and where the full log is.
-- **Tray menu**: Open, Open data folder, Open log, Quit. The first time the window is closed, a tip says Hotaru keeps running
+- **Tray menu**: Open, Open data folder, Open log, Quit. The first time the window is closed, a tip says Firefly keeps running
   in the tray.
 - Event driven: no timers while running.
 
@@ -59,29 +59,29 @@ version from nuget.org.
 
 1. Deletes `release/`, then compiles the web client with `tsc` after deleting `dist/` (tsc never deletes the output of a
    removed module, so a stale one would ship).
-2. Copies the app into `release/Hotaru/app/`: `package.json`, `src/server`, `src/shared`, `static/`, `dist/` (no source maps),
+2. Copies the app into `release/Firefly/app/`: `package.json`, `src/server`, `src/shared`, `static/`, `dist/` (no source maps),
    `native/ocr.ps1`, `models/meiki/`, and the running `node.exe`.
 3. `npm ci --omit=dev` in it, then prunes what nothing runs: `onnxruntime-node`'s binaries for other platforms and its
    `DirectML.dll` (MeikiOCR's GPU uses WebGPU, which needs `dxcompiler.dll`, kept), type declarations, source maps and docs
    (licence files stay), and the Anthropic SDK's TypeScript sources.
-4. Compiles the overlay helper into `app/bin/overlay.exe` and the launcher into `Hotaru.exe` (`compile.ts` `compileCs`, with
+4. Compiles the overlay helper into `app/bin/overlay.exe` and the launcher into `Firefly.exe` (`compile.ts` `compileCs`, with
    the icon, a generated `AssemblyInfo.cs` with the version, and `Theme.cs`), and copies the WebView2 DLLs beside it.
 5. Writes `NOTICES.txt` (the bundled third-party components and their licences).
-6. Zips the folder into `releases/Hotaru-<version>-portable.zip` with Windows' own `tar.exe` (not Git's).
-7. If Inno Setup 6 is installed (`ISCC.exe`), builds `releases/Hotaru-<version>-setup.exe`.
+6. Zips the folder into `releases/Firefly-<version>-portable.zip` with Windows' own `tar.exe` (not Git's).
+7. If Inno Setup 6 is installed (`ISCC.exe`), builds `releases/Firefly-<version>-setup.exe`.
 
 **Third-party code, fonts or models added to the app go in the Credits sheet (`static/index.html`) and in `NOTICES.txt`
 (`package.ts`).**
 
-## The installer (`installer/hotaru.iss`, Inno Setup 6)
+## The installer (`installer/firefly.iss`, Inno Setup 6)
 
-- Per user, no admin rights: installs to `%LOCALAPPDATA%\Programs\Hotaru`, a Start menu entry, optionally a desktop icon and
+- Per user, no admin rights: installs to `%LOCALAPPDATA%\Programs\Firefly`, a Start menu entry, optionally a desktop icon and
   "Start with Windows" (the same Run value the app's Settings writes).
 - `package.ts` passes `AppVersion`, `NumericVersion` (the file version: numbers only), the source and output folders and the
   icon.
-- Before installing over an older copy and before uninstalling, it runs `Hotaru.exe --quit` and waits. Upgrades replace
+- Before installing over an older copy and before uninstalling, it runs `Firefly.exe --quit` and waits. Upgrades replace
   `{app}\app` wholesale, so files dropped from a newer version don't linger.
-- Uninstalling removes the Run value only if it points at this copy. User data in `%APPDATA%\Hotaru` is never touched.
+- Uninstalling removes the Run value only if it points at this copy. User data in `%APPDATA%\Firefly` is never touched.
 
 ## Releases (`.github/workflows/release.yml`)
 

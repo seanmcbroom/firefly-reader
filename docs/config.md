@@ -1,6 +1,6 @@
 # Settings: config.json and the data folder
 
-`config.json` sits in the data folder (`--data`; `%APPDATA%\Hotaru` for the packaged app, the repo root for a checkout,
+`config.json` sits in the data folder (`--data`; `%APPDATA%\Firefly` for the packaged app, the repo root for a checkout,
 where it is gitignored). Missing keys take their defaults (`DEFAULTS` in `src/server/config.ts`); a value that isn't
 allowed is replaced by its default with a `[config]` warning; malformed JSON stops the server rather than lose the file.
 Every change from the page goes through a route and `saveConfig`, which writes only the keys that changed. The allowed values
@@ -69,7 +69,7 @@ dictionary that is off isn't loaded at all.
 | `url` | `http://127.0.0.1:8765` | AnkiConnect |
 | `deck`, `model` | `""` | the deck and note type cards go to |
 | `fields` | `{}` | note field → template (`"{expression}"`, `"{glossary}"`…; [anki.md](anki.md)) |
-| `tags` | `["hotaru"]` | tags on every card; the backfill only touches notes with all of them |
+| `tags` | `["firefly"]` | tags on every card; the backfill only touches notes with all of them |
 | `allowDuplicates` | `false` | add a word that is already in the deck |
 
 Anki counts as configured (`ankiConfigured`) once a deck, a note type and at least one field template are set.
@@ -98,7 +98,7 @@ and note it in the table above. The next save writes the new name; the old one s
 | `data/anthropic-key` | `ApiKeyStore` | the Claude API key saved in Settings |
 | `dict/<name>.zip` | uploads, downloads | installed dictionaries (the id is the zip's name) |
 | `dict/.cache/<name>/` | the build worker | each dictionary's cache ([dictionary.md](dictionary.md#the-cache)) |
-| `logs/hotaru.log` | the tray launcher | the server's output (packaged app) |
+| `logs/firefly.log` | the tray launcher | the server's output (packaged app) |
 | `window.txt` | the app window | `x y width height maximized` of the restored window |
 | `webview/` | WebView2 | the window's browser profile (camera permission, `localStorage`) |
 

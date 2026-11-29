@@ -179,7 +179,7 @@ partial class PopupWindow : LayeredForm
         ResetScan();
         contentH = MeasureContent();
         int maxH = (int)(screen.Height * maxHeightK);
-        string capH = Environment.GetEnvironmentVariable("HOTARU_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
+        string capH = Environment.GetEnvironmentVariable("FIREFLY_DEBUG_MAXH"); // test only: force a short popup so scrolling can be exercised
         if (capH != null) maxH = (int)(int.Parse(capH) * u);
         // Below the word whenever a useful amount fits there (it scrolls), so the line being read stays visible and the popup
         // does not jump from below to above as you scan; above only when the space below is too small and there is more above.
@@ -192,7 +192,7 @@ partial class PopupWindow : LayeredForm
         scrollY = 0; hover = null; Cursor = Cursors.Default;
         cardOrigin = new Point(Math.Max(screen.Left + 8, Math.Min(anchor.Left, screen.Right - cardW - 8)), anchorEdge);
         Place();
-        if (Environment.GetEnvironmentVariable("HOTARU_DEBUG_CAPTURE") != null)
+        if (Environment.GetEnvironmentVariable("FIREFLY_DEBUG_CAPTURE") != null)
             Console.Error.WriteLine("popup: " + entries.Count + " entries, card " + cardW + "x" + viewH + " (content " + contentH + ") at " + cardOrigin.X + "," + cardOrigin.Y + ", ui " + u);
     }
 
