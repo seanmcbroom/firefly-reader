@@ -2,7 +2,7 @@
 
 These pages explain the code: what each part does, how the parts talk, and the rules that keep them in step. They are written
 for whoever changes the code next, people or Claude. Start with **architecture.md**, then read the page for the part you are
-changing. [CLAUDE.md](../CLAUDE.md) at the root has the short version: the hard rules, the commands, and a checklist.
+changing. [AGENTS.md](../AGENTS.md) at the root has the short version: the hard rules, the commands, and a checklist.
 
 | Page | Read it when you change |
 | --- | --- |

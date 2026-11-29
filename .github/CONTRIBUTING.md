@@ -7,7 +7,7 @@ Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 - **Bugs and ideas** go in the **Issues** tab. For a bug, say what you did, what happened, and attach the log if you can
   (tray icon > Open log).
 - **Major changes**: open an issue to discuss them first.
-- Read **What this is** in [CLAUDE.md](../CLAUDE.md). Staying lightweight is the core requirement: a change that adds a
+- Read **What this is** in [AGENTS.md](../AGENTS.md). Staying lightweight is the core requirement: a change that adds a
   dependency, a background timer or idle CPU work needs a strong reason and the maintainer's agreement first.
 
 ## Workflow
@@ -38,7 +38,7 @@ npm start
 
 ## Conventions
 
-The rules are in [CLAUDE.md](../CLAUDE.md), and how each part works is in [docs/](../docs/README.md). The ones most often
+The rules are in [AGENTS.md](../AGENTS.md), and how each part works is in [docs/](../docs/README.md). The ones most often
 missed:
 
 - Code is TypeScript and properly typed. The server runs its `.ts` files as they are: no enums, namespaces or constructor

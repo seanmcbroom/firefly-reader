@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-Guidance for Claude Code and other contributors. This page has the rules; **how each part works is in [docs/](docs/README.md)**:
+Guidance for agents and other contributors. This page has the rules; **how each part works is in [docs/](docs/README.md)**:
 read the page for the part you are changing before you change it.
 
 ## What this is
@@ -8,7 +8,7 @@ read the page for the part you are changing before you change it.
 Firefly Reader (蛍; **Firefly** for short) is a deliberately minimal alternative to GameSentenceMiner for
 reading Japanese anywhere on screen, games first: OCR (the Windows desktop or a capture card), a hover popup dictionary
 (Yomitan zips; Jitendex downloaded on first run), Anki mining and Claude scene descriptions. Windows only.
-**Staying lightweight is the core requirement** (the user left GSM because it was too heavy to run beside 3D games):
+**Staying lightweight is the core requirement**:
 
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
 - no background polling or idle CPU work: everything is event driven;
