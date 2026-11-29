@@ -12,7 +12,7 @@ reading Japanese anywhere on screen, games first: OCR (the Windows desktop or a 
 
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
 - no background polling or idle CPU work: everything is event driven;
-- `onnxruntime-node` (MeikiOCR) is loaded only when chosen, and touches the GPU only when set to;
+- `onnxruntime-node` loads only while MeikiOCR (the default reader) is in use, and touches the GPU only when set to;
 - the packaged window is WebView2 (already in Windows), hosted by the tray launcher.
 
 Features are added in small iterations.

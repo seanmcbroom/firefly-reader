@@ -68,7 +68,7 @@ const DEFAULTS: Config = {
   ocrLanguage: 'ja',
   hotkeys: DEFAULT_HOTKEYS,
   anki: DEFAULT_ANKI,
-  ocrEngine: 'windows',
+  ocrEngine: 'meiki',
   ocrDevice: 'cpu',
   ocrVertical: false,
   theme: 'auto',

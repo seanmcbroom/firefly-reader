@@ -13,7 +13,7 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `port` | `7272` | hand only | the server (`listen`) |
 | `openBrowser` | `true` | hand only | `main.ts`: open an Edge `--app` window at start (`--no-browser` also skips it) |
 | `ocrLanguage` | `"ja"` | hand only | the Windows OCR worker (a Windows language tag) |
-| `ocrEngine` | `"windows"` | `POST /api/ocr/settings` `engine` | `OcrManager`: `windows` or `meiki` |
+| `ocrEngine` | `"meiki"` | `POST /api/ocr/settings` `engine` | `OcrManager`: `meiki` or `windows` |
 | `ocrDevice` | `"cpu"` | `POST /api/ocr/settings` `device` | MeikiOCR: `cpu` or `gpu` |
 | `ocrVertical` | `false` | `POST /api/ocr/settings` `vertical` | MeikiOCR also reads vertical text (loads a third model) |
 | `theme` | `"auto"` | `POST /api/theme` | the page, the native popups, the app window's first colour: `auto`, `light`, `cocoa`, `dark`, `hanami` |

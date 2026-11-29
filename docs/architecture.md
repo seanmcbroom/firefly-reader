@@ -13,7 +13,7 @@ idle, and nothing heavy is loaded unless it is used.
  node.exe src/server/main.ts   ── HTTP on 127.0.0.1:7272 ──  the page (static/ + dist/), in the app window (WebView2)
    │                                                          or an Edge --app window (npm start)
    ├── powershell native/ocr.ps1     the Windows OCR worker (one per server; JSON lines)
-   ├── MeikiOCR                      in-process (onnxruntime-node, loaded only when chosen)
+   ├── MeikiOCR                      in-process (onnxruntime-node, loaded only while in use; the default)
    ├── worker thread build.ts        converting a dictionary zip into its cache (only while one is added)
    └── bin/overlay.exe               Desktop mode's helper, C# (native/overlay; JSON lines)
                                      global hotkeys, screen capture, the hover layer, the native popups

@@ -23,7 +23,7 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Fir
 - **Words inside the popup:** hold the key over a popup and point at its Japanese to look those words up too.
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout, so your note types keep working.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
-- **Games and consoles too:** two text readers (Windows' own, and MeikiOCR, trained on game text, on the CPU or GPU), a free mouse in games that lock it, and a capture-card mode for console games.
+- **Games and consoles too:** two text readers (MeikiOCR, trained on game and desktop text, on the CPU or GPU, and Windows' own), a free mouse in games that lock it, and a capture-card mode for console games.
 - **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen in the Firefly window, using your own API key (**Settings > Scene description**).
 - Five themes: Light, Cocoa, Dark, Hanami, and Auto (follows Windows).
 
@@ -33,15 +33,16 @@ Firefly is built to sit next to a 3D game without costing it frames:
 
 - **Idle means idle.** There's no polling and no background work. With no key held, the app used 0.000 s of CPU over a 30-second sample.
 - **No Electron.** The window is the Edge engine Windows already has, and the only thing added is about 0.9 MB of Microsoft's SDK DLLs.
-- **Pay only for what you pick.** The MeikiOCR runtime isn't loaded unless you choose that reader, and your graphics card is used only if you set **Runs on: GPU**.
+- **Pay only for what you pick.** Only the text reader you choose is loaded (MeikiOCR by default; Windows' reader is the lighter one), and your graphics card is used only if you set **Runs on: GPU**.
 
-| Measured                                 | Result                                          |
-| ---------------------------------------- | ----------------------------------------------- |
-| Server memory, idle, no dictionary       | about 70 MB                                     |
-| Server memory, idle, with Jitendex       | about 160 MB (330 MB at its peak while loading) |
-| Reading a 4-line screen, Windows' reader | about 35 ms                                     |
-| Reading a game screen, MeikiOCR          | about 250 ms on CPU, 75 ms on GPU               |
-| Reading a desktop page, MeikiOCR         | about 0.58 s on CPU, 0.16 s on GPU              |
+| Measured                                     | Result                                         |
+| -------------------------------------------- | ---------------------------------------------- |
+| Memory, idle, no dictionary, MeikiOCR (CPU)  | about 250 MB                                   |
+| Memory, idle, no dictionary, Windows' reader | about 155 MB (70 MB server, 80 MB OCR worker)  |
+| Jitendex loaded                              | about 90 MB more (260 MB more while loading)   |
+| Reading a 4-line screen, Windows' reader     | about 35 ms                                    |
+| Reading a game screen, MeikiOCR              | about 250 ms on CPU, 75 ms on GPU              |
+| Reading a desktop page, MeikiOCR             | about 0.58 s on CPU, 0.16 s on GPU             |
 
 <sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each), vertical text on.</sub>
 
@@ -77,7 +78,7 @@ Change them under **Hotkeys**.
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
-- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick: it reads game fonts, web pages, documents and small text, and **Runs on: GPU** makes it faster but shares your graphics card.
+- **Text reader:** MeikiOCR is the default: it reads game fonts, web pages, documents and small text, and **Runs on: GPU** makes it faster but shares your graphics card. Windows' reader uses less memory (see [Light on your PC](#light-on-your-pc)).
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"

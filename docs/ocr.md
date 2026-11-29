@@ -42,8 +42,9 @@ Looks like an engine itself, so the rest of the server just calls `ocr.recognize
 
 ## Windows OCR (`windows.ts`, `native/ocr.ps1`)
 
-The default. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerShell 5.1 process
-(`powershell -File native/ocr.ps1 <lang>`, started through `spawnJsonLines`).
+The lighter alternative. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerShell 5.1 process
+(`powershell -File native/ocr.ps1 <lang>`, started through `spawnJsonLines`). Idle, no dictionary: the server ~72 MB plus
+the worker ~82 MB, against ~249 MB for the server with MeikiOCR loaded on the CPU (working sets, Ryzen 5 1600).
 
 - **Protocol**: the worker's first line is its status: `{"ready":true,"lang","maxDim"}`, or `{"ready":false,"error"}` when
   the Windows language pack isn't installed. Then one base64 image (PNG or BMP) per line on stdin gets one JSON line back:
@@ -59,9 +60,9 @@ The default. Windows' own `Windows.Media.Ocr`, driven from one long-lived PowerS
 
 ## MeikiOCR (`meiki.ts`)
 
-[MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer trained on Japanese game text,
-run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds. Reads horizontal text,
-and vertical text too when that is turned on ([below](#vertical-text-configjson-ocrvertical)).
+The default. [MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer for Japanese
+screen text, run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds. Reads
+horizontal text, and vertical text too when that is turned on ([below](#vertical-text-configjson-ocrvertical)).
 
 - **Lazy**: `onnxruntime-node` is loaded only when MeikiOCR starts (`loadRuntime()`); the server runs without it, and
   Settings checks it is there without loading it (`meikiRuntimeInstalled()`: `require.resolve`).
