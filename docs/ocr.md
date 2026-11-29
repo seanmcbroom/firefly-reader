@@ -69,9 +69,13 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
 - **Loaded with `require`, not `import()`**: Node keeps a failed `import()` of a CommonJS package and gives every later one
   the same error until a restart; a failed `require` is tried afresh. A load that fails (its native library couldn't be
   opened) logs the full error, shows "Could not load the MeikiOCR runtime: …", and **the next read tries again**
-  (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
-  `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
-  with "not a valid Win32 application".
+  (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own
+  `onnxruntime.dll` (1.0) in `System32`, a 2.8 KB stub: if Windows picks it, the load fails with "not a valid Win32
+  application". It does when ours is missing beside the binding, and when the server runs with Windows' "prefer System32
+  images" DLL policy, which a process inherits from the one that started it and can't turn off. A retry can't fix
+  that one: Firefly has to be started again by something without the policy (Explorer: the Start menu, a shortcut). The
+  installer's "Launch Firefly Reader" goes through Explorer for this reason ([packaging.md](packaging.md#the-installer-installerfireflyiss-inno-setup-6)).
+  Check a running server with `(Get-ProcessMitigation -Id <node pid>).ImageLoad.PreferSystem32`.
 - **Models** (LGPL-3.0, committed and packaged) in `models/meiki-desktop/` (~19 MB): trained in the meikiocr lab
   ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's own models as teachers. A segmentation
   detector (`detect.onnx`), a row reader (`recognize.onnx`, 960×32) and, for vertical text only, a column reader

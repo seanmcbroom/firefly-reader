@@ -82,6 +82,12 @@ version from nuget.org.
 - Before installing over an older copy and before uninstalling, it runs `Firefly.exe --quit` and waits. Upgrades replace
   `{app}\app` wholesale, so files dropped from a newer version don't linger.
 - Uninstalling removes the Run value only if it points at this copy. User data in `%APPDATA%\Firefly` is never touched.
+- **"Launch Firefly Reader"** on the last page starts `Firefly.exe` through Explorer (`explorer.exe "{app}\Firefly.exe"`),
+  not from Setup. Setup can run with Windows' "prefer System32 images" DLL policy, from Setup itself or from what started
+  it (seen with v0.5.15's installer built on the GitHub runner; a build with Inno Setup 6.7 here didn't set it). Every
+  process Setup starts inherits that policy and can't turn it off, even when started with it switched off. With it,
+  Windows loads System32's stub `onnxruntime.dll` instead of MeikiOCR's own, and MeikiOCR fails with "not a valid Win32
+  application" until Firefly is started again from the Start menu. A program Explorer starts doesn't inherit it.
 
 ## Releases (`.github/workflows/release.yml`)
 

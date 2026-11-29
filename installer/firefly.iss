@@ -64,7 +64,11 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueData: """{app}\Firefly.exe"" --background"; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\Firefly.exe"; Description: "{cm:LaunchProgram,Firefly Reader}"; Flags: nowait postinstall skipifsilent
+; Through Explorer, not started from Setup: Setup can run with Windows' "prefer System32 images" DLL policy (from Setup
+; itself or from what started it), which every process it starts inherits and can't turn off. With it, Windows takes
+; System32's stub onnxruntime.dll over MeikiOCR's own, and MeikiOCR fails with "not a valid Win32 application". A
+; program Explorer starts doesn't inherit it. (docs/packaging.md)
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Firefly.exe"""; Description: "{cm:LaunchProgram,Firefly Reader}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\Firefly.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitFirefly"
