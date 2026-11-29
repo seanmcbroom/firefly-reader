@@ -38,8 +38,7 @@ Looks like an engine itself, so the rest of the server just calls `ocr.recognize
 - `useDevice(device)` moves MeikiOCR between CPU and GPU (now, if it is the engine in use).
 - `onChange` fires when the engine changes or the one in use becomes ready or fails; `main.ts` turns that into the `ocr`
   event, so the page never polls for it. `status()` is what `/api/status` and the event carry.
-- `downloadMeikiModels(onProgress)` fetches the models missing from `models/meiki/` (only those), with whole-percent
-  progress (`ocr-models` events), then loads them if MeikiOCR is in use.
+- `meikiStatus()` says whether MeikiOCR can run: its runtime is installed and its models are there.
 
 ## Windows OCR (`windows.ts`, `native/ocr.ps1`)
 
@@ -72,32 +71,27 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own old
   `onnxruntime.dll` (1.0) in `System32`: if ours is missing beside the binding, Windows finds that one and the load fails
   with "not a valid Win32 application".
-- **Models** (LGPL-3.0, committed and packaged): two sets with the same file names, and Settings > Text reader > Models
-  (`config.json` `ocrModels`) picks one. Only that one is loaded; switching frees the old set and loads the new one.
-  - **Games** (`games`): rtr46's own, in `models/meiki/` (~44 MB). The detector takes 960×544 and finds at
-    most 64 lines; `recognize.onnx` reads rows (960×32) and, for vertical text only, `recognize-vertical.onnx` reads
-    columns (32×480). A missing file is downloaded from their Hugging Face repositories (`MEIKI_MODELS`).
-  - **Desktop pages** (`desktop`, the default): smaller ones trained in the meikiocr lab
-    ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's models as teachers, in
-    `models/meiki-desktop/` (~19 MB). The detector is a segmentation one (see "A segmentation detector" below), and
-    `recognize-vertical.json` sets the vertical model's column crop. They come only with Firefly: they can't be
-    downloaded, so a missing file asks for a reinstall.
-  - Why two: on 23 pages of everyday browsing (Japanese Wikipedia, a prefecture's site, X, a dictionary site; the lab's
-    `real-desktop2`, [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#the-users-own-desktop-real-desktop2)),
-    page error rate is 0.145 with Games and 0.110 with Desktop pages. On the lab's 20 older hand-labelled screenshots
+- **Models** (LGPL-3.0, committed and packaged) in `models/meiki-desktop/` (~19 MB): trained in the meikiocr lab
+  ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's own models as teachers. A segmentation
+  detector (`detect.onnx`), a row reader (`recognize.onnx`, 960×32) and, for vertical text only, a column reader
+  (`recognize-vertical.onnx`, 32×480); `recognize-vertical.json` sets the column crop. They can't be downloaded, so a
+  missing file asks for a reinstall. (rtr46's original models, the "Games" set, shipped beside them until they read
+  worse on nearly everything; see the lab's benchmark.)
+  - Against rtr46's models: on 23 pages of everyday browsing (Japanese Wikipedia, a prefecture's site, X, a dictionary
+    site; the lab's `real-desktop2`,
+    [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#the-users-own-desktop-real-desktop2)),
+    page error rate 0.110 against 0.145. On the lab's 20 older hand-labelled screenshots
     ([benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)),
-    it's 0.281 against 0.181 on desktop pages, with small text reading better too, and 0.141 against 0.174 on game
-    screens.
-  - The Desktop pages detector was fine-tuned with rtr46's models judging real game frames. It leaves HUD icons,
-    counters, button glyphs and furigana alone, as theirs does, and is taught the Japanese lines they find that it
-    missed.
-  - The Desktop pages horizontal reader trained on 34 fonts instead of 12, so it copes with odd game fonts. A short
-    fine-tune followed on real game lines from five games plus other frames of Steins;Gate, whose broken-stroke
-    dialogue font it misread.
+    0.181 against 0.281 on desktop pages, with small text reading better too, and 0.174 against 0.141 on game screens
+    (before the game fine-tunes below).
+  - The detector was fine-tuned with rtr46's models judging real game frames. It leaves HUD icons, counters, button
+    glyphs and furigana alone, as theirs does, and is taught the Japanese lines they find that it missed.
+  - The horizontal reader trained on 34 fonts instead of 12, so it copes with odd game fonts. A short fine-tune followed
+    on real game lines from five games plus other frames of Steins;Gate, whose broken-stroke dialogue font it misread.
   - Together, on 55 frames of three games: page error rate 0.267 -> 0.185 (FF, Zelda and Steins;Gate). Zelda and FF
     were never trained on. The reader alone gets 94% of Steins;Gate's dialogue characters right (79% before). It finds
     89% of the lines (87% before), and 85% of its boxes are text (83%).
-  - Desktop pages are unchanged (0.179 before), game screenshots 0.180 -> 0.177. Taiko no Tatsujin's stylized song
+  - Desktop page screenshots are unchanged (0.179 before), game screenshots 0.180 -> 0.177. Taiko no Tatsujin's stylized song
     lists read worse (0.689 -> 0.730).
   - The horizontal reader was then fine-tuned on synthetic lines with Wikipedia-style citation marks (`[58]`, small and
     raised), most of its symbol errors on desktop pages (`hrec-r7`). Everyday desktop pages 0.116 -> 0.110; in lines
@@ -105,12 +99,11 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
     0.182 -> 0.181, held-out games 0.185 -> 0.186, Taiko 0.730.
   - `installed` asks for the vertical one only while vertical text is on.
 - **A read**, queued one at a time:
-  1. `#detect`: the whole image goes into the detector. A screen close to its 16:9 shape (within 1.15×) is stretched, as
-     the model was trained; a very wide or tall strip is scaled uniformly, centred and padded with its own average colour.
-     Lines with confidence > 0.4 are kept and mapped back to image pixels. The detector sometimes finds a line twice (a near
-     copy, or a piece of it): `dropDuplicateLines` drops a line lying more than 80% inside a larger one about as thick
-     (within 1.5×; a much thicker box is a bad one across several lines). The rest are sorted top to bottom. With vertical
-     text on, `layoutLines` then decides which are columns and puts them in reading order (see below).
+  1. `#detect`: the whole image goes into the segmentation detector (see "The detector" below), and its text map becomes
+     lines in image pixels. The detector sometimes finds a line twice (a near copy, or a piece of it): `dropDuplicateLines`
+     drops a line lying more than 80% inside a larger one about as thick (within 1.5×; a much thicker box is a bad one
+     across several lines). The rest are sorted top to bottom. With vertical text on, `layoutLines` then decides which are
+     columns and puts them in reading order (see below).
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
@@ -120,22 +113,22 @@ and vertical text too when that is turned on ([below](#vertical-text-configjson-
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
-- **A segmentation detector** (the Desktop pages set's, from the meikiocr lab): a `detect.onnx` with a single output is read as one
-  (`segDet`), with nothing else to set. It takes the screen at up to 1600 on its long side (one under 960 is enlarged to
-  960; sides multiples of 32; area-averaged when shrunk) instead of 960×544, so small text on large screens stays
-  readable, and it has no limit on lines. `linesFromTextMap` turns its text map into lines: 4-connected regions above 0.3
-  whose mean is at least 0.7, cut into their rows where the rows of dense dialogue touch (`splitBands`: at a row whose
-  summed probability is under 0.65 of the fullest row on each side), grown back by the 0.2 shrink the model was trained
-  with. `mergeRowFragments` joins pieces of one line that faint or dithered glyphs broke apart (sharing 60% of their
-  height, at most half a line height apart); `dropDuplicateLines` and the rest follow as above. Columns are read from a
-  strip a little narrower and further left (`vrecCropBox`), where the shipped vertical recognizer reads best; a
-  lab-trained vertical model reads them as they are, and `recognize-vertical.json` beside it (`{"segCrop": [0, 0]}`) says
-  so (`readSegCrop`). Lab, synth-v2 (CPU, vertical text on): line error rate 0.158 → 0.100, vertical 0.321 → 0.235, small
-  text 0.205 → 0.138, detection F1 0.958 → 0.998. Lab, 15 hand-labelled game screenshots: line error rate 0.496 → 0.247
-  with the cut, the join and the 0.7 threshold (0.5 before; 20-40% fewer false lines on game art and UI at the same F1 on
-  the validation sets); 5 desktop screenshots: page error rate 0.244 → 0.204. With the original detector, reads are
-  byte-identical to before. On the GPU (WebGPU) it reads the same text as on the CPU, and a screen size it hasn't seen
-  before costs little: the lab's first pass over 20 screenshots had a median of 104 ms per screen, against 78-98 ms later.
+- **The detector** (segmentation, from the meikiocr lab): `detect.onnx` has a single output, a map of text "kernels". It
+  takes the screen at up to 1600 on its long side (one under 960 is enlarged to 960; sides multiples of 32;
+  area-averaged when shrunk), so small text on large screens stays readable, and it has no limit on lines (rtr46's took
+  960×544 and found at most 64). `linesFromTextMap` turns its text map into lines: 4-connected regions above 0.3 whose
+  mean is at least 0.7, cut into their rows where the rows of dense dialogue touch (`splitBands`: at a row whose summed
+  probability is under 0.65 of the fullest row on each side), grown back by the 0.2 shrink the model was trained with.
+  `mergeRowFragments` joins pieces of one line that faint or dithered glyphs broke apart (sharing 60% of their height, at
+  most half a line height apart); `dropDuplicateLines` and the rest follow as above. The vertical model reads columns as
+  they are; `recognize-vertical.json` beside it can move a column's edges first (`{"segCrop": [x1, x2]}`, fractions of
+  its width; `readSegCrop`, `vrecCropBox`), and says `[0, 0]`. Lab, synth-v2 (CPU, vertical text on), against rtr46's
+  detector: line error rate 0.158 → 0.100, vertical 0.321 → 0.235, small text 0.205 → 0.138, detection F1 0.958 → 0.998.
+  Lab, 15 hand-labelled game screenshots: line error rate 0.496 → 0.247 with the cut, the join and the 0.7 threshold
+  (0.5 before; 20-40% fewer false lines on game art and UI at the same F1 on the validation sets); 5 desktop screenshots:
+  page error rate 0.244 → 0.204. On the GPU (WebGPU) it reads the same text as on the CPU, and a screen size it hasn't
+  seen before costs little: the lab's first pass over 20 screenshots had a median of 104 ms per screen, against 78-98 ms
+  later.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU), so it runs one detection and one full batch
   of each recognizer at load time. "Ready" is announced after that.
 
@@ -165,7 +158,7 @@ horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU giv
 
 - **CPU** (default): 4 threads (`intraOpNumThreads`), so a read doesn't starve the game.
 - **GPU**: ONNX Runtime's **WebGPU** provider (Dawn on Direct3D 12), which needs `dxcompiler.dll` beside `onnxruntime.dll`
-  (the package keeps it). **Not DirectML**: with these models DirectML finds no lines and misreads characters, at every
+  (the package keeps it). **Not DirectML**: with rtr46's models DirectML found no lines and misread characters, at every
   optimization level, so the package deletes `DirectML.dll`.
 - A GPU that can't start (no D3D12 adapter, a missing DLL) loads on the CPU instead and reports why as `gpuFallback`
   (Settings shows it).
@@ -174,9 +167,9 @@ horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU giv
   may still be running).
 - Measured on a GTX 1070 (comment in `meiki.ts`), with rtr46's models: detection 58 ms against 115 ms on the CPU, a 60-line
   page 0.47 s against 1.2 s, 630–670 MB of GPU memory.
-- On the meikiocr lab's 20 real screenshots (vertical text on, medians), GPU / CPU: Games models, a game screen 128 / 259 ms
-  and a desktop page 357 / 804 ms; Desktop pages models, 89 / 208 ms and 159 / 537 ms. GPU memory after those reads: 1.26 GB
-  with the Games models, 1.9 GB with the Desktop pages ones
+- On the meikiocr lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 89 / 208 ms and a
+  desktop page 159 / 537 ms (rtr46's models: 128 / 259 ms and 357 / 804 ms). GPU memory after those reads: 1.9 GB
+  (rtr46's: 1.26 GB)
   ([lab benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)).
 
 ## Testing OCR

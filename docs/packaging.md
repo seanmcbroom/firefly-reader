@@ -60,7 +60,7 @@ version from nuget.org.
 1. Deletes `release/`, then compiles the web client with `tsc` after deleting `dist/` (tsc never deletes the output of a
    removed module, so a stale one would ship).
 2. Copies the app into `release/Firefly/app/`: `package.json`, `src/server`, `src/shared`, `static/`, `dist/` (no source maps),
-   `native/ocr.ps1`, `models/meiki/`, and the running `node.exe`.
+   `native/ocr.ps1`, `models/meiki-desktop/`, and the running `node.exe`.
 3. `npm ci --omit=dev` in it, then prunes what nothing runs: `onnxruntime-node`'s binaries for other platforms and its
    `DirectML.dll` (MeikiOCR's GPU uses WebGPU, which needs `dxcompiler.dll`, kept), type declarations, source maps and docs
    (licence files stay), and the Anthropic SDK's TypeScript sources.

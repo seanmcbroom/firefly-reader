@@ -10,7 +10,6 @@ import {
   FREE_CURSOR_MODES,
   OCR_DEVICES,
   OCR_ENGINES,
-  OCR_MODELS,
   POPUP_WIDTHS,
   READ_HEIGHT_MAX,
   THEME_MODES,
@@ -23,7 +22,6 @@ import {
   type Hotkeys,
   type OcrDevice,
   type OcrEngineName,
-  type OcrModels,
   type ThemeMode,
 } from '../shared/api.ts';
 import { readJsonFile, writeJsonFile } from './files.ts';
@@ -48,8 +46,6 @@ export interface Config {
   ocrDevice: OcrDevice;
   /** Whether MeikiOCR also reads vertical text (off: its model isn't loaded). */
   ocrVertical: boolean;
-  /** MeikiOCR's model set: rtr46's own for games, or the lab's smaller ones for desktop pages. */
-  ocrModels: OcrModels;
   /** The page's theme; the native overlay popup follows it. */
   theme: ThemeMode;
   /** Whether holding the read key frees the cursor in games that capture the mouse. */
@@ -75,7 +71,6 @@ const DEFAULTS: Config = {
   ocrEngine: 'windows',
   ocrDevice: 'cpu',
   ocrVertical: false,
-  ocrModels: 'desktop',
   theme: 'auto',
   freeCursor: 'auto',
   readHeight: 0,
@@ -122,7 +117,6 @@ function sanitize(c: Config): Config {
   top('ocrEngine', among(OCR_ENGINES, c.ocrEngine));
   top('ocrDevice', among(OCR_DEVICES, c.ocrDevice));
   top('ocrVertical', typeof c.ocrVertical === 'boolean');
-  top('ocrModels', among(OCR_MODELS, c.ocrModels));
   top('freeCursor', among(FREE_CURSOR_MODES, c.freeCursor));
   top('desktopKey', among(DESKTOP_KEYS, c.desktopKey));
   top('readHeight', wholeIn(c.readHeight, 0, READ_HEIGHT_MAX));
@@ -145,7 +139,7 @@ function sanitize(c: Config): Config {
   return c;
 }
 
-/** Keys that were renamed since they were saved. */
+/** Keys that were renamed or removed since they were saved. */
 function migrate(user: Partial<Config>): void {
   // The hold-to-read hotkey used to be saved as "toggleOverlay".
   const hotkeys = user.hotkeys as
@@ -154,6 +148,8 @@ function migrate(user: Partial<Config>): void {
     hotkeys.hold ??= hotkeys.toggleOverlay;
     delete hotkeys.toggleOverlay;
   }
+  // MeikiOCR's model set ("games" or "desktop"): removed with the Games models.
+  delete (user as { ocrModels?: unknown }).ocrModels;
 }
 
 /** The config of the data folder. Malformed JSON stops the server: overwriting it with defaults would lose the user's file. */

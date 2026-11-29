@@ -4,17 +4,13 @@
 // Why it is here: Windows' built-in OCR misses large outlined dialogue on busy backgrounds. The recognizer also yields a
 // box per character, which is exactly what the hover overlay needs.
 //
-// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). Two model sets (LGPL-3.0)
-// ship with the repo and the packaged app, and Settings picks one (`ocrModels`); only that one is loaded:
-// - games: rtr46's own, in models/meiki/, the best on game fonts. OcrManager.downloadMeikiModels (manager.ts) fetches them
-//   from MEIKI_MODELS' addresses if files are missing.
-// - desktop: smaller ones trained in the meikiocr lab (https://github.com/seanmcbroom/meikiocr) with rtr46's as teachers, in
-//   models/meiki-desktop/: better on desktop pages and small text, and faster, but weaker on some game fonts.
+// onnxruntime-node is loaded only when this engine starts (and the server still runs without it). The models (LGPL-3.0)
+// ship with the repo and the packaged app, in models/meiki-desktop/: trained in the meikiocr lab
+// (https://github.com/seanmcbroom/meikiocr) with rtr46's own as teachers. They can't be downloaded.
 //
 // A read: the detector finds the text lines on the whole image, then the recognizer reads every line, in pieces of at most
-// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. rtr46's detector
-// (#detect) reads the screen at 960x544 and returns at most 64 lines. The lab's detect.onnx has a single output: a
-// segmentation detector (#detectSeg) that reads the screen at up to SEG_MAX_SIDE with no limit on lines.
+// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. The detector is a
+// segmentation one (#detect) that reads the screen at up to SEG_MAX_SIDE with no limit on lines.
 //
 // Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
 // than it is wide is read as a column (layoutLines), and columns side by side are put in reading order, right to left.
@@ -27,27 +23,16 @@ import {
   type OcrChar,
   type OcrDevice,
   type OcrLine,
-  type OcrModels,
 } from '../../shared/api.ts';
 import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
-const HF = 'https://huggingface.co/rtr46';
-/** The models' files (the same in both sets' folders), and where rtr46's are downloaded from when one is missing. */
+/** The models' files in the model folder. */
 export const MEIKI_MODELS = {
-  detect: {
-    file: 'detect.onnx',
-    url: `${HF}/meiki.text.detect.v0/resolve/main/meiki.text.detect.v0.1.960x544.onnx`,
-  },
-  recognize: {
-    file: 'recognize.onnx',
-    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.960x32.onnx`,
-  },
+  detect: { file: 'detect.onnx' },
+  recognize: { file: 'recognize.onnx' },
   /** Needed only with vertical text on. */
-  recognizeVertical: {
-    file: 'recognize-vertical.onnx',
-    url: `${HF}/meiki.txt.recognition.v0/resolve/main/meiki.text.rec.v0.vertical.32x480.onnx`,
-  },
+  recognizeVertical: { file: 'recognize-vertical.onnx' },
 } as const;
 
 // The slice of onnxruntime-node's API this file uses (typed locally: it is imported by name, at run time, only when needed).
@@ -73,8 +58,7 @@ interface OrtModule {
 }
 
 const DET_W = 960,
-  DET_H = 544,
-  DET_THRESHOLD = 0.4; // detector input and the confidence to keep a text line
+  DET_H = 544; // the detector's warm-up input (#warm); reads use segInputSize
 const REC_W = 960,
   REC_H = 32,
   REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
@@ -91,9 +75,8 @@ const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer line
 // found twice; a much thicker one is a bad box spanning several lines, so the line inside it stays
 const DUPLICATE_INSIDE = 0.8,
   DUPLICATE_THICKNESS = 1.5;
-const MAX_STRETCH = 1.15; // a screen whose shape is within this factor of the detector's is stretched; others are letterboxed
-// A segmentation detector (a detect.onnx with one output, a map of text "kernels": each line shrunk by SEG_SHRINK of its
-// thickness per side; trained in the meikiocr lab) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
+// The segmentation detector (detect.onnx's one output is a map of text "kernels": each line shrunk by SEG_SHRINK of its
+// thickness per side) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
 // SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the
 // connected regions of the map above SEG_BIN, split where several rows touch (SEG_SPLIT), whose mean is at least SEG_THRESHOLD,
 // grown back by the shrink, then pieces of one line rejoined (SEG_MERGE_*). It has no limit on lines, and small text on a large
@@ -111,11 +94,8 @@ const SEG_MAX_SIDE = 1600,
   // SEG_MERGE_GAP of the thicker one's height apart
   SEG_MERGE_OVERLAP = 0.6,
   SEG_MERGE_GAP = 0.5;
-// With a segmentation detector, a column is read from a slightly narrower strip further left (x1 and x2 move by these
-// fractions of its width), where the shipped vertical recognizer reads best (lab, synth-v2: vertical CER 0.42 -> 0.27).
-// A vertical model trained in the lab reads segmentation boxes as they are; it comes with recognize-vertical.json,
-// {"segCrop": [0, 0]}, which replaces these fractions (readSegCrop).
-const VREC_SEG_CROP: readonly [number, number] = [-0.07, -0.17];
+// The vertical model reads the detector's columns as they are. recognize-vertical.json beside it can say otherwise:
+// {"segCrop": [x1, x2]} moves a column's x1 and x2 by these fractions of its width before it is read (readSegCrop).
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
@@ -127,9 +107,10 @@ const CPU_OPTIONS = {
   intraOpNumThreads: 4,
   logSeverityLevel: 3,
 };
-// GPU: ONNX Runtime's WebGPU provider (Dawn on Direct3D 12; needs dxcompiler.dll beside onnxruntime.dll). On a GTX 1070 it read
-// three test screens exactly like the CPU: detection 58 ms instead of 115, a 60-line page 0.47 s instead of 1.2 s, 630–670 MB of GPU
-// memory. Not DirectML: with these models it finds no lines and misreads characters, at every optimization level.
+// GPU: ONNX Runtime's WebGPU provider (Dawn on Direct3D 12; needs dxcompiler.dll beside onnxruntime.dll). On a GTX 1070, with
+// rtr46's original models, it read three test screens exactly like the CPU: detection 58 ms instead of 115, a 60-line page
+// 0.47 s instead of 1.2 s, 630–670 MB of GPU memory. Not DirectML: with those models it found no lines and misread characters,
+// at every optimization level.
 const GPU_OPTIONS = {
   executionProviders: ['webgpu'],
   graphOptimizationLevel: 'all',
@@ -143,9 +124,7 @@ const GPU_STALL_MS = 15_000,
 interface Sessions {
   ort: OrtModule;
   det: OrtSession;
-  /** det is a segmentation detector (one output, a text map) instead of the original 960x544 box detector. */
-  segDet: boolean;
-  /** How a segmentation detector's columns are cropped for the vertical recognizer (VREC_SEG_CROP, or readSegCrop's). */
+  /** How the detector's columns are cropped for the vertical recognizer (readSegCrop). */
   vrecSegCrop: readonly [number, number];
   rec: OrtSession;
   /** The vertical recognizer, loaded only with vertical text on. */
@@ -155,9 +134,9 @@ interface Sessions {
 
 class GpuStall extends Error {}
 
-type Models = Pick<Sessions, 'det' | 'segDet' | 'vrecSegCrop' | 'rec' | 'recV'>;
+type Models = Pick<Sessions, 'det' | 'vrecSegCrop' | 'rec' | 'recV'>;
 
-/** The vertical model's own column crop from recognize-vertical.json beside it ({"segCrop": [x1, x2]}), else VREC_SEG_CROP. */
+/** The vertical model's column crop from recognize-vertical.json beside it ({"segCrop": [x1, x2]}), else none. */
 function readSegCrop(dir: string): readonly [number, number] {
   try {
     const crop: unknown = (
@@ -172,9 +151,9 @@ function readSegCrop(dir: string): readonly [number, number] {
     )
       return [crop[0] as number, crop[1] as number];
   } catch {
-    // no file (the shipped model) or not JSON: the default
+    // no file or not JSON: no crop
   }
-  return VREC_SEG_CROP;
+  return [0, 0];
 }
 
 /** Load the models with these session options. If one fails, the others are released (on the GPU each holds hundreds of MB). */
@@ -199,7 +178,6 @@ async function createSessions(
     );
     return {
       det: det!,
-      segDet: det!.outputNames.length === 1,
       vrecSegCrop: readSegCrop(dir),
       rec: rec!,
       recV: recV ?? null,
@@ -520,26 +498,19 @@ export class MeikiOcr implements OcrEngine {
   /** Set to the GPU but running on the CPU: why. */
   gpuFallback: string | null = null;
 
-  readonly #dirs: Readonly<Record<OcrModels, string>>;
+  /** Where the models are: models/meiki-desktop/. */
+  readonly modelDir: string;
   #device: OcrDevice;
   #vertical: boolean;
-  #models: OcrModels;
   #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
   /** The runtime failed to load: the next read tries again (start), instead of failing until a restart. */
   #retryLoad = false;
 
-  /** `modelDirs`: where each model set lives (models/meiki/, models/meiki-desktop/); `models` is the one to load. */
-  constructor(
-    modelDirs: Readonly<Record<OcrModels, string>>,
-    device: OcrDevice = 'cpu',
-    vertical = false,
-    models: OcrModels = 'desktop',
-  ) {
-    this.#dirs = modelDirs;
+  constructor(modelDir: string, device: OcrDevice = 'cpu', vertical = false) {
+    this.modelDir = modelDir;
     this.#device = device;
     this.#vertical = vertical;
-    this.#models = models;
   }
 
   get device(): OcrDevice {
@@ -547,13 +518,6 @@ export class MeikiOcr implements OcrEngine {
   }
   get vertical(): boolean {
     return this.#vertical;
-  }
-  get models(): OcrModels {
-    return this.#models;
-  }
-  /** The chosen model set's folder: models/meiki/ or models/meiki-desktop/. */
-  get modelDir(): string {
-    return this.#dirs[this.#models];
   }
   /** Are the models it needs there? (The vertical one only with vertical text on.) */
   get installed(): boolean {
@@ -579,22 +543,13 @@ export class MeikiOcr implements OcrEngine {
     if (active) this.start();
   }
 
-  /** Use the other model set from now on. `active` (MeikiOCR is the engine in use) frees the old set and loads it now. */
-  setModels(models: OcrModels, active: boolean): void {
-    if (models === this.#models) return;
-    this.#models = models;
-    if (active) this.start();
-  }
-
   start(): void {
     this.stop();
     this.gpuFallback = null;
     if (!this.installed)
       return this.#set(
         false,
-        this.#models === 'games'
-          ? 'MeikiOCR models are not downloaded yet (Settings > Text reader).'
-          : "MeikiOCR's desktop models are missing from models/meiki-desktop/. Reinstall Firefly, or set Models to Games.",
+        "MeikiOCR's models are missing from models/meiki-desktop/. Reinstall Firefly.",
       );
     this.#set(false, null);
     this.#use(this.#load(this.#device));
@@ -757,10 +712,10 @@ export class MeikiOcr implements OcrEngine {
       const e0 = Date.now();
       const detected = await this.#detect(s, img);
       const lines = s.recV ? layoutLines(detected) : detected;
-      // a segmentation detector's columns are read where the vertical recognizer reads best (VREC_SEG_CROP)
+      // columns are read where the vertical recognizer reads best, when its recognize-vertical.json says so
       const crop = s.vrecSegCrop;
       const reading =
-        s.segDet && (crop[0] || crop[1])
+        crop[0] || crop[1]
           ? lines.map(l => (l.vertical ? vrecCropBox(l, crop) : l))
           : lines;
       const found = await this.#readLines(s, img, reading, signal);
@@ -797,69 +752,11 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /**
-   * The text lines on the image, top to bottom, in image pixels. The detector wants 960x544: a screen is stretched to fit (as it
-   * was trained), but a very wide strip would be squashed beyond recognition, so it is scaled uniformly, centred and padded
-   * with its own average colour instead.
+   * The text lines on the image, in image pixels: the screen scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE
+   * (`segInputSize`), the detector's text map turned into lines (`linesFromTextMap`), pieces of a line rejoined
+   * (`mergeRowFragments`), duplicates dropped, top to bottom.
    */
   async #detect(s: Sessions, img: Raster): Promise<LineBox[]> {
-    if (s.segDet) return this.#detectSeg(s, img);
-    const input = new Float32Array(3 * DET_H * DET_W);
-    const ratio = img.width / img.height / (DET_W / DET_H);
-    let sx = DET_W / img.width,
-      sy = DET_H / img.height,
-      dw = DET_W,
-      dh = DET_H,
-      padX = 0,
-      padY = 0;
-    if (ratio > MAX_STRETCH || ratio < 1 / MAX_STRETCH) {
-      sx = sy = Math.min(sx, sy);
-      dw = Math.max(1, Math.round(img.width * sx));
-      dh = Math.max(1, Math.round(img.height * sy));
-      padX = Math.floor((DET_W - dw) / 2);
-      padY = Math.floor((DET_H - dh) / 2);
-      const [r, g, b] = averageColour(img);
-      const plane = DET_W * DET_H;
-      input.fill(r, 0, plane);
-      input.fill(g, plane, 2 * plane);
-      input.fill(b, 2 * plane, 3 * plane);
-    }
-    resizeInto(
-      img,
-      { x: 0, y: 0, w: img.width, h: img.height },
-      { out: input, outW: DET_W, outH: DET_H, x: padX, y: padY, w: dw, h: dh },
-    );
-    const { det } = s;
-    const out = await this.#run(s, det, input, DET_W, DET_H);
-    const boxes = out[det.outputNames[1] ?? 'boxes']?.data ?? [];
-    const scores = out[det.outputNames[2] ?? 'scores']?.data ?? [];
-    const lines: ScoredLine[] = [];
-    for (let i = 0; i < scores.length; i++) {
-      const conf = Number(scores[i]);
-      if (conf <= DET_THRESHOLD) continue;
-      const x1 = Math.max(0, Math.floor((Number(boxes[i * 4]) - padX) / sx));
-      const y1 = Math.max(
-        0,
-        Math.floor((Number(boxes[i * 4 + 1]) - padY) / sy),
-      );
-      const x2 = Math.min(
-        img.width,
-        Math.ceil((Number(boxes[i * 4 + 2]) - padX) / sx),
-      );
-      const y2 = Math.min(
-        img.height,
-        Math.ceil((Number(boxes[i * 4 + 3]) - padY) / sy),
-      );
-      if (x2 - x1 > 2 && y2 - y1 > 2) lines.push({ x1, y1, x2, y2, conf });
-    }
-    return dropDuplicateLines(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
-  }
-
-  /**
-   * The text lines found by a segmentation detector: the screen scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE
-   * (`segInputSize`), its text map turned into lines (`linesFromTextMap`), pieces of a line rejoined (`mergeRowFragments`),
-   * duplicates dropped, top to bottom.
-   */
-  async #detectSeg(s: Sessions, img: Raster): Promise<LineBox[]> {
     const [w, h] = segInputSize(img.width, img.height);
     const input = new Float32Array(3 * w * h);
     const full = { x: 0, y: 0, w: img.width, h: img.height };
@@ -1213,33 +1110,15 @@ export function mergeRowFragments(lines: ScoredLine[]): ScoredLine[] {
   return out;
 }
 
-/** The strip of a segmentation detector's column that the vertical recognizer reads (x1, x2 moved by crop x width). */
+/** The strip of a detected column that the vertical recognizer reads (x1, x2 moved by crop x width). */
 export function vrecCropBox(
   l: LineBox,
-  crop: readonly [number, number] = VREC_SEG_CROP,
+  crop: readonly [number, number],
 ): LineBox {
   const w = l.x2 - l.x1,
     x1 = Math.max(0, Math.round(l.x1 + crop[0] * w)),
     x2 = Math.round(l.x2 + crop[1] * w);
   return x2 > x1 ? { ...l, x1, x2 } : l;
-}
-
-/** The image's average colour as R, G, B in 0..1, from about 4000 of its pixels. */
-function averageColour(img: Raster): [number, number, number] {
-  const total = img.width * img.height,
-    stride = Math.max(1, Math.floor(total / 4000)),
-    n = img.channels;
-  let r = 0,
-    g = 0,
-    b = 0,
-    count = 0;
-  for (let p = 0; p < total; p += stride, count++) {
-    const i = p * n;
-    r += img.data[n === 1 ? i : i + 2] ?? 0;
-    g += img.data[n === 1 ? i : i + 1] ?? 0;
-    b += img.data[i] ?? 0;
-  }
-  return [r / count / 255, g / count / 255, b / count / 255];
 }
 
 /**

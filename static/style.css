@@ -449,8 +449,6 @@ body.desktop-mode #tab-lines { display: none; }
   border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); color: var(--ink-2); font-size: 12.5px;
 }
 .callout .grow { flex: 1 1 200px; }
-#ocr-progress { color: var(--muted); font-variant-numeric: tabular-nums; }
-#ocr-progress:empty { display: none; }
 /* "?" marks: point at one or tab to it for the longer explanation, shown in #tip */
 .tip {
   display: inline-grid; place-items: center; flex: none; width: 15px; height: 15px; margin-left: 6px; vertical-align: 1px;

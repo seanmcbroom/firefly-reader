@@ -16,7 +16,6 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `ocrEngine` | `"windows"` | `POST /api/ocr/settings` `engine` | `OcrManager`: `windows` or `meiki` |
 | `ocrDevice` | `"cpu"` | `POST /api/ocr/settings` `device` | MeikiOCR: `cpu` or `gpu` |
 | `ocrVertical` | `false` | `POST /api/ocr/settings` `vertical` | MeikiOCR also reads vertical text (loads a third model) |
-| `ocrModels` | `"desktop"` | `POST /api/ocr/settings` `models` | MeikiOCR's model set: `desktop` (the lab's, `models/meiki-desktop/`) or `games` (rtr46's, `models/meiki/`) |
 | `theme` | `"auto"` | `POST /api/theme` | the page, the native popups, the app window's first colour: `auto`, `light`, `cocoa`, `dark`, `hanami` |
 | `hotkeys` | see below | `POST /api/hotkeys` | the page; the helper (`describe`, `hold`) |
 | `freeCursor` | `"auto"` | `POST /api/overlay/settings` | the helper: `auto`, `always`, `off` |

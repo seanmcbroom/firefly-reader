@@ -43,7 +43,7 @@ Firefly is built to sit next to a 3D game without costing it frames:
 | Reading a game screen, MeikiOCR          | about 250 ms on CPU, 75 ms on GPU               |
 | Reading a desktop page, MeikiOCR         | about 0.58 s on CPU, 0.16 s on GPU              |
 
-<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each) with its Desktop pages models (the default), vertical text on.</sub>
+<sub>Measured on a Ryzen 5 1600 with a GTX 1070. MeikiOCR: the median over 15 game screenshots and 5 desktop pages (14-54 lines each), vertical text on.</sub>
 
 ## Install
 
@@ -77,7 +77,7 @@ Change them under **Hotkeys**.
 
 - **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
-- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick for game-style fonts, and **Runs on: GPU** makes it faster but shares your graphics card. Its **Models** setting picks **Desktop pages** (the default): smaller, faster models that read web pages, documents, small text and most games well. Or it picks **Games**: rtr46's original models, still the best on clean game dialogue.
+- **Text reader:** Windows' reader is the default. MeikiOCR is the better pick: it reads game fonts, web pages, documents and small text, and **Runs on: GPU** makes it faster but shares your graphics card.
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
@@ -98,7 +98,7 @@ How it all fits together is in [docs/](docs/README.md); how to contribute is in 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
-- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Firefly's text reader is a port of its pipeline. Its models by rtr46 are the Games models, LGPL-3.0. The Desktop pages models are smaller ones trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, also LGPL-3.0. They run with ONNX Runtime (MIT).
+- [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Firefly's text reader is a port of its pipeline. Its models are trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, LGPL-3.0. They run with ONNX Runtime (MIT).
 - [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Firefly reads its dictionary format and follows its Anki card fields and furigana splitting.
 - Noto Serif JP, SIL Open Font License.
 - Microsoft WebView2 SDK, BSD 3-clause.

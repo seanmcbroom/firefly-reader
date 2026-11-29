@@ -123,8 +123,7 @@ static/            index.html, style.css, fonts, the icon
 native/overlay/    the Desktop mode helper (C# 5)
 native/launcher/   the tray launcher and app window (C# 5), the WebView2 SDK DLLs
 native/ocr.ps1     the Windows OCR worker (PowerShell 5.1)
-models/meiki/      MeikiOCR's Games models, rtr46's (committed, ~44 MB; the third reads vertical text)
-models/meiki-desktop/  its Desktop pages models, trained in the meikiocr lab (committed, ~19 MB)
+models/meiki-desktop/  MeikiOCR's models, trained in the meikiocr lab (committed, ~19 MB; the third reads vertical text)
 scripts/           packaging, the icon, the popup fonts, the WebView2 SDK
 installer/         the Inno Setup script
 docs/              these pages and the README's images (not packaged)

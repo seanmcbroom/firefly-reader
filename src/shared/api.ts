@@ -96,7 +96,6 @@ export type ServerEvent =
   | { type: 'anki'; configured: boolean }
   /** The text reader changed, or became ready, or failed. */
   | ({ type: 'ocr' } & StatusResponse['ocr'])
-  | { type: 'ocr-models'; downloading: boolean; pct: number; error?: string }
   | { type: 'lookup'; item: LookupItem }
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
@@ -105,7 +104,7 @@ export type ServerEvent =
   /** What the popups show or how big they are changed: cached lookups are out of date. */
   | ({ type: 'dict-settings' } & DictSettings);
 
-// ---- OCR: POST /api/ocr (a PNG), GET/POST /api/ocr/settings, POST /api/ocr/models ----
+// ---- OCR: POST /api/ocr (a PNG), GET/POST /api/ocr/settings ----
 
 /** The text readers: Windows' built-in OCR or MeikiOCR. */
 export const OCR_ENGINES = ['windows', 'meiki'] as const;
@@ -114,13 +113,6 @@ export type OcrEngineName = (typeof OCR_ENGINES)[number];
 /** Where MeikiOCR runs: the CPU, or the GPU (ONNX Runtime's WebGPU provider, on Direct3D 12). */
 export const OCR_DEVICES = ['cpu', 'gpu'] as const;
 export type OcrDevice = (typeof OCR_DEVICES)[number];
-
-/**
- * MeikiOCR's model set: rtr46's own (models/meiki/, the best on game fonts) or the smaller ones trained from them in the
- * meikiocr lab (models/meiki-desktop/, better on desktop pages and small text). Only the chosen set is loaded.
- */
-export const OCR_MODELS = ['games', 'desktop'] as const;
-export type OcrModels = (typeof OCR_MODELS)[number];
 
 /** Largest image side a text reader accepts unless it says otherwise. */
 export const DEFAULT_MAX_DIM = 10000;
@@ -154,24 +146,19 @@ export interface OcrResult {
   engineMs?: number;
 }
 
-/** Whether MeikiOCR can run (ONNX Runtime present, models installed) and how a model download is going. */
+/** Whether MeikiOCR can run: ONNX Runtime present, its models (models/meiki-desktop/) there. */
 export interface MeikiStatus {
   runtime: boolean;
   installed: boolean;
-  downloading: boolean;
-  pct: number;
-  error?: string;
 }
 
-/** Which text reader is in use, and the state of the optional MeikiOCR engine. */
+/** Which text reader is in use, and the state of MeikiOCR. */
 export interface OcrSettingsResponse {
   engine: OcrEngineName;
   /** Where MeikiOCR is set to run. */
   device: OcrDevice;
   /** Whether MeikiOCR also reads vertical text (loads a third model). */
   vertical: boolean;
-  /** MeikiOCR's model set. */
-  models: OcrModels;
   /** Set to GPU but running on the CPU: why (no usable GPU, or it stopped responding). */
   gpuFallback?: string;
   ready: boolean;
@@ -179,7 +166,7 @@ export interface OcrSettingsResponse {
   meiki: MeikiStatus;
 }
 export type OcrSettingsRequest = Partial<
-  Pick<OcrSettingsResponse, 'engine' | 'device' | 'vertical' | 'models'>
+  Pick<OcrSettingsResponse, 'engine' | 'device' | 'vertical'>
 >;
 
 // ---- Desktop mode: POST /api/overlay, GET/POST /api/overlay/settings ----

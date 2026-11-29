@@ -107,10 +107,6 @@ function onServerEvent(ev: ServerEvent): void {
       settings.apply(ev);
       void status.refresh();
       return;
-    case 'ocr-models':
-      settings.apply(ev);
-      if (!ev.downloading) void status.refresh();
-      return;
     case 'dict':
       dicts.set(ev);
       if (ev.error) flash(`Dictionary: ${ev.error}`, true);

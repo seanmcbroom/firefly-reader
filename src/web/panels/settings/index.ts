@@ -14,7 +14,7 @@ import { StartupSection } from './startup.ts';
 /** The server events Settings shows. */
 type SettingsEvent = Extract<
   ServerEvent,
-  { type: 'ocr' | 'ocr-models' | 'dict-settings' | 'anki-backfill' }
+  { type: 'ocr' | 'dict-settings' | 'anki-backfill' }
 >;
 
 export class SettingsPanel {
@@ -53,9 +53,6 @@ export class SettingsPanel {
     switch (ev.type) {
       case 'ocr':
         void this.#ocr.refresh();
-        break;
-      case 'ocr-models':
-        this.#ocr.models(ev);
         break;
       case 'dict-settings':
         this.#popup.render(ev);

@@ -41,8 +41,7 @@ started in the background; its progress comes as events.
 | --- | --- | --- |
 | `POST /api/ocr` | a PNG body | `OcrResult`; 500 `{ error }` if the read failed |
 | `GET /api/ocr/settings` | | `OcrSettingsResponse` |
-| `POST /api/ocr/settings` | `OcrSettingsRequest` (any of `engine`, `device`, `vertical`, `models`) | `OcrSettingsResponse` |
-| `POST /api/ocr/models` | | 202; progress as `ocr-models` events |
+| `POST /api/ocr/settings` | `OcrSettingsRequest` (any of `engine`, `device`, `vertical`) | `OcrSettingsResponse` |
 
 ### Desktop mode (`overlay/routes.ts`)
 
@@ -103,7 +102,6 @@ handles every type in one `switch` in `src/web/main.ts`.
 | Type | Sent when |
 | --- | --- |
 | `ocr` | the text reader changed, became ready or failed (`OcrManager.onChange`) |
-| `ocr-models` | MeikiOCR's model download progressed, finished or failed |
 | `dict` | a dictionary was added, removed, reordered, or its download or build progressed (`error` if one failed) |
 | `dict-settings` | the popup settings changed: cached lookups are out of date |
 | `lookup` | a lookup was counted (from the page or the helper) |

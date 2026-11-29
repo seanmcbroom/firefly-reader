@@ -150,10 +150,10 @@
       <header><h3>Text reader</h3><span id="ocr-chip" class="chip" hidden></span></header>
       <div class="form">
         <div class="row">
-          <span class="lbl"><label for="ocr-engine">Engine</label><button type="button" class="tip" aria-label="About the engines" data-tip="MeikiOCR is made for game text and reads horizontal lines, and vertical ones when turned on below. Windows OCR comes with Windows and needs its Japanese OCR component.">?</button></span>
+          <span class="lbl"><label for="ocr-engine">Engine</label><button type="button" class="tip" aria-label="About the engines" data-tip="MeikiOCR reads games, web pages, documents and small text: horizontal lines, and vertical ones when turned on below. Windows OCR comes with Windows and needs its Japanese OCR component.">?</button></span>
           <select id="ocr-engine">
+            <option value="meiki">MeikiOCR</option>
             <option value="windows">Windows OCR</option>
-            <option value="meiki">MeikiOCR (best for games)</option>
           </select>
         </div>
         <div id="ocr-device-row" class="row" hidden>
@@ -163,21 +163,12 @@
             <option value="gpu">GPU (faster)</option>
           </select>
         </div>
-        <div id="ocr-models-row" class="row" hidden>
-          <span class="lbl"><label for="ocr-models">Models</label><button type="button" class="tip" aria-label="About the model sets" data-tip="Desktop pages (the default): smaller, faster models trained from MeikiOCR's own; they read web pages, documents, small text and most games well. Games: MeikiOCR's original models, still the best on clean game dialogue. Only the chosen set is loaded.">?</button></span>
-          <select id="ocr-models">
-            <option value="desktop">Desktop pages</option>
-            <option value="games">Games</option>
-          </select>
-        </div>
         <div id="ocr-vertical-row" class="row" hidden>
           <span class="ctl checkline"><label class="check"><input id="ocr-vertical" type="checkbox"> Read vertical text</label><button type="button" class="tip" aria-label="About vertical text" data-tip="Also read text written in columns, top to bottom and right to left. Loads one more model, which uses a little more memory.">?</button></span>
         </div>
         <p id="ocr-state" class="note" hidden></p>
         <div id="ocr-meiki" class="callout" hidden>
-          <span class="grow"><span id="ocr-meiki-note"></span><button type="button" class="tip" aria-label="About the models" data-tip="Models from Hugging Face, under the LGPL-3.0 licence: two, and a third for vertical text.">?</button></span>
-          <span id="ocr-progress"></span>
-          <button id="ocr-download" class="btn primary small">Download</button>
+          <span class="grow" id="ocr-meiki-note"></span>
         </div>
       </div>
     </section>
@@ -335,8 +326,7 @@
       <li><a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank" rel="noopener">JMdict</a> by the <a href="https://www.edrdg.org" target="_blank" rel="noopener">Electronic Dictionary Research and Development Group</a> (EDRDG), CC BY-SA 4.0. The dictionary data Jitendex is built from.</li>
       <li><a href="https://tatoeba.org" target="_blank" rel="noopener">Tatoeba</a>, CC BY 2.0 FR. The example sentences in Jitendex.</li>
       <li><a href="https://github.com/rtr46/meikiocr" target="_blank" rel="noopener">MeikiOCR</a> by rtr46, Apache-2.0. The text reader is a port of its pipeline.</li>
-      <li>MeikiOCR models by rtr46, LGPL-3.0. The Games models.</li>
-      <li>The Desktop pages models: smaller ones trained in <a href="https://github.com/seanmcbroom/meikiocr" target="_blank" rel="noopener">a fork of MeikiOCR</a>, with rtr46's models as teachers, LGPL-3.0.</li>
+      <li>MeikiOCR's models, trained in <a href="https://github.com/seanmcbroom/meikiocr" target="_blank" rel="noopener">a fork of MeikiOCR</a> with rtr46's models as teachers, LGPL-3.0.</li>
       <li><a href="https://onnxruntime.ai" target="_blank" rel="noopener">ONNX Runtime</a>, MIT. Runs MeikiOCR.</li>
       <li><a href="https://github.com/yomidevs/yomitan" target="_blank" rel="noopener">Yomitan</a>, GPL-3.0. Its dictionary format, Anki card fields and furigana splitting are what Firefly follows.</li>
       <li><a href="https://fonts.google.com/noto/specimen/Noto+Serif+JP" target="_blank" rel="noopener">Noto Serif JP</a>, SIL Open Font License 1.1.</li>

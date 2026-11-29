@@ -2,7 +2,7 @@
 // Inno Setup 6 is installed) wraps it in an installer. Layout:
 //   release/Firefly/Firefly.exe   tray launcher (native/launcher), with the WebView2 SDK DLLs and NOTICES.txt beside it
 //   release/Firefly/app/          node.exe, package.json, src/server + src/shared (.ts, run as they are), static/, dist/,
-//                                 native/ocr.ps1, prebuilt bin/overlay.exe, models/meiki(-desktop), production node_modules/
+//                                 native/ocr.ps1, prebuilt bin/overlay.exe, models/meiki-desktop, production node_modules/
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -111,7 +111,6 @@ for (const rel of [
   'src/shared',
   'static',
   'native/ocr.ps1',
-  'models/meiki',
   'models/meiki-desktop',
   'package.json',
   'package-lock.json',
@@ -205,8 +204,6 @@ Firefly Reader bundles these third-party components:
 - Node.js ${process.version} (app\\node.exe), MIT license, https://nodejs.org
 - ONNX Runtime (app\\node_modules\\onnxruntime-node), MIT license, https://onnxruntime.ai
 - Anthropic TypeScript SDK (app\\node_modules\\@anthropic-ai\\sdk), MIT license
-- MeikiOCR models by rtr46 (app\\models\\meiki), LGPL-3.0, https://github.com/rtr46/meikiocr
-  and https://huggingface.co/rtr46
 - MeikiOCR desktop models (app\\models\\meiki-desktop), LGPL-3.0, trained in
   https://github.com/seanmcbroom/meikiocr with rtr46's models as teachers
 - MeikiOCR's pipeline (ported in app\\src\\server\\ocr\\meiki.ts), Apache-2.0, https://github.com/rtr46/meikiocr
