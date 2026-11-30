@@ -1,6 +1,7 @@
 ﻿# Makes static/icon.ico (the window, taskbar and tray icon) from the mark: docs/images/mark.svg (a red book with 蛍 on its
-# cover; also the README's picture) and docs/images/mark-small.svg (the 16/24 px version, without the blurred shadow and
-# fine detail). The SVGs are drawn by headless Edge on a transparent page, each at its size.
+# cover; also the README's picture) and docs/images/mark-small.svg (every size below 256 px: no blurred shadow, and a
+# simpler 蛍 drawn on the pixel grid). The SVGs are drawn by headless Edge on a transparent page, each at its size. mark-small.svg is also
+# copied to static/mark.svg, the mark beside the name in the page's app bar.
 # 16, 24, 32, 48 and 256 px images (small sizes as 32-bit DIBs so .NET's Icon class reads them, 256 as PNG).
 # Run once after changing the drawing; the .ico is committed:  powershell -File scripts/make-icon.ps1 [preview.png]
 param([string]$Preview)
@@ -21,7 +22,7 @@ $sizes = 16, 24, 32, 48, 256
 $x = 0
 $cells = @()
 $imgs = foreach ($s in $sizes) {
-    $file = if ($s -le 24) { 'mark-small.svg' } else { 'mark.svg' }
+    $file = if ($s -lt 256) { 'mark-small.svg' } else { 'mark.svg' }
     $uri = ([System.Uri](Join-Path $docs $file)).AbsoluteUri
     $cells += , @($x, $s)
     "<img src=""$uri"" width=""$s"" height=""$s"" style=""position:absolute;left:${x}px;top:0"">"
@@ -95,3 +96,5 @@ $w.Flush()
 $file = Join-Path $static 'icon.ico'
 [System.IO.File]::WriteAllBytes($file, $out.ToArray())
 Write-Output "wrote $file ($($out.Length) bytes)"
+Copy-Item (Join-Path $docs 'mark-small.svg') (Join-Path $static 'mark.svg')
+Write-Output "wrote $(Join-Path $static 'mark.svg')"

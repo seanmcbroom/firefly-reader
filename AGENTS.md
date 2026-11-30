@@ -54,8 +54,9 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
   `Theme.cs`. The helper's protocol is documented at the top of `Program.cs` and in docs/desktop-mode.md.
 - **Colours and radii are tokens**, never hard-coded. The dark set exists twice in `style.css` (explicit and Auto); keep both
   and `Theme.cs` identical, and re-run a contrast audit (AA text, 3:1 borders) after touching colours.
-- The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` in `index.html`, and
-  never put `--` inside an SVG comment. Rerun `scripts/make-popup-fonts.py` if the Noto woff2 changes.
+- The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` and
+  `/mark.svg?v=N` in `index.html`, and never put `--` inside an SVG comment. Rerun `scripts/make-popup-fonts.py` if the
+  Noto woff2 changes.
 - Third-party code, fonts or models go in the Credits sheet (`static/index.html`) and `scripts/package.ts`'s NOTICES.txt.
 - The name: **Firefly Reader** in titles (window, `<title>`, installer, Start menu, About, releases); **Firefly** in running text
   and behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files, the default Anki tag).

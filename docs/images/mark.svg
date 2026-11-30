@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- The mark: a red book with 蛍 (firefly) debossed on its cover. scripts/make-icon.ps1 renders it (with mark-small.svg, the 16/24 px version) into static/icon.ico: the window, taskbar and tray icon. The README shows it too. -->
+  <!-- The mark: a red book with 蛍 (firefly) debossed on its cover. scripts/make-icon.ps1 renders it (with mark-small.svg, the version for every size below 256 px) into static/icon.ico: the window, taskbar and tray icon. The README shows it too. -->
   <title>Firefly Reader</title>
   <defs>
     <linearGradient id="cover" x1="0" y1="0" x2="0.35" y2="1">

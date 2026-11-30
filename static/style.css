@@ -256,8 +256,9 @@ select:hover { background: var(--hover); }
 
 /* ---------- app bar ---------- */
 #appbar { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 16px; min-height: 52px; background: var(--page); border-bottom: 1px solid var(--line); }
-/* the app's name, set like a heading (the mark is only the window's and tray's icon) */
-.brand { flex: none; font: 700 18px/1 var(--display); color: var(--ink); white-space: nowrap; }
+/* the mark and the app's name, set like a heading; the mark is not draggable so the launcher window's drag still works */
+.brand { flex: none; display: flex; align-items: center; gap: 8px; font: 700 18px/1 var(--display); color: var(--ink); white-space: nowrap; }
+.brand .mark { flex: none; width: 24px; height: 24px; -webkit-user-drag: none; user-select: none; }
 #status { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools { margin-left: auto; display: flex; gap: 2px; }
 /* the launcher's own window (native/launcher/AppWindow.cs) has no title bar: the app bar drags the window and ends in

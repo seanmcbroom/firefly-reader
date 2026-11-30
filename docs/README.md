@@ -21,6 +21,6 @@ changing. [AGENTS.md](../AGENTS.md) at the root has the short version: the hard 
 | [development.md](development.md) | how to run it, and how to check a change (scratch servers, headless Edge, fakes) |
 
 `images/` holds the README's pictures and the drawing of the mark (`mark.svg`, `mark-small.svg`), which
-`scripts/make-icon.ps1` turns into `static/icon.ico`. None of `docs/` is packaged.
+`scripts/make-icon.ps1` turns into `static/icon.ico` and `static/mark.svg` (the app bar's mark). None of `docs/` is packaged.
 
 When behaviour, layout or a convention these pages describe changes, update the page in the same change.

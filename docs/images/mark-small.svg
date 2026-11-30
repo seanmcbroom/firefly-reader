@@ -1,18 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- The mark at 16 and 24 px (scripts/make-icon.ps1): the book of mark.svg without its blurred shadow, sheen and page lines, which only smudge at that size. Its edges sit on the 16 px grid (16 units = 1 px), it fills more of the square, and 蛍 is larger, darker and drawn with a stroke so it holds together. -->
+  <!-- The mark below 256 px (scripts/make-icon.ps1 draws it at 16, 24, 32 and 48 px; the 256 px image is mark.svg), also the app bar's mark (static/mark.svg). It is mark.svg's book with its gradients, crease and sheen but no blurred shadow or page lines, filling more of the square. 蛍 is not the font's glyph, whose serifs and hooks smudge when small: it is drawn by hand as round strokes 16 units wide, each centred in a 16 unit cell (16 units = 1 px at 16 px, 2 at 32, 3 at 48), so every stroke is a whole pixel wide at those sizes. The glyph takes cells 5 to 13 across and 2 to 10 down: the three strokes on top, the cover in row 4, the box of its insect in rows 6 to 8, the bottom in row 10. As on mark.svg it is debossed: a faint light copy just below it. -->
   <title>Firefly Reader</title>
   <defs>
     <linearGradient id="cover" x1="0" y1="0" x2="0.35" y2="1">
       <stop offset="0" stop-color="#FF7C57"/>
       <stop offset="1" stop-color="#EA5535"/>
     </linearGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B8432C"/>
+      <stop offset="1" stop-color="#9A3220"/>
+    </linearGradient>
+    <linearGradient id="pages" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF4E2"/>
+      <stop offset="1" stop-color="#EBD8BA"/>
+    </linearGradient>
+    <linearGradient id="hinge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7A2414" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#7A2414" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="face">
+      <rect x="16" y="0" width="240" height="224" rx="20"/>
+    </clipPath>
+    <!-- 蛍: the three strokes on top, the cover, the box, its centre stroke, the bottom and the dot -->
+    <path id="k" d="M104 40L120 56M152 40V56M200 40L184 56M88 88V72H216V88M104 104H200V136H104ZM152 104V168M88 168H184M200 152L216 168"/>
   </defs>
   <!-- back board, then the page block showing under the cover -->
-  <rect x="16" y="16" width="208" height="224" rx="24" fill="#9A3220"/>
-  <rect x="32" y="176" width="192" height="48" rx="8" fill="#F3E2C6"/>
-  <!-- front cover and its hinge -->
-  <rect x="48" y="0" width="192" height="208" rx="24" fill="url(#cover)"/>
-  <rect x="48" y="12" width="16" height="184" fill="#B8432C" opacity="0.45"/>
-  <!-- 蛍 -->
-  <path transform="translate(66.6 158.9) scale(0.153 -0.153)" fill="#5A1A0E" stroke="#5A1A0E" stroke-width="35" stroke-linejoin="round" d="M181 828 171 821C209 779 250 711 256 654C340 587 421 763 181 828ZM411 846 400 841C428 795 458 726 458 667C538 591 636 759 411 846ZM658 152 652 142C688 121 720 90 745 58L549 50V221H713V178H728C758 178 805 195 806 202V390C826 394 841 403 847 411L749 485L703 435H549V527C572 531 580 540 581 553L456 564V435H304L208 475V155H221C257 155 297 174 297 183V221H456V46C300 40 171 36 99 35L139 -78C150 -76 161 -68 168 -56C428 -22 619 8 763 34C783 5 797 -24 805 -47C852 -129 937 -60 892 17C854 78 772 125 658 152ZM713 250H549V406H713ZM297 250V406H456V250ZM728 841C703 773 659 680 617 613H188C185 633 179 654 171 677H157C160 620 125 563 94 540C66 525 49 498 61 468C75 435 120 432 147 454C175 476 195 521 192 584H813C802 548 785 503 771 474L782 467C827 491 889 533 924 565C944 566 955 569 963 576L867 668L811 613H648C714 663 783 727 825 776C847 773 860 781 865 792Z"/>
+  <rect x="0" y="16" width="224" height="240" rx="16" fill="url(#board)"/>
+  <rect x="16" y="192" width="208" height="48" rx="8" fill="url(#pages)"/>
+  <!-- front cover, hinge shading and crease, sheen -->
+  <rect x="16" y="0" width="240" height="224" rx="20" fill="url(#cover)"/>
+  <g clip-path="url(#face)">
+    <rect x="16" y="0" width="28" height="224" fill="url(#hinge)"/>
+    <rect x="38" y="0" width="4" height="224" fill="#C8462C"/>
+    <rect x="42" y="0" width="2" height="224" fill="#FF9878" opacity="0.7"/>
+  </g>
+  <rect x="18" y="2" width="236" height="220" rx="18" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="4"/>
+  <!-- 蛍, debossed -->
+  <g fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#k" transform="translate(0 4)" stroke="#FF9F80" stroke-opacity="0.35"/>
+    <use href="#k" stroke="#5A1A0E"/>
+  </g>
 </svg>

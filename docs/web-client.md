@@ -86,4 +86,5 @@ messages to the window ([packaging.md](packaging.md#the-app-window-nativelaunche
 ## Before first paint
 
 An inline script in `index.html` applies the saved theme from `localStorage` before the stylesheet paints, so a dark theme
-never flashes white. The page's favicon is `/icon.ico?v=N` (bump `N` when the icon changes).
+never flashes white. The page's favicon is `/icon.ico?v=N` and the app bar's mark `/mark.svg?v=N` (bump `N` in both when
+the icon changes).

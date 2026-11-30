@@ -59,16 +59,18 @@ After touching any colour token, re-run a contrast audit for every theme: **AA**
 
 ## Name and mark
 
-- The app bar shows the name "Firefly Reader" in Noto Serif JP (`.brand`), no logo.
-- **The mark**: a red book with 蛍 (firefly) debossed on its cover. It is used only for the window, taskbar and tray icon,
-  and the README's picture.
-  - `docs/images/mark.svg` is the drawing; `docs/images/mark-small.svg` the 16 and 24 px version: no blurred shadow, sheen
-    or page lines (they only smudge at that size), edges on the 16 px grid, and a larger 蛍 drawn with a stroke so it holds
-    together.
+- The app bar shows the mark at 24 px and the name "Firefly Reader" in Noto Serif JP (`.brand`).
+- **The mark**: a red book with 蛍 (firefly) debossed on its cover. It is the window, taskbar and tray icon, the app bar's
+  mark and the README's picture.
+  - `docs/images/mark.svg` is the drawing (256 px and the README); `docs/images/mark-small.svg` is the version for every
+    size below 256 px (16 to 48, so the taskbar at any scaling) and the app bar. It keeps mark.svg's book (gradients,
+    crease, sheen) without the blurred shadow and page lines, and fills more of the square. Its 蛍 is not the font's: the
+    serifs and hooks smudge when small, so it is drawn by hand as simple round strokes on the 16 px grid (a whole pixel
+    wide at 16, 32 and 48 px), debossed like mark.svg's but a little darker. The SVG's comment has the grid.
   - `powershell -File scripts/make-icon.ps1 [preview.png]` renders both with headless Edge into `static/icon.ico` (16, 24, 32,
-    48 and 256 px). Rerun it after changing either SVG.
-  - The page's favicon (the taskbar icon of an `npm start` Edge window) is `/icon.ico?v=N` in `index.html`: **bump `N` when
-    the icon changes**, or Edge keeps showing the old one.
+    48 and 256 px) and copies mark-small.svg to `static/mark.svg`. Rerun it after changing either SVG.
+  - The page's favicon (the taskbar icon of an `npm start` Edge window) is `/icon.ico?v=N` in `index.html`, and the app
+    bar's mark `/mark.svg?v=N`: **bump `N` in both when the icon changes**, or Edge keeps showing the old one.
   - **No `--` inside SVG comments**: it is invalid XML and the file stops rendering.
 - Naming: **Firefly Reader** in titles (window, `<title>`, installer, Start menu, About, release titles); **Firefly** in running
   text and everything behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files, the default Anki
