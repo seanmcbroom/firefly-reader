@@ -83,6 +83,7 @@ started in the background; its progress comes as events.
 | `GET /api/anki/fields?model=` | | `AnkiFieldsResponse` |
 | `POST /api/anki/check` | `AnkiCheckRequest` | `AnkiCheckResponse` |
 | `POST /api/anki/add` | `AnkiCardRequest` | `AnkiAddResponse` |
+| `POST /api/anki/open` | `AnkiOpenRequest` | `AnkiOpenResponse`; shows the card in Anki's browser (502 when there is none) |
 | `POST /api/anki/backfill/preview` | | `AnkiBackfillPreview` (changes nothing) |
 | `POST /api/anki/backfill` | | 202; progress as `anki-backfill` events |
 

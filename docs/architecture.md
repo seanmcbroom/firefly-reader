@@ -80,7 +80,8 @@ Holding the key over a popup instead looks up the Japanese inside it, in a neste
 
 The **+** on an entry sends the entry, the sentence it was read in and a screenshot (`POST /api/anki/add`, or the helper's
 `{type:"anki"}`). The server fills the note's field templates (`{expression}`, `{glossary}`, `{sentence}`…), stores the
-pictures through AnkiConnect, then adds the note ([anki.md](anki.md)).
+pictures through AnkiConnect, then adds the note ([anki.md](anki.md)). The **+** then becomes an arrow that shows the card in
+Anki's browser (`POST /api/anki/open`, the helper's `{type:"ankiOpen"}`).
 
 ### Describing a scene
 

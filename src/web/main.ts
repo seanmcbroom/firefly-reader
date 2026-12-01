@@ -7,7 +7,7 @@ import { Sources } from './app/sources.ts';
 import { StatusBar } from './app/status.ts';
 import { Tabs } from './app/tabs.ts';
 import { ThemeSwitch } from './app/theme.ts';
-import { windowButtons } from './app/window.ts';
+import { windowButtons, yieldFocus } from './app/window.ts';
 import { Capture, DESKTOP_SOURCE } from './capture/capture.ts';
 import { RegionSelector } from './capture/region.ts';
 import { VideoTextLayer } from './capture/video-text.ts';
@@ -66,6 +66,7 @@ const sources = new Sources({
 new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 new AboutPanel();
 windowButtons($('#caption'));
+popup.yieldFocus = yieldFocus; // a card opened in Anki: its browser may come in front of the app window
 initTips();
 
 // What follows the server's status: lookups need a dictionary, the + needs Anki set up, scene descriptions need a key.

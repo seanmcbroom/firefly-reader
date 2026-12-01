@@ -140,6 +140,7 @@ export class Overlay {
     describe: m => this.#describe(m),
     ankiCheck: m => this.#ankiCheck(m),
     anki: m => this.#ankiAdd(m),
+    ankiOpen: m => this.#ankiOpen(m),
     // The helper's popup stayed up long enough to count as a lookup.
     seen: m => {
       const item = this.#deps.lookups.record({
@@ -374,10 +375,33 @@ export class Overlay {
     }
   }
 
-  async #ankiAdd(m: Msg): Promise<void> {
+  /** Adds a card. The answer carries its note id, which the button then opens. */
+  #ankiAdd(m: Msg): Promise<void> {
+    return this.#ankiReply(m, async () => ({
+      noteId: await this.#deps.anki.add(m.card as AnkiCardRequest),
+    }));
+  }
+
+  /** Shows the word's card in Anki's browser: the note added from the popup (`noteId`), else the word's note in the deck. */
+  #ankiOpen(m: Msg): Promise<void> {
+    const noteId = Number.isSafeInteger(m.noteId) ? (m.noteId as number) : 0;
+    return this.#ankiReply(m, async () => {
+      await this.#deps.anki.open({
+        term: str(m.term),
+        reading: str(m.reading),
+        ...(noteId > 0 ? { noteId } : {}),
+      });
+      return {};
+    });
+  }
+
+  /** Answers an Anki request with `ankiResult`: ok, with what `call` gives, or why it failed. */
+  async #ankiReply(
+    m: Msg,
+    call: () => Promise<Record<string, unknown>>,
+  ): Promise<void> {
     try {
-      await this.#deps.anki.add(m.card as AnkiCardRequest);
-      this.#send({ type: 'ankiResult', id: m.id, ok: true });
+      this.#send({ type: 'ankiResult', id: m.id, ok: true, ...(await call()) });
     } catch (e) {
       this.#send({
         type: 'ankiResult',

@@ -42,6 +42,8 @@ Edge `--app` window instead, and without Edge the default browser.
 - **The page's side**: `window.chrome.webview` exists, so the page sets `html.own-window`: the app bar is the drag region
   (CSS `app-region`, through WebView2's non-client region support: snapping and double-click to maximize work), and
   `#caption`'s buttons post `minimize`, `maximize`, `close`; the window answers `maximized` or `normal` (`src/web/app/window.ts`).
+  A popup opening a card in Anki posts `yield-focus`: the window calls `AllowSetForegroundWindow(ASFW_ANY)`, so Anki's
+  browser can come to the front (Windows lets only the program in front allow that).
 - **Browser bits off**: no accelerator keys (F5, Ctrl+F, Ctrl+P; copy and paste still work), no status bar. Links that open a
   new window go to the default browser. Camera and microphone are allowed for the app's own origin (capture cards) and the
   choice is saved in the profile, `<data>\webview`.

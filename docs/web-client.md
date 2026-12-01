@@ -82,6 +82,8 @@ The popup section's controls carry `data-setting="<DictSettings key>"`; one list
 When the page runs inside the launcher's WebView2 window, `window.chrome.webview` exists and `html.own-window` is set: the app
 bar becomes the window's drag region (CSS `app-region: drag`) and shows `#caption` (minimize, maximize, close), which post
 messages to the window ([packaging.md](packaging.md#the-app-window-nativelauncherappwindowcs)). In a plain Edge window they stay hidden.
+`yieldFocus()` (`app/window.ts`, given to the popup as `popup.yieldFocus`) posts `yield-focus` before a card is opened in
+Anki, so its browser can come in front of the window ([anki.md](anki.md#opening-a-card)); elsewhere it does nothing.
 
 ## Before first paint
 

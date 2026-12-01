@@ -9,6 +9,8 @@ import {
   type AnkiCardRequest,
   type AnkiCheckRequest,
   type AnkiCheckResponse,
+  type AnkiOpenRequest,
+  type AnkiOpenResponse,
   type DictEntry,
   type DictSettings,
   type LookupRecordRequest,
@@ -25,11 +27,15 @@ const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆]/;
 const MAX_QUERY = 16;
 /** Lookups remembered, so hovering back over a word answers at once. */
 const CACHE_MAX = 500;
-/** The add-to-Anki button in each state: its label and tooltip. */
+/** The arrow on the Anki button once the word is in the deck: a click shows its card in Anki (PopupWindow.DrawAddButton
+ * draws the same lines). */
+const OPEN_ICON =
+  '<svg viewBox="-6 -6 12 12" width="12" height="12" aria-hidden="true"><path d="M-3.85 3.85 3.85-3.85M-.55-3.85h4.4v4.4"/></svg>';
+/** The Anki button in each state: its content and tooltip. */
 const ANKI_BUTTON = {
   add: ['+', 'Add to Anki'],
   busy: ['…', 'Add to Anki'],
-  added: ['✓', 'In Anki'],
+  added: [OPEN_ICON, 'Open in Anki'],
   error: ['✕', 'Could not add'],
 } as const;
 /** The popup's width (Settings > Dictionary popup), before its text size scales it. */
@@ -175,6 +181,8 @@ export class DictionaryPopup {
   ankiEnabled = false;
   /** Screenshot for a card (base64 JPEG), given the block the word was in; undefined for text with no picture (old lines). */
   screenshot: ((block: HTMLElement) => string | undefined) | null = null;
+  /** Called as a card is opened in Anki, so the app window can let Anki's browser come to the front. */
+  yieldFocus: (() => void) | null = null;
 
   /** The popups, the first one at the bottom (level 0). Closed ones keep their element for the next nested lookup. */
   readonly #layers: Layer[] = [];
@@ -277,6 +285,10 @@ export class DictionaryPopup {
       const btn = t?.closest<HTMLButtonElement>('.anki-add');
       if (btn?.dataset.state === 'add') {
         void this.#addToAnki(layer, btn);
+        return;
+      }
+      if (btn?.dataset.state === 'added') {
+        void this.#openInAnki(layer, btn);
         return;
       }
       const refBtn = t?.closest<HTMLButtonElement>('.ref');
@@ -532,14 +544,36 @@ export class DictionaryPopup {
     const image = ctx?.block && this.screenshot?.(ctx.block);
     if (image) card.image = image;
     try {
-      await api<AnkiAddResponse>('/api/anki/add', { json: card });
+      const { noteId } = await api<AnkiAddResponse>('/api/anki/add', {
+        json: card,
+      });
+      btn.dataset.note = String(noteId);
       setButton(btn, 'added');
     } catch (e) {
       setButton(btn, 'error');
-      if (err) {
-        err.textContent = `Anki: ${errorMessage(e)}`;
-        err.hidden = false;
-      }
+      showError(err, e);
+    }
+  }
+
+  /** Shows the entry's card in Anki's browser: the note just added from this button, else the word's note in the deck. */
+  async #openInAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
+    const entryEl = btn.closest<HTMLElement>('.entry');
+    const entry = layer.view.entries[Number(entryEl?.dataset.i)];
+    if (!entry || !entryEl) return;
+    const err = entryEl.querySelector<HTMLElement>('.anki-err');
+    if (err) err.hidden = true;
+    const noteId = Number(btn.dataset.note);
+    this.yieldFocus?.();
+    try {
+      await api<AnkiOpenResponse>('/api/anki/open', {
+        json: {
+          term: entry.term,
+          reading: entry.reading,
+          ...(noteId > 0 ? { noteId } : {}),
+        } satisfies AnkiOpenRequest,
+      });
+    } catch (e) {
+      showError(err, e);
     }
   }
 
@@ -554,8 +588,18 @@ function setButton(
   state: keyof typeof ANKI_BUTTON,
 ): void {
   if (!btn) return;
+  const [content, title] = ANKI_BUTTON[state];
   btn.dataset.state = state;
-  [btn.textContent, btn.title] = ANKI_BUTTON[state];
+  btn.innerHTML = content;
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+}
+
+/** An Anki call's failure, on the line under the entry's headword. */
+function showError(err: HTMLElement | null, e: unknown): void {
+  if (!err) return;
+  err.textContent = `Anki: ${errorMessage(e)}`;
+  err.hidden = false;
 }
 
 /** The Japanese character under (x, y), as its text node and index, if the point is on it (not merely nearest to it). */

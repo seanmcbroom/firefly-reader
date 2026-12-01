@@ -2,7 +2,8 @@
 
 `src/server/anki/`. Firefly adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
 add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, so cards
-made by either look alike. Nothing runs until a **+** is clicked; every call to AnkiConnect times out after 8 s.
+made by either look alike. Nothing runs until a popup opens (the duplicate check) or its Anki button is clicked; every call to
+AnkiConnect times out after 8 s.
 
 ## Settings (`config.json` `anki`)
 
@@ -15,7 +16,7 @@ set; only then do the popups show **+** (the page learns it from `/api/status` a
 ## Adding a card
 
 1. A popup opens: it asks which of its words can be added (`POST /api/anki/check`, the helper's `ankiCheck` →
-   AnkiConnect `canAddNotes` with the deck as duplicate scope). Words already in the deck show ✓.
+   AnkiConnect `canAddNotes` with the deck as duplicate scope). Words already in the deck show the open arrow (below).
 2. **+** sends `AnkiCardRequest`: the entry, the sentence it was read in with where the word is (`start`, `len`), and a
    screenshot (base64 JPEG):
    - Page: the sentence is the text around the word in its block, cut after the nearest 。！？!? before it and at the first
@@ -25,7 +26,25 @@ set; only then do the popups show **+** (the page learns it from `/api/status` a
      pressed.
    - From a nested popup: the popup's text around the word, and no screenshot. From a cross-reference: neither.
 3. `Anki.add` fills each field's template, stores the pictures first (`storeMediaFile`: the glossary's, and the screenshot
-   only if a field uses `{screenshot}`), then `addNote`. Errors answer 502 with AnkiConnect's message.
+   only if a field uses `{screenshot}`), then `addNote`. Errors answer 502 with AnkiConnect's message. The answer is the
+   new note's id (`AnkiAddResponse`, the helper's `ankiResult`), and the **+** becomes the open arrow.
+
+## Opening a card
+
+Once a word is in the deck (just added, or found by the check), its button is a green arrow (↗) that shows the card in
+Anki's browser: `POST /api/anki/open` (`AnkiOpenRequest`), the helper's `ankiOpen`. `Anki.open`:
+
+1. The note added from this popup, by its id (`findNotes nid:<id>`), if it still exists.
+2. Else the word's notes as Anki's duplicate check sees them (added earlier, or from another popup): the first field of the
+   card note type rendered for the word, searched with Anki's own `"dupe:<note type id>,<text>"` (`modelFieldNames`,
+   `modelNamesAndIds`, `findNotes`) and `deck:"<deck>"`. `dupe:` compares the field without its HTML, as the check does;
+   only `"` and `\` are escaped in it (it has no wildcards).
+3. `guiBrowse nid:<ids>` opens the browser on them (several when duplicates are allowed). None found: an error ("No card for
+   … in …") and the browser isn't opened. The button stays an arrow, with the message under the headword.
+
+Windows lets only the program in front bring another window forward, so the click first allows it: the helper calls
+`AllowSetForegroundWindow` (it got the click), and the page posts `yield-focus` to the app window, which does the same
+([packaging.md](packaging.md)). In Edge or another browser nothing does, and Anki's browser may only flash in the taskbar.
 
 ## Templates and tokens
 
@@ -84,6 +103,7 @@ Settings > Anki can rebuild the glossary fields of cards made earlier (with an o
 ## Testing
 
 Anki can't be assumed. Use a fake AnkiConnect: a small Node HTTP server that answers `version`, `deckNames`, `modelNames`,
-`modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes`, `notesInfo` and `updateNoteFields`, and logs
-every request. Point a scratch config's `anki.url` at it and compare the logged payloads before and after a change
-([development.md](development.md)). The backfill has only ever been tested this way.
+`modelNamesAndIds`, `modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes` (`nid:` and `dupe:` searches
+for opening a card), `guiBrowse`, `notesInfo` and `updateNoteFields`, and logs every request. Point a scratch config's
+`anki.url` at it and compare the logged payloads before and after a change ([development.md](development.md)). The backfill
+has only ever been tested this way.

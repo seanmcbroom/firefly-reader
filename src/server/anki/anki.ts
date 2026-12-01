@@ -1,5 +1,6 @@
 // AnkiConnect client (https://foosoft.net/projects/anki-connect/): adds a looked-up word to Anki, Yomitan style.
-// Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button.
+// Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button (or
+// opens a card in Anki's browser).
 // Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
 // dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
 import {
@@ -8,7 +9,9 @@ import {
   type AnkiBackfillProgress,
   type AnkiCardRequest,
   type AnkiConfig,
+  type AnkiOpenRequest,
   type AnkiStatusResponse,
+  type AnkiWord,
   type DictEntry,
 } from '../../shared/api.ts';
 import {
@@ -331,6 +334,46 @@ export class Anki {
     await Promise.all(uploads);
     return this.#invoke<number>('addNote', { note });
   }
+
+  /**
+   * Shows the word's card in Anki's browser (AnkiConnect `guiBrowse`): the note `noteId` while it exists, else the deck's
+   * notes Anki counts as the word's duplicates. Resolves with how many notes it shows; throws when there are none.
+   */
+  async open(target: AnkiOpenRequest): Promise<number> {
+    let ids = target.noteId
+      ? await this.#invoke<number[]>('findNotes', {
+          query: `nid:${target.noteId}`,
+        })
+      : [];
+    if (!ids.length) ids = await this.#notesOf(target);
+    if (!ids.length)
+      throw new Error(`No card for ${target.term} in ${this.#app.anki.deck}.`);
+    await this.#invoke('guiBrowse', { query: `nid:${ids.join(',')}` });
+    return ids.length;
+  }
+
+  /**
+   * The deck's notes of the card note type whose first field is the word's, as Anki's duplicate check (and `canAdd`) sees
+   * it: Anki's own `dupe:` search, which compares the first field without its HTML.
+   */
+  async #notesOf(word: AnkiWord): Promise<number[]> {
+    const c = this.#app.anki;
+    const [names, models] = await Promise.all([
+      this.#invoke<string[]>('modelFieldNames', { modelName: c.model }),
+      this.#invoke<Record<string, number>>('modelNamesAndIds'),
+    ]);
+    const first = names[0];
+    const model = models[c.model];
+    if (first === undefined || model === undefined) return [];
+    const entry = { ...word, glosses: [], dict: '' };
+    const value = this.#note({ entry }, null, new Map()).note.fields[first];
+    if (!value?.trim()) return [];
+    const dupe = `dupe:${model},${value}`.replace(/[\\"]/g, '\\$&');
+    return this.#invoke<number[]>('findNotes', {
+      query: `"${dupe}" deck:"${searchValue(c.deck)}"`,
+    });
+  }
+
   get backfilling(): boolean {
     return this.#backfilling;
   }

@@ -1,5 +1,5 @@
-// Anki: card settings, AnkiConnect status, checking and adding cards, and the glossary backfill. A call AnkiConnect fails
-// answers 502 with its message.
+// Anki: card settings, AnkiConnect status, checking, adding and opening cards, and the glossary backfill. A call
+// AnkiConnect fails answers 502 with its message.
 import {
   ankiConfigured,
   type Accepted,
@@ -10,6 +10,8 @@ import {
   type AnkiCheckResponse,
   type AnkiConfig,
   type AnkiFieldsResponse,
+  type AnkiOpenRequest,
+  type AnkiOpenResponse,
   type AnkiSettingsResponse,
   type AnkiWord,
 } from '../../shared/api.ts';
@@ -107,6 +109,25 @@ export const ankiRoutes: Routes = {
         ({
           noteId: await anki.add(card),
         }) satisfies AnkiAddResponse,
+    );
+  },
+
+  // The word's card in Anki's browser.
+  'POST /api/anki/open': async ({ anki }, req, res) => {
+    const b =
+      await readJson<Partial<Record<keyof AnkiOpenRequest, unknown>>>(req);
+    const { noteId } = b;
+    if (!isWord(b)) throw new HttpError(400, 'term and reading are required');
+    const target: AnkiOpenRequest = { term: b.term, reading: b.reading };
+    if (noteId !== undefined) {
+      if (!Number.isSafeInteger(noteId) || (noteId as number) <= 0)
+        throw new HttpError(400, 'noteId must be a note id');
+      target.noteId = noteId as number;
+    }
+    await upstream(
+      res,
+      async () =>
+        ({ notes: await anki.open(target) }) satisfies AnkiOpenResponse,
     );
   },
 

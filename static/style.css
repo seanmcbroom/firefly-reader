@@ -620,7 +620,10 @@ body.desktop-mode #tab-lines { display: none; }
 .popup .anki-add[data-state="add"]:hover { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .popup .anki-add[data-state="busy"] { cursor: progress; }
 .popup .anki-add[data-state="added"], .popup .anki-add[data-state="error"] { font-size: 14px; }
-.popup .anki-add[data-state="added"] { border-color: var(--ok); color: var(--ok); cursor: default; }
+/* in the deck: the arrow opens its card in Anki; under the mouse the colours swap (the same contrast) */
+.popup .anki-add[data-state="added"] { border-color: var(--ok); color: var(--ok); }
+.popup .anki-add[data-state="added"]:hover { background: var(--ok); color: var(--page); }
+.popup .anki-add svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
 .popup .anki-add[data-state="error"] { border-color: var(--red); color: var(--red); background: var(--red-wash); }
 .popup .anki-err { margin-top: 4px; padding-right: 34px; font-family: var(--ui); font-size: 12px; color: var(--red); }
 

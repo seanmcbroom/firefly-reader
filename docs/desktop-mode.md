@@ -36,7 +36,8 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"seen", term, reading, gloss}` | a popup stayed up 700 ms | counts the lookup (`lookup` event to the page) |
 | `{type:"describe", jpeg}` | Alt+W: the screen as JPEG (long edge ≤ 1568) | the description goes to the page as a `scene` event; `toast`s |
 | `{type:"ankiCheck", id, items:[{term, reading}]}` | a popup opened with **+** buttons | `ankiChecked` |
-| `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` | `ankiResult` |
+| `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` | `ankiResult` with the new `noteId` |
+| `{type:"ankiOpen", id, term, reading, noteId}` | the arrow clicked: show the card in Anki's browser (`noteId`: the note added from this popup, 0 when none) | `ankiResult` |
 | `{type:"log", msg}` | a line for the server's log | logged as `[overlay]` |
 
 ### Server → helper
@@ -46,8 +47,8 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"boxes", seq, lines:[{chars:[{c,x,y,w,h}], vertical?}]}` | the characters read, in pixels of the area that was read, in reading order (`vertical: true`: a column, its characters top to bottom); dropped if `seq` isn't the latest read |
 | `{type:"lookupResult", id, length, entries}` | entries (merged by headword: `sections`), trimmed to the popup settings; dropped if `id` isn't the latest lookup |
 | `{type:"toast", msg}` | a short message by the cursor |
-| `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** shows ✓) |
-| `{type:"ankiResult", id, ok, error?}` | the card was added, or why not |
+| `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** becomes the open arrow) |
+| `{type:"ankiResult", id, ok, noteId?, error?}` | the card was added (`noteId`) or opened, or why not |
 | `{type:"hotkeys", hotkeys}` | the helper uses `describe` and `hold` |
 | `{type:"theme", mode}` | `auto` follows Windows' app mode (Light or Dark) |
 | `{type:"freeCursor", mode}` | `auto`, `always`, `off` |

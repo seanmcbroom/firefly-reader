@@ -19,6 +19,10 @@ static class Native
     [DllImport("user32.dll")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint affinity);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    /// <summary>Lets another process take the foreground (ASFW_ANY: any), until the next input; only the one that has it, or
+    /// that got the last input, may.</summary>
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
+    public const int ASFW_ANY = -1;
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);

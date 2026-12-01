@@ -147,6 +147,8 @@ static partial class Program
         public string Sentence = "";
         public int Start, Len;
         public bool Shot;
+        /// <summary>The notes added from this view, by entry: its Anki button opens that one.</summary>
+        public readonly Dictionary<int, long> NoteIds = new Dictionary<int, long>();
     }
 
     /// <summary>One popup's state: what it shows, the views its back row returns to, the word it belongs to, and its lookup's id (for Anki answers).</summary>
@@ -265,8 +267,25 @@ static partial class Program
         if (lastShot != null && v.Shot) card["image"] = JpegBase64(lastShot, 1280, 82);
         popups.At(level).SetAddState(i, PopupWindow.Adding, null);
         int id = ++ankiId;
-        AnkiPending[id] = new int[] { level, i, lv.LookupId };
+        AnkiPending[id] = new int[] { level, i, lv.LookupId, AnkiAdd };
         Send("anki", "id", id, "card", card);
+    }
+
+    /// <summary>The entry's card is in Anki: show it in Anki's browser (the note added from here, else the word's note in the deck).</summary>
+    static void OpenInAnki(int level, int i)
+    {
+        var lv = L(level);
+        var v = lv.View;
+        if (i < 0 || i >= v.Entries.Count) return;
+        var e = v.Entries[i];
+        long noteId;
+        if (!v.NoteIds.TryGetValue(i, out noteId)) noteId = 0;
+        // The click came to this window, so this process may let another take the foreground: Anki's browser comes to the
+        // front instead of only flashing in the taskbar.
+        Native.AllowSetForegroundWindow(Native.ASFW_ANY);
+        int id = ++ankiId;
+        AnkiPending[id] = new int[] { level, i, lv.LookupId, AnkiOpen };
+        Send("ankiOpen", "id", id, "term", Dict.Str(e, "term"), "reading", Dict.Str(e, "reading"), "noteId", noteId);
     }
 
     static void OnAnkiResult(Dictionary<string, object> m)
@@ -275,9 +294,14 @@ static partial class Program
         int[] p;
         if (!AnkiPending.TryGetValue(id, out p)) return;
         AnkiPending.Remove(id);
-        if (L(p[0]).LookupId != p[2] || !popups.At(p[0]).Showing) return; // that popup moved on to another word
-        if (Dict.Bool(m, "ok")) popups.At(p[0]).SetAddState(p[1], PopupWindow.InAnki, null);
-        else popups.At(p[0]).SetAddState(p[1], PopupWindow.AddFailed, "Anki: " + Dict.Str(m, "error"));
+        var lv = L(p[0]);
+        if (lv.LookupId != p[2] || !popups.At(p[0]).Showing) return; // that popup moved on to another word
+        bool ok = Dict.Bool(m, "ok");
+        object note;
+        if (ok && p[3] == AnkiAdd && m.TryGetValue("noteId", out note) && note != null) lv.View.NoteIds[p[1]] = Dict.Long(note);
+        string error = ok ? null : "Anki: " + Dict.Str(m, "error");
+        // A card that could not be opened is still in Anki (the message says why): its button stays the way to it.
+        popups.At(p[0]).SetAddState(p[1], ok || p[3] == AnkiOpen ? PopupWindow.InAnki : PopupWindow.AddFailed, error);
     }
 
     // ---- lookup history ----

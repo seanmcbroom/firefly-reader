@@ -26,6 +26,7 @@ sealed class AppWindow : Form
     const int SM_CXPADDEDBORDER = 92;
     const uint SWP_FRAMECHANGED = 0x0020, SWP_NOMOVE = 0x0002, SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
     const int SW_MAXIMIZE = 3, SW_MINIMIZE = 6, SW_RESTORE = 9;
+    const int ASFW_ANY = -1;
 
     readonly string url;
     readonly string origin;
@@ -109,6 +110,8 @@ sealed class AppWindow : Form
         if (message == "minimize") ShowWindow(Handle, SW_MINIMIZE);
         else if (message == "maximize") ShowWindow(Handle, IsZoomed(Handle) ? SW_RESTORE : SW_MAXIMIZE);
         else if (message == "close") Close();
+        // A popup is opening a card in Anki: Windows lets only the program in front (this window) bring another forward.
+        else if (message == "yield-focus") AllowSetForegroundWindow(ASFW_ANY);
     }
 
     /// <summary>Links that would open a new window go to the default browser instead.</summary>
@@ -292,6 +295,7 @@ sealed class AppWindow : Form
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int cmd);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int index, uint dpi);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hWnd);

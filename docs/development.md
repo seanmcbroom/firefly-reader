@@ -70,10 +70,12 @@ Jitendex-like structured one (`data-sc-content` names), a redirect (`[term, reas
 
 ## Anki
 
-A fake AnkiConnect: a Node HTTP server answering `version`, `deckNames`, `modelNames`, `modelFieldNames`, `canAddNotes`,
-`storeMediaFile`, `addNote`, `findNotes`, `notesInfo`, `updateNoteFields`, logging every request as a JSON line. Point the
-scratch `config.json` `anki.url` at it, add cards (from the page, or the helper's `anki` message), run a backfill preview and
-run, and diff the logged requests ([anki.md](anki.md)).
+A fake AnkiConnect: a Node HTTP server answering `version`, `deckNames`, `modelNames`, `modelNamesAndIds`,
+`modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes` (with enough of `nid:`, `"dupe:…"` and `deck:` to
+open a card), `guiBrowse`, `notesInfo`, `updateNoteFields`, logging every request as a JSON line. Point the scratch
+`config.json` `anki.url` at it, add and open cards (from the page, or the helper's `anki` and `ankiOpen` messages), run a
+backfill preview and run, and diff the logged requests ([anki.md](anki.md)). Whether Anki's browser really comes to the front
+needs a real Anki.
 
 ## The overlay helper
 

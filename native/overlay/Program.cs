@@ -26,8 +26,9 @@
 //              {type:"lookup",id,q,exact:true,reading} (a click on a cross-reference: entries for exactly that word)
 //              {type:"seen",term,reading,gloss} (a popup stayed up: count a lookup) {type:"describe",jpeg} {type:"log",msg}
 //              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
+//              {type:"ankiOpen",id,term,reading,noteId} (show the card in Anki's browser; noteId 0: the word's note in the deck)
 //   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}],vertical?}]} (vertical: a column) {type:"lookupResult",id,length,entries:[…]}
-//              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
+//              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,noteId?,error?} (noteId: a card added)
 //              settings, at start and when they change: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
 //              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"}
 //              {type:"readArea",px,columns} (the desktop strip's size, 0 = the whole screen; columns: a column through the cursor too)
@@ -65,7 +66,8 @@ static partial class Program
     // the screenshot.
     static bool ankiOn;
     static int ankiId;
-    static readonly Dictionary<int, int[]> AnkiPending = new Dictionary<int, int[]>(); // request id -> { popup level, entry index, lookup id }
+    static readonly Dictionary<int, int[]> AnkiPending = new Dictionary<int, int[]>(); // request id -> { popup level, entry index, lookup id, AnkiAdd/AnkiOpen }
+    const int AnkiAdd = 0, AnkiOpen = 1;
     static Bitmap lastShot;
     // Settings > Dictionary popup (size %, width, max height %), for popups made later too.
     static int styleSize = 100, styleMaxHeight = 60;
@@ -180,6 +182,7 @@ static partial class Program
     {
         int k = w.Level;
         w.OnAdd = delegate (int i) { AddToAnki(k, i); };
+        w.OnOpen = delegate (int i) { OpenInAnki(k, i); };
         w.OnRef = delegate (string term, string reading) { OnRef(k, term, reading); };
         w.OnBack = delegate { OnBack(k); };
         w.Scanning = delegate { return layer.Held || popupScan; };

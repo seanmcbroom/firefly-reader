@@ -50,7 +50,7 @@ partial class PopupWindow : LayeredForm
     readonly StringFormat sfLine = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
     readonly StringFormat sfWrap = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoClip };
 
-    /// <summary>The states of an entry's add-to-Anki button.</summary>
+    /// <summary>The states of an entry's Anki button. CanAdd: a click adds the card; InAnki: a click opens it in Anki.</summary>
     public const int CanAdd = 0, InAnki = 1, Adding = 2, AddFailed = 3;
     /// <summary>Show an add-to-Anki button on each entry.</summary>
     public bool AddEnabled;
@@ -64,6 +64,8 @@ partial class PopupWindow : LayeredForm
     bool placedAbove; // the popup sits above the word (not enough room below); anchorEdge is then its bottom, else its top
     int anchorEdge;
     public Action<int> OnAdd;
+    /// <summary>An entry's card is in Anki and its button was clicked: show it there.</summary>
+    public Action<int> OnOpen;
 
     public PopupWindow() : base(false)
     {
@@ -81,7 +83,7 @@ partial class PopupWindow : LayeredForm
             if (e.Button != MouseButtons.Left) return;
             Hit h = HitAt(e.X - shadow, e.Y - shadow + scrollY);
             if (h == null) { BeginSelect(e.X - shadow, e.Y - shadow + scrollY); return; }
-            if (h.Kind == HitAdd && h.Entry < addState.Length && addState[h.Entry] == CanAdd && OnAdd != null) OnAdd(h.Entry);
+            if (h.Kind == HitAdd) { int state = AddState(h.Entry); if (state == CanAdd && OnAdd != null) OnAdd(h.Entry); else if (state == InAnki && OnOpen != null) OnOpen(h.Entry); }
             else if (h.Kind == HitRef && OnRef != null) OnRef(h.Term, h.Reading ?? "");
             else if (h.Kind == HitBack && OnBack != null) OnBack();
             else if (h.Kind == HitToggle) { if (!openBlocks.Remove(h.Entry)) openBlocks.Add(h.Entry); Relayout(); }
@@ -196,7 +198,7 @@ partial class PopupWindow : LayeredForm
             Console.Error.WriteLine("popup: " + entries.Count + " entries, card " + cardW + "x" + viewH + " (content " + contentH + ") at " + cardOrigin.X + "," + cardOrigin.Y + ", ui " + u);
     }
 
-    /// <summary>Change one entry's add button (adding, added, failed) and redraw. A failure message takes a line under the entry.</summary>
+    /// <summary>Change one entry's Anki button (adding, in Anki, failed) and redraw. A message takes a line under the entry.</summary>
     public void SetAddState(int i, int state, string error)
     {
         if (i < 0 || i >= addState.Length) return;
@@ -204,6 +206,9 @@ partial class PopupWindow : LayeredForm
         addError[i] = error;
         Relayout();
     }
+
+    /// <summary>The state of entry i's Anki button (CanAdd when there is no such entry).</summary>
+    int AddState(int i) { return i >= 0 && i < addState.Length ? addState[i] : CanAdd; }
 
     /// <summary>Re-measure the content after a change and redraw the visible popup (no-op when it is not up).</summary>
     void Relayout()
@@ -291,7 +296,7 @@ partial class PopupWindow : LayeredForm
     void HoverAt(int cx, int cy)
     {
         Hit h = HitAt(cx, cy);
-        bool clickable = h != null && (h.Kind != HitAdd || (h.Entry < addState.Length && addState[h.Entry] == CanAdd));
+        bool clickable = h != null && (h.Kind != HitAdd || AddState(h.Entry) == CanAdd || AddState(h.Entry) == InAnki);
         Cursor = clickable ? Cursors.Hand : h == null && OverText(new PointF(cx, cy)) ? Cursors.IBeam : Cursors.Default;
         if (h == null ? hover == null : h.Same(hover)) return;
         hover = h;
@@ -433,7 +438,7 @@ partial class PopupWindow : LayeredForm
                     if (draw) DrawPitch(g, pitchMorae, pitchPos, pad, y + 3 * u, ink, penPitch);
                     y += PitchHeight(g) + 6 * u;
                 }
-                if (e < addState.Length && addState[e] == AddFailed && !string.IsNullOrEmpty(addError[e]))
+                if (e < addError.Length && !string.IsNullOrEmpty(addError[e])) // adding failed, or opening the card did
                 {
                     var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
                     if (draw) Txt(g, addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
@@ -580,22 +585,29 @@ partial class PopupWindow : LayeredForm
         return y;
     }
 
-    /// <summary>A square key: "+" to add, a spinner while adding, a tick once it is in Anki, a cross if it failed.</summary>
+    /// <summary>A square key: "+" to add, a spinner while adding, an arrow that opens the card once it is in Anki, a cross if
+    /// adding failed.</summary>
     void DrawAddButton(Graphics g, Rectangle r, int i)
     {
-        int state = i < addState.Length ? addState[i] : CanAdd;
-        bool hot = state == CanAdd && hover != null && hover.Kind == HitAdd && hover.Entry == i;
-        // As the page's .anki-add: outlined; filled with --primary under the mouse; green once added; red, on a wash, if it failed.
+        int state = AddState(i);
+        bool hot = (state == CanAdd || state == InAnki) && hover != null && hover.Kind == HitAdd && hover.Entry == i;
+        // As the page's .anki-add: outlined; "+" filled with --primary under the mouse; the arrow green, filled green (its
+        // colours swapped) under the mouse; red, on a wash, if it failed.
+        Color fill = !hot ? pal.Page : state == InAnki ? pal.Ok : pal.Primary;
         Color edge = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.Primary : pal.Line;
-        Color glyph = state == InAnki ? pal.Ok : state == AddFailed ? pal.Red : hot ? pal.OnPrimary : pal.Ink;
+        Color glyph = state == InAnki ? (hot ? pal.Page : pal.Ok) : state == AddFailed ? pal.Red : hot ? pal.OnPrimary : pal.Ink;
         var key = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-        Gfx.FillRounded(g, hot ? pal.Primary : pal.Page, key, 2 * u);
+        Gfx.FillRounded(g, fill, key, 2 * u);
         if (state == AddFailed) Gfx.FillRounded(g, pal.RedWash, key, 2 * u);
         Gfx.DrawRounded(g, edge, key, 2 * u);
         using (var pen = new Pen(glyph, Math.Max(1.5f, 1.8f * u)) { StartCap = LineCap.Square, EndCap = LineCap.Square, LineJoin = LineJoin.Miter })
         {
             float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, k = 5.5f * u;
-            if (state == InAnki) { g.DrawLines(pen, new PointF[] { new PointF(cx - k * 0.8f, cy), new PointF(cx - k * 0.2f, cy + k * 0.6f), new PointF(cx + k * 0.9f, cy - k * 0.6f) }); }
+            if (state == InAnki) // an arrow up and to the right, as the page's OPEN_ICON
+            {
+                g.DrawLine(pen, cx - k * 0.7f, cy + k * 0.7f, cx + k * 0.7f, cy - k * 0.7f);
+                g.DrawLines(pen, new PointF[] { new PointF(cx - k * 0.1f, cy - k * 0.7f), new PointF(cx + k * 0.7f, cy - k * 0.7f), new PointF(cx + k * 0.7f, cy + k * 0.1f) });
+            }
             else if (state == Adding) { g.DrawArc(pen, cx - k * 0.8f, cy - k * 0.8f, k * 1.6f, k * 1.6f, 0, 270); }
             else if (state == AddFailed) { g.DrawLine(pen, cx - k * 0.6f, cy - k * 0.6f, cx + k * 0.6f, cy + k * 0.6f); g.DrawLine(pen, cx + k * 0.6f, cy - k * 0.6f, cx - k * 0.6f, cy + k * 0.6f); }
             else { g.DrawLine(pen, cx - k, cy, cx + k, cy); g.DrawLine(pen, cx, cy - k, cx, cy + k); }

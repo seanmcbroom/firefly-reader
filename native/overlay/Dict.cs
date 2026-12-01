@@ -18,6 +18,9 @@ static class Dict
     /// <summary>A number, rounded to a whole one.</summary>
     public static int Int(object o) { return (int)Math.Round(Convert.ToDouble(o)); }
 
+    /// <summary>A whole number too big for an int (an Anki note id).</summary>
+    public static long Long(object o) { return Convert.ToInt64(o); }
+
     /// <summary>True when the value is true; false when it is missing or not a boolean.</summary>
     public static bool Bool(Dictionary<string, object> d, string k)
     {

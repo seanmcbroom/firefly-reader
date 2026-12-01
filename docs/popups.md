@@ -20,8 +20,9 @@ dictionary); the page lists them unmerged.
 An entry, top to bottom:
 
 - **Headword**: the term with furigana (a reading over each kanji run when `furigana` is on, else one reading over the
-  word), the pitch accent line (morae, a line over the high ones and a tick at the drop), the dictionary's name, the **+**
-  (add to Anki) when Anki is configured.
+  word), the pitch accent line (morae, a line over the high ones and a tick at the drop), the dictionary's name, and
+  when Anki is configured the Anki button: **+** adds the card; once the word is in the deck, a green arrow opens its card
+  in Anki ([anki.md](anki.md#opening-a-card)).
 - **Reasons** ("past ← polite") when the text was deinflected, and "from <form> · <tags>" when reached through a redirect.
 - **Badges**: the headword's tags (★ common, priority form, rarely used form…).
 - **Jitendex entries** (`senses`): group chips (part of speech), numbered senses (① … ⑳, then (21)) with their own chips

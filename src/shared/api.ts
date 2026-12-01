@@ -471,7 +471,8 @@ export interface LookupRecordResponse {
   recorded: boolean;
 }
 
-// ---- Anki: GET/POST /api/anki/settings, GET /api/anki/status, /fields, POST /api/anki/check, /add, /backfill(/preview) ----
+// ---- Anki: GET/POST /api/anki/settings, GET /api/anki/status, /fields, POST /api/anki/check, /add, /open,
+// /backfill(/preview) ----
 
 /** Where cards go and what goes in them. `fields` maps each note field to a template such as "{expression}" or "{sentence}". */
 export interface AnkiConfig {
@@ -538,6 +539,16 @@ export interface AnkiCardRequest {
 }
 export interface AnkiAddResponse {
   noteId: number;
+}
+
+/** Show a word's card in Anki's browser: the note added from the popup (`noteId`) while it exists, else the word's note in
+ * the deck (the one Anki's duplicate check finds). */
+export interface AnkiOpenRequest extends AnkiWord {
+  noteId?: number;
+}
+/** How many notes the browser shows (several when duplicates are allowed). */
+export interface AnkiOpenResponse {
+  notes: number;
 }
 
 /** What a glossary backfill would do, counted over the notes that carry the card tags and use the card note type. */
