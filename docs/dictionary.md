@@ -116,7 +116,9 @@ flattens it to text lines instead, lifting `<details>` into drop-downs (`d`, sho
 
 - **Order**: dictionary order (the panel's), then the dictionary's own score (scores of different dictionaries can't be
   compared). Caps count **per dictionary**, so the first dictionary can't crowd out the others. Duplicates (same term,
-  reading and glosses) are dropped.
+  reading and glosses) are dropped, and so is an entry without a reading that repeats one of the same dictionary and
+  spelling with a reading word for word (`dropReadinglessCopies`: 研究社 GG5 has about 125,000 such rows, which showed a word
+  twice and put it on a card twice).
 - **Redirects**: a row with `to` is replaced by the entries it points to (matching `tr` when given), each carrying
   `via: { form, tags }`, which the popups show as "from 惡どい · old kanji form". The form itself never shows as an entry.
 - **`lookupExact(term, reading?)`**: a cross-reference's target (`?exact=1&r=`): entries spelled like it, else read like it,

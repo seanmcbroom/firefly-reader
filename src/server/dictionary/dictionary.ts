@@ -541,7 +541,7 @@ export class Dictionary {
       seen.add(entryId(entry));
       out.push(entry);
     }
-    return out;
+    return dropReadinglessCopies(out);
   }
 }
 
@@ -583,6 +583,25 @@ function toEntry(
 
 const entryId = (e: DictEntry): string =>
   `${e.term}|${e.reading}|${e.glosses.join('|')}`;
+
+/**
+ * Drops an entry without a reading that repeats, word for word, one of the same dictionary and spelling with a reading:
+ * 研究社 (GG5) lists most words twice like that (食べる and 食べる【たべる】), which showed the word twice in the page's popup
+ * and its examples twice in the merged native one, and put the row on a card twice.
+ */
+function dropReadinglessCopies(entries: DictEntry[]): DictEntry[] {
+  const word = (e: DictEntry): string => `${e.dict}\u0000${e.term}`;
+  const bare = new Set(entries.filter(e => !e.reading).map(word));
+  if (!bare.size) return entries;
+  const content = (e: DictEntry): string =>
+    JSON.stringify([word(e), e.glosses, e.blocks, e.senses, e.forms]);
+  const withReading = new Set(
+    entries.filter(e => e.reading && bare.has(word(e))).map(content),
+  );
+  return withReading.size
+    ? entries.filter(e => e.reading || !withReading.has(content(e)))
+    : entries;
+}
 
 /** At most `cap` entries of each dictionary, counting in `counts` (shared between calls to cap several lists together). */
 function capPerDict(
