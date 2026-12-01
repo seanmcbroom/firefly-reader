@@ -25,8 +25,8 @@
     <path id="k" d="M104 40L120 56M152 40V56M200 40L184 56M88 88V72H216V88M104 104H200V136H104ZM152 104V168M88 168H184M200 152L216 168"/>
   </defs>
   <!-- back board, then the page block showing under the cover -->
-  <rect x="0" y="16" width="224" height="240" rx="16" fill="url(#board)"/>
-  <rect x="16" y="192" width="208" height="48" rx="8" fill="url(#pages)"/>
+  <rect x="0" y="16" width="248" height="240" rx="16" fill="url(#board)"/>
+  <rect x="16" y="192" width="232" height="48" rx="8" fill="url(#pages)"/>
   <!-- front cover, hinge shading and crease, sheen -->
   <rect x="16" y="0" width="240" height="224" rx="20" fill="url(#cover)"/>
   <g clip-path="url(#face)">
