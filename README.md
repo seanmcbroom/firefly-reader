@@ -76,7 +76,7 @@ Change them under **Hotkeys**.
 
 ### Tips
 
-- **Faster reads:** under **Settings > Hold to read > Area**, a strip at the cursor is much quicker than the whole screen.
+- **Faster reads:** on the desktop, Firefly reads only a strip through the cursor (**Settings > Hold to read > Desktop area**), much quicker than the whole screen; point at the text before you press. Games are always read whole, and Firefly tells them apart by itself.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
 - **Text reader:** MeikiOCR is the default: it reads game fonts, web pages, documents and small text, and **Runs on: GPU** makes it faster but shares your graphics card. Windows' reader uses less memory (see [Light on your PC](#light-on-your-pc)).
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:

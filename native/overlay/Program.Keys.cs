@@ -53,7 +53,7 @@ static partial class Program
         if (popups.Covers(Cursor.Position) || DesktopKeyApplies()) BeginHold(desktopVk);
     }
 
-    /// <summary>Should the desktop key read in the window that has the focus? Not in a game, a listed program, or Firefly's own window.</summary>
+    /// <summary>Should the desktop key read in the window that has the focus? Not in a game (LooksLikeGame), a listed program, or Firefly's own window.</summary>
     static bool DesktopKeyApplies()
     {
         IntPtr fg = Native.GetForegroundWindow();
@@ -61,8 +61,16 @@ static partial class Program
         if (WindowText(fg) == "Firefly Reader") return false; // the app's window (WebView2 or Edge): its page takes the key itself
         string program = ProgramOf(fg);
         if (program.Length > 0 && desktopIgnore.Contains(program + ".exe")) return false;
-        if (CursorCaptured()) return false; // a game has the mouse
-        return !Fullscreen(fg);
+        return !LooksLikeGame(fg);
+    }
+
+    /// <summary>
+    /// Is a game in front? It has the mouse (the cursor is hidden or clipped), or its window `fg` covers its whole screen without
+    /// a title bar. The one test of "a game" for the desktop key and for how much of the screen a read takes (DoOcr).
+    /// </summary>
+    static bool LooksLikeGame(IntPtr fg)
+    {
+        return CursorCaptured() || (fg != IntPtr.Zero && Fullscreen(fg));
     }
 
     static string WindowText(IntPtr h)

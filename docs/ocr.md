@@ -8,9 +8,11 @@ reads to the one chosen in Settings > Text reader (`config.json` `ocrEngine`), s
 - **Capture card** (the page): the text region is cropped from the `<video>`, upscaled so it is at least 240 px high (160 px
   for Auto-read, where speed matters more; never past the engine's `maxDim`), and sent as a PNG body to `POST /api/ocr`
   (`src/web/app/reader.ts`, `capture/capture.ts`).
-- **Desktop mode** (the helper): the screen under the cursor (or a `readHeight` strip) is written as raw 8-bit gray to
-  `%TEMP%\firefly-<pid>-<seq>.gray` and announced with `{type:"ocr", raw, w, h, seq}`. `overlay.ts` reads it (only files named
-  like that, then deletes it) into a `Raster` (`image.ts` `grayRaster`): a quarter of the bytes of a colour frame.
+- **Desktop mode** (the helper): the screen under the cursor (in a game), or on the desktop a `readHeight` strip through it
+  (plus a column with vertical text on: [desktop-mode.md](desktop-mode.md#the-read-area)), is written as raw 8-bit gray to
+  `%TEMP%\firefly-<pid>-<n>.gray`, one file per part, and announced with `{type:"ocr", seq, frames}`. `overlay.ts` reads each
+  (only files named like that, then deletes it) into a `Raster` (`image.ts` `grayRaster`): a quarter of the bytes of a
+  colour frame. A two-part read is recognized one part after the other.
 
 `image.ts` has no dependencies: `decodePng` (8-bit RGB/RGBA, through the built-in zlib) for MeikiOCR, and `encodeGrayBmp`,
 which turns a gray raster into an 8-bit palette BMP for the Windows worker.

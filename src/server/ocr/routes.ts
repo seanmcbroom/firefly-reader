@@ -36,7 +36,7 @@ export const ocrRoutes: Routes = {
     json(res, 200, ocrSettings(ocr)),
 
   // Any of { engine }, { device } (where MeikiOCR runs) and { vertical } (MeikiOCR also reads vertical text).
-  'POST /api/ocr/settings': async ({ ocr, saveConfig }, req, res) => {
+  'POST /api/ocr/settings': async ({ ocr, saveConfig, overlay }, req, res) => {
     const b =
       await readJson<Partial<Record<keyof OcrSettingsRequest, unknown>>>(req);
     if (
@@ -64,6 +64,8 @@ export const ocrRoutes: Routes = {
       ...(vertical !== undefined ? { ocrVertical: vertical } : {}),
       ...(engine ? { ocrEngine: engine } : {}),
     });
+    // Desktop mode reads a column through the cursor too while MeikiOCR reads vertical text.
+    if (engine || vertical !== undefined) overlay.update('readArea');
     json(res, 200, ocrSettings(ocr));
   },
 };

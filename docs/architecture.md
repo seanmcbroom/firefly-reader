@@ -52,11 +52,12 @@ stdin closes) and the OCR engines.
 
 ### Desktop mode: hold to read
 
-1. The helper registered the hold key (Alt+E) with `RegisterHotKey`. On the press it captures the screen under the cursor
-   (or a strip, Settings > Hold to read > Area), writes it as raw 8-bit gray to `%TEMP%\firefly-<pid>-<seq>.gray`, and sends
-   `{type:"ocr", raw, w, h, seq}`. A game that captures the mouse loses focus to an invisible window meanwhile (free cursor).
-2. The server reads and deletes the frame, runs the OCR engine on it (cancelled if the key goes up first: `ocrCancel`), and
-   answers `{type:"boxes", seq, lines}`: one box per character.
+1. The helper registered the hold key (Alt+E) with `RegisterHotKey`. On the press it captures the screen under the cursor:
+   in a game the whole screen, on the desktop a strip through the cursor (Settings > Hold to read > Desktop area), and a
+   column too with vertical text on. It writes each part as raw 8-bit gray to `%TEMP%\firefly-<pid>-<n>.gray` and sends
+   `{type:"ocr", seq, frames}`. A game that captures the mouse loses focus to an invisible window meanwhile (free cursor).
+2. The server reads and deletes the frames, runs the OCR engine on each (cancelled if the key goes up first: `ocrCancel`),
+   and answers `{type:"boxes", seq, lines}`: one box per character, in pixels of the screen.
 3. The helper shows an invisible layer of hover boxes over the text while the key is down. Raw mouse input tells it where
    the cursor is; on a new character it sends `{type:"lookup", id, q}` with the text from there on.
 4. The server looks the text up (`popupEntries` in `dictionary/display.ts`, merged by headword) and answers

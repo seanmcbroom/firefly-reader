@@ -186,8 +186,9 @@ export type DesktopKey = (typeof DESKTOP_KEYS)[number];
 export const READ_HEIGHT_MAX = 2000;
 
 /**
- * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip that is read (0: the whole
- * screen), and the desktop hold key with the programs it is ignored in (lower case, e.g. "game.exe").
+ * Desktop mode settings: freeing the cursor in games that capture it, the height of the strip read on the desktop (games are
+ * always read whole; with vertical text on, a column as wide is read too; 0: the whole screen), and the desktop hold key with
+ * the programs it is ignored in (lower case, e.g. "game.exe").
  */
 export interface OverlaySettings {
   freeCursor: FreeCursorMode;

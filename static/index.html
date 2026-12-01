@@ -164,7 +164,7 @@
           </select>
         </div>
         <div id="ocr-vertical-row" class="row" hidden>
-          <span class="ctl checkline"><label class="check"><input id="ocr-vertical" type="checkbox"> Read vertical text</label><button type="button" class="tip" aria-label="About vertical text" data-tip="Also read text written in columns, top to bottom and right to left. Loads one more model, which uses a little more memory.">?</button></span>
+          <span class="ctl checkline"><label class="check"><input id="ocr-vertical" type="checkbox"> Read vertical text</label><button type="button" class="tip" aria-label="About vertical text" data-tip="Also read text written in columns, top to bottom and right to left. Loads one more model, which uses a little more memory. In Desktop mode, a strip read on the desktop also reads a column through the cursor.">?</button></span>
         </div>
         <p id="ocr-state" class="note" hidden></p>
         <div id="ocr-meiki" class="callout" hidden>
@@ -174,12 +174,12 @@
     </section>
     <section class="setting">
       <header>
-        <h3>Hold to read</h3><button type="button" class="tip" aria-label="About hold to read" data-tip="In Desktop mode, hold this key (or the desktop apps key, if you set one under Hotkeys) and point at a word to look it up. These settings don't apply to a capture card.">?</button>
+        <h3>Hold to read</h3><button type="button" class="tip" aria-label="About hold to read" data-tip="In Desktop mode, hold this key (or the desktop apps key, if you set one under Hotkeys) and point at a word to look it up. Firefly tells a game from the desktop by itself: a game hides or locks the cursor, or fills the screen without a title bar. These settings don't apply to a capture card.">?</button>
         <span class="keys"><kbd data-key="hold"></kbd><kbd data-desktop-key hidden></kbd></span>
       </header>
       <div class="form">
         <div class="row">
-          <span class="lbl"><label for="read-height">Area</label><button type="button" class="tip" aria-label="About the area" data-tip="A strip spans the width of the screen, centred on the cursor when you press the key, so it reads much faster than the whole screen. Point at the text first: text taller than the strip is cut off.">?</button></span>
+          <span class="lbl"><label for="read-height">Desktop area</label><button type="button" class="tip" aria-label="About the desktop area" data-tip="Outside games, a strip across the screen through the cursor is read: much faster than the whole screen. Point at the text first: text taller than the strip is cut off. With vertical text on, a column through the cursor is read too. Games always read the whole screen, since the cursor isn't where the text is.">?</button></span>
           <select id="read-height">
             <option value="0">Whole screen</option>
             <option value="60">60 px strip at the cursor (fastest)</option>

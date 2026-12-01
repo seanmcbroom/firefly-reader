@@ -1,4 +1,4 @@
-// Desktop mode: start/stop the overlay helper, and its settings (free cursor, read strip height, the desktop hold key).
+// Desktop mode: start/stop the overlay helper, and its settings (free cursor, the desktop read strip, the desktop hold key).
 import {
   DESKTOP_KEYS,
   FREE_CURSOR_MODES,
@@ -71,7 +71,7 @@ export const overlayRoutes: Routes = {
       );
     saveConfig(patch);
     if (patch.freeCursor) overlay.update('freeCursor');
-    if (patch.readHeight !== undefined) overlay.update('readHeight');
+    if (patch.readHeight !== undefined) overlay.update('readArea');
     if (patch.desktopKey || patch.desktopKeyIgnore)
       overlay.update('desktopKey');
     json(res, 200, overlaySettings(config));

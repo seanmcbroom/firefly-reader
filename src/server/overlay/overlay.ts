@@ -8,6 +8,8 @@ import {
   errorMessage,
   isError,
   type AnkiCardRequest,
+  type OcrLine,
+  type OcrResult,
 } from '../../shared/api.ts';
 import type { Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
@@ -29,7 +31,7 @@ export type OverlaySetting =
   | 'hotkeys'
   | 'theme'
   | 'freeCursor'
-  | 'readHeight'
+  | 'readArea'
   | 'desktopKey'
   | 'popupStyle'
   | 'ankiConfig';
@@ -37,13 +39,13 @@ const SETTINGS: OverlaySetting[] = [
   'hotkeys',
   'theme',
   'freeCursor',
-  'readHeight',
+  'readArea',
   'desktopKey',
   'popupStyle',
   'ankiConfig',
 ];
 
-/** The helper's frames: %TEMP%\firefly-<pid>-<seq>.gray. Only files named like that are read (and then deleted). */
+/** The helper's frames: %TEMP%\firefly-<pid>-<n>.gray. Only files named like that are read (and then deleted). */
 const FRAME_FILE = /^firefly-\d+-\d+\.gray$/;
 
 /** Read and delete a frame the helper wrote: w*h gray bytes, row by row from the top. */
@@ -55,6 +57,50 @@ async function readFrame(file: string, w: number, h: number): Promise<Raster> {
   } finally {
     await fs.promises.rm(file, { force: true });
   }
+}
+
+/**
+ * One part of a read: the gray frame file `raw` of `w`×`h` pixels at `x`, `y` in the area the helper read. `keep` says which
+ * of its lines count (a desktop cross: the row band keeps rows, the column band columns); absent, all of them.
+ */
+export interface Frame {
+  raw: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  keep?: 'rows' | 'columns';
+}
+
+/** The `frames` of an `ocr` message: one or two, else null. */
+function parseFrames(v: unknown): Frame[] | null {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 2) return null;
+  const frames: Frame[] = [];
+  for (const f of v as Record<string, unknown>[]) {
+    const { raw, x, y, w, h, keep } = f;
+    if (typeof raw !== 'string' || ![x, y, w, h].every(Number.isInteger))
+      return null;
+    frames.push({
+      raw,
+      x: x as number,
+      y: y as number,
+      w: w as number,
+      h: h as number,
+      ...(keep === 'rows' || keep === 'columns' ? { keep } : {}),
+    });
+  }
+  return frames;
+}
+
+/** A frame's lines as the read area sees them: only those it keeps, moved by its position. */
+export function placeLines(out: OcrResult, frame: Frame): OcrLine[] {
+  const { x, y, keep } = frame;
+  return out.boxes
+    .filter(l => !keep || (keep === 'columns') === Boolean(l.vertical))
+    .map(l => ({
+      ...l,
+      chars: l.chars.map(c => ({ ...c, x: c.x + x, y: c.y + y })),
+    }));
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -156,8 +202,12 @@ export class Overlay {
         return { type: 'theme', mode: c.theme }; // auto follows Windows' app mode: Light or Dark
       case 'freeCursor':
         return { type: 'freeCursor', mode: c.freeCursor };
-      case 'readHeight':
-        return { type: 'readHeight', px: c.readHeight };
+      case 'readArea': // the desktop strip; a column too when vertical text is read
+        return {
+          type: 'readArea',
+          px: c.readHeight,
+          columns: c.ocrEngine === 'meiki' && c.ocrVertical,
+        };
       case 'desktopKey':
         return {
           type: 'desktopKey',
@@ -191,35 +241,65 @@ export class Overlay {
       );
   }
 
-  /** The key went down: read the frame the helper captured and send back a box per character. */
+  /**
+   * The key went down: read the frames the helper captured (the whole screen, a strip, or a strip and a column) and send back a
+   * box per character, in pixels of the area it read.
+   */
   async #read(m: Msg): Promise<void> {
     const { ocr, dict } = this.#deps;
-    let image: Raster;
-    try {
-      image = await readFrame(str(m.raw), Number(m.w), Number(m.h));
-    } catch (e) {
-      return this.#send({
-        type: 'toast',
-        msg: `OCR failed: ${errorMessage(e)}`,
-      });
+    const frames = parseFrames(m.frames);
+    if (!frames)
+      return this.#send({ type: 'toast', msg: 'OCR failed: bad frames' });
+    // Every file is read, and so deleted, even when another one fails.
+    const settled = await Promise.allSettled(
+      frames.map(async frame => ({
+        frame,
+        image: await readFrame(frame.raw, frame.w, frame.h),
+      })),
+    );
+    const parts: { frame: Frame; image: Raster }[] = [];
+    for (const r of settled) {
+      if (r.status === 'rejected')
+        return this.#send({
+          type: 'toast',
+          msg: `OCR failed: ${errorMessage(r.reason)}`,
+        });
+      parts.push(r.value);
     }
     this.#reading?.stop.abort(); // a new press: the previous read is no longer wanted
     const reading = { seq: m.seq, stop: new AbortController() };
     this.#reading = reading;
-    const out = await ocr.recognize(image, reading.stop.signal);
+    const lines: OcrLine[] = [];
+    let ms = 0;
+    let engineMs: number | undefined;
+    let error: string | null = null;
+    for (const { frame, image } of parts) {
+      const out = reading.stop.signal.aborted
+        ? { error: CANCELLED }
+        : await ocr.recognize(image, reading.stop.signal);
+      if (isError(out)) {
+        error = out.error;
+        break;
+      }
+      lines.push(...placeLines(out, frame));
+      ms += out.ms;
+      if (out.engineMs !== undefined) engineMs = (engineMs ?? 0) + out.engineMs;
+    }
     if (this.#reading === reading) this.#reading = null;
-    if (isError(out)) {
-      if (out.error === CANCELLED)
+    if (error !== null) {
+      if (error === CANCELLED)
         console.log(
           `[overlay] read ${String(m.seq)} stopped (released or replaced)`,
         );
-      else this.#send({ type: 'toast', msg: `OCR failed: ${out.error}` });
+      else this.#send({ type: 'toast', msg: `OCR failed: ${error}` });
       return;
     }
     console.log(
-      `[overlay] ocr ${out.ms} ms (engine ${out.engineMs ?? '?'} ms), ${out.boxes.length} lines`,
+      `[overlay] ocr ${ms} ms (engine ${engineMs ?? '?'} ms), ${lines.length} lines` +
+        (parts.length > 1 ? ` from ${parts.length} frames` : ''),
     );
-    if (out.text) this.#lastText = out.text;
+    const text = lines.map(l => l.text).join('\n');
+    if (text) this.#lastText = text;
     const empty = dict.whyEmpty();
     if (empty && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
       this.#lastDictWarn = Date.now();
@@ -228,7 +308,7 @@ export class Overlay {
     this.#send({
       type: 'boxes',
       seq: m.seq,
-      lines: out.boxes.map(l => ({
+      lines: lines.map(l => ({
         chars: l.chars,
         ...(l.vertical ? { vertical: true } : {}),
       })),

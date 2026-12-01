@@ -19,7 +19,8 @@
 // (layout, toast, Anki button), .Senses.cs (Jitendex's structure), .Pitch.cs, .Select.cs (selection, nested lookups).
 //
 // Protocol: one JSON object per line on stdin/stdout (src/server/overlay/overlay.ts is the other side).
-//   -> server: {type:"ocr",raw,w,h,seq} (raw: a temp file of w*h gray bytes, which the server reads and deletes)
+//   -> server: {type:"ocr",seq,frames:[{raw,x,y,w,h,keep?}]} (each raw: a temp file of w*h gray bytes, which the server reads
+//              and deletes; x,y: where it sits in the area read; keep:"rows|columns": only those lines of it count)
 //              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
 //              {type:"lookup",id,q} (the text from the hovered character on)
 //              {type:"lookup",id,q,exact:true,reading} (a click on a cross-reference: entries for exactly that word)
@@ -28,7 +29,8 @@
 //   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}],vertical?}]} (vertical: a column) {type:"lookupResult",id,length,entries:[…]}
 //              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,error}
 //              settings, at start and when they change: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
-//              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"} {type:"readHeight",px}
+//              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"}
+//              {type:"readArea",px,columns} (the desktop strip's size, 0 = the whole screen; columns: a column through the cursor too)
 //              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
 //              {type:"desktopKey",key:"off|shift|ctrl",ignore:["game.exe"]} {type:"ankiConfig",enabled}
 using System;
@@ -72,10 +74,14 @@ static partial class Program
     // Free cursor for games that capture the mouse: "auto" (only when the cursor is hidden or clipped), "always" or "off".
     static InputShield shield;
     static string freeCursor = "auto";
-    // Height in pixels of the strip read around the cursor (full width); 0 reads the whole screen.
-    static int readHeight = 0;
+    // On the desktop (never in a game), a read takes a strip this many pixels high through the cursor (full width), plus, with
+    // readColumns (vertical text on), a column as wide (full height); 0 reads the whole screen.
+    static int readSize = 0;
+    static bool readColumns;
+    static bool readStrip; // the last read took a strip (or a cross), not the whole screen
     static IntPtr gameWindow = IntPtr.Zero;
     static int ocrSeq; // each read gets a number; a result from an earlier press is ignored
+    static int frameSeq; // each frame file gets a number (a read may write two)
     static int boxesSeq; // the read whose boxes arrived last: released before then, a read is told to stop
 
     [STAThread]
@@ -155,7 +161,7 @@ static partial class Program
             case "theme": Theme.Mode = Dict.Str(m, "mode"); break;
             case "freeCursor": freeCursor = Dict.Str(m, "mode"); break;
             case "desktopKey": SetDesktopKey(m); break;
-            case "readHeight": readHeight = Math.Max(0, Math.Min(2000, Dict.Int(m["px"]))); break;
+            case "readArea": readSize = Math.Max(0, Math.Min(2000, Dict.Int(m["px"]))); readColumns = Dict.Bool(m, "columns"); break;
             case "popupStyle":
                 styleSize = Dict.Int(m["size"]); styleWidth = Dict.Str(m, "width"); styleMaxHeight = Dict.Int(m["maxHeight"]);
                 popups.ForEach(delegate (PopupWindow w) { w.SetStyle(styleSize, styleWidth, styleMaxHeight); });

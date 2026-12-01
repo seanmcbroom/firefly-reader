@@ -1,5 +1,6 @@
 // Program, part 2: hold to read, the free cursor, and the actions (read the screen, describe).
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -118,32 +119,63 @@ static partial class Program
     static readonly int Pid = Process.GetCurrentProcess().Id;
 
     /// <summary>
-    /// Read the screen under the cursor (or the strip around it). The pixels go to the server as raw 8-bit grayscale (recognition
-    /// does not need colour) in a temp file it reads and deletes: no image format to write, nothing base64-encoded into a JSON line
-    /// several megabytes long, and nothing for the server to decode.
+    /// Read the screen under the cursor: on the desktop a strip through it (and a column too with vertical text on), in a game the
+    /// whole screen. The pixels go to the server as raw 8-bit grayscale (recognition does not need colour) in temp files it reads
+    /// and deletes: no image format to write, nothing base64-encoded into a JSON line several megabytes long, and nothing for the
+    /// server to decode.
     /// </summary>
     static void DoOcr()
     {
+        // Decided before the shield engages: with it already up (a popup from a read in a game), this is still that game.
+        bool game = shield.Visible || LooksLikeGame(Native.GetForegroundWindow());
         HideForCapture();
         var sw = Stopwatch.StartNew();
         Rectangle scr = ScreenUnderCursor();
-        // A strip around the cursor reads faster than the whole screen: fewer text lines to recognize.
-        area = scr;
-        if (readHeight > 0 && readHeight < scr.Height)
-        {
-            int top = Math.Max(scr.Top, Math.Min(Cursor.Position.Y - readHeight / 2, scr.Bottom - readHeight));
-            area = new Rectangle(scr.Left, top, scr.Width, readHeight);
-        }
+        area = scr; // box coordinates are relative to the screen; each frame says where it sits in it
         var shot = CaptureScreen(scr);
         long captured = sw.ElapsedMilliseconds;
         if (lastShot != null) lastShot.Dispose();
         lastShot = shot; // the card screenshot: the whole screen as it was when the key was pressed
-        byte[] gray = GrayBytes(shot, new Rectangle(area.X - scr.X, area.Y - scr.Y, area.Width, area.Height));
+
+        // On the desktop, a strip through the cursor reads much faster than the whole screen: fewer pixels to search, fewer
+        // lines to recognize. In a game the cursor is locked or hidden, not where the text is: the whole screen is read.
+        var frames = new List<Dictionary<string, object>>();
+        Point at = new Point(Cursor.Position.X - scr.X, Cursor.Position.Y - scr.Y);
+        readStrip = !game && readSize > 0 && readSize < scr.Height;
+        string what;
+        if (!readStrip)
+        {
+            frames.Add(Frame(shot, new Rectangle(0, 0, scr.Width, scr.Height), null));
+            what = (game ? "game, " : "") + "whole screen " + scr.Width + "x" + scr.Height;
+        }
+        else
+        {
+            // With vertical text on, a column through the cursor too (a cross). Each band keeps only the lines running along
+            // it: the rest are pieces of lines cut by its edges, which the other band (or neither) reads whole.
+            bool cross = readColumns && readSize < scr.Width;
+            int top = Math.Max(0, Math.Min(at.Y - readSize / 2, scr.Height - readSize));
+            frames.Add(Frame(shot, new Rectangle(0, top, scr.Width, readSize), cross ? "rows" : null));
+            what = "strip " + scr.Width + "x" + readSize;
+            if (cross)
+            {
+                int left = Math.Max(0, Math.Min(at.X - readSize / 2, scr.Width - readSize));
+                frames.Add(Frame(shot, new Rectangle(left, 0, readSize, scr.Height), "columns"));
+                what += " + column " + readSize + "x" + scr.Height;
+            }
+        }
         int seq = ++ocrSeq;
-        string file = Path.Combine(Path.GetTempPath(), "firefly-" + Pid + "-" + seq + ".gray");
-        File.WriteAllBytes(file, gray);
-        Log("read " + area.Width + "x" + area.Height + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
-        Send("ocr", "raw", file, "w", area.Width, "h", area.Height, "seq", seq);
+        Log("read " + what + ": capture " + captured + " ms, prepare " + (sw.ElapsedMilliseconds - captured) + " ms");
+        Send("ocr", "seq", seq, "frames", frames);
+    }
+
+    /// <summary>The part `r` of `shot` written as a gray frame file, described for the `ocr` message (`keep`: rows, columns or all).</summary>
+    static Dictionary<string, object> Frame(Bitmap shot, Rectangle r, string keep)
+    {
+        string file = Path.Combine(Path.GetTempPath(), "firefly-" + Pid + "-" + (++frameSeq) + ".gray");
+        File.WriteAllBytes(file, GrayBytes(shot, r));
+        var f = new Dictionary<string, object> { { "raw", file }, { "x", r.X }, { "y", r.Y }, { "w", r.Width }, { "h", r.Height } };
+        if (keep != null) f["keep"] = keep;
+        return f;
     }
 
     /// <summary>Remove frames a server never picked up (it deletes each one it reads), from this or an earlier run.</summary>

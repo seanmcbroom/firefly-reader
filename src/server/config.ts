@@ -1,4 +1,5 @@
 // config.json in the data folder: defaults, loading (the user's values merged over the defaults, impossible values replaced by
+
 // the default) and saving changes. Every key is described in docs/config.md.
 import path from 'node:path';
 import {
@@ -50,7 +51,10 @@ export interface Config {
   theme: ThemeMode;
   /** Whether holding the read key frees the cursor in games that capture the mouse. */
   freeCursor: FreeCursorMode;
-  /** Desktop mode reads a strip this many pixels high around the cursor (full width); 0 reads the whole screen. */
+  /**
+   * On the desktop (never in a game), Desktop mode reads a strip this many pixels high through the cursor (full width), and with
+   * vertical text on a column as wide too; 0 reads the whole screen.
+   */
   readHeight: number;
   /** A second hold key for desktop apps, held on its own (Shift, Ctrl), or off. */
   desktopKey: DesktopKey;
@@ -73,7 +77,7 @@ const DEFAULTS: Config = {
   ocrVertical: false,
   theme: 'auto',
   freeCursor: 'auto',
-  readHeight: 0,
+  readHeight: 120,
   desktopKey: 'off',
   desktopKeyIgnore: [],
   dictionary: DEFAULT_DICT_SETTINGS,

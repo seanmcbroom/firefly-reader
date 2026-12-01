@@ -29,7 +29,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 
 | Message | Meaning | Server's answer |
 | --- | --- | --- |
-| `{type:"ocr", raw, w, h, seq}` | the hold key went down: `raw` is a temp file of `w×h` gray bytes | `boxes` with the same `seq`, or a `toast` on failure |
+| `{type:"ocr", seq, frames:[{raw, x, y, w, h, keep?}]}` | the hold key went down: one or two frames, each `raw` a temp file of `w×h` gray bytes at `x`,`y` in the area read; `keep` (`rows`/`columns`) keeps only those lines of it | `boxes` with the same `seq`, or a `toast` on failure |
 | `{type:"ocrCancel", seq}` | the key was released before that read's boxes came back | aborts the read (MeikiOCR stops between batches) |
 | `{type:"lookup", id, q}` | the text from the hovered character on | `lookupResult` |
 | `{type:"lookup", id, q, exact:true, reading}` | a cross-reference was clicked | `lookupResult` |
@@ -51,7 +51,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"hotkeys", hotkeys}` | the helper uses `describe` and `hold` |
 | `{type:"theme", mode}` | `auto` follows Windows' app mode (Light or Dark) |
 | `{type:"freeCursor", mode}` | `auto`, `always`, `off` |
-| `{type:"readHeight", px}` | 0 = the whole screen |
+| `{type:"readArea", px, columns}` | the desktop strip's height (0 = the whole screen); `columns`: a column as wide too (MeikiOCR reading vertical text). Sent again when the engine or vertical text changes |
 | `{type:"popupStyle", size, width, maxHeight}` | percent, `narrow`/`normal`/`wide`, percent; from the next lookup on |
 | `{type:"desktopKey", key, ignore}` | `off`/`shift`/`ctrl`, and programs (`game.exe`) to ignore |
 | `{type:"ankiConfig", enabled}` | show **+** buttons |
@@ -68,10 +68,10 @@ to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#settin
 
 1. **Press** (Alt+E, registered with `RegisterHotKey`): if the cursor is on a popup, nothing is read: the key scans that
    popup's text instead (nested lookups, [popups.md](popups.md#nested-lookups)). Otherwise the hover layer is cleared, popups
-   are hidden, and `DoOcr` captures the screen under the cursor (24-bit `CopyFromScreen` of that monitor), keeps it as the
-   card screenshot, converts the read area (the whole screen, or a `readHeight` strip centred on the cursor) to 8-bit gray,
-   writes `%TEMP%\firefly-<pid>-<seq>.gray` and sends `ocr`. Only then does the free cursor engage (it would cover the
-   capture).
+   are hidden, and `DoOcr` captures the screen under the cursor (24-bit `CopyFromScreen` of that monitor) and keeps it as the
+   card screenshot. What it reads depends on what is in front, decided per press ([below](#the-read-area)). Each part is
+   converted to 8-bit gray, written to `%TEMP%\firefly-<pid>-<n>.gray` (`n` counts frames) and listed in one `ocr` message.
+   Only then does the free cursor engage (it would cover the capture).
 2. **While held**: `RegisterHotKey` reports only presses, so `holdTimer` polls `GetAsyncKeyState` every 30 ms for the
    release, **only while held**. When `boxes` arrive, `TextLayer` (a click-through, per-pixel-alpha topmost window) gets a box
    per character; raw mouse input (`RawMouse`, registered only while needed) moves the hover. Pointing at a character sends
@@ -85,7 +85,25 @@ to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#settin
    The free cursor is released unless a popup is up (its buttons must stay clickable).
 
 Frames the server never picked up are deleted at the helper's start (`CleanReadFiles`: older than a minute). The server reads
-only files named like `firefly-<pid>-<seq>.gray` with an absolute path.
+only files named like `firefly-<pid>-<n>.gray` with an absolute path.
+
+### The read area
+
+A strip through the cursor reads much faster than the whole screen (fewer pixels for the detector, fewer lines to
+recognize), but only where the cursor is on the text. So `DoOcr` first asks whether a game is in front (`LooksLikeGame`,
+the same test as the desktop key's, [below](#the-desktop-hold-key-programkeyscs); also while the free cursor's shield is
+up, since only a game put it there):
+
+- **A game**: the whole screen. Its cursor is locked or hidden, not where the text is.
+- **The desktop**, with `readHeight` (Settings > Hold to read > Desktop area; default 120, 0 = the whole screen): a strip
+  `readHeight` high across the screen, centred on the cursor (kept on the screen).
+- **The desktop with vertical text on** (MeikiOCR and `ocrVertical`; the server sends `readArea` `columns`): a cross, the
+  strip plus a column as wide through the cursor, full height, as two frames. The strip keeps only rows (`keep:"rows"`), the
+  column only columns: the rest are pieces of lines cut by a frame's edges.
+
+Box coordinates are always relative to the whole screen (`area`); the server moves each frame's boxes by its `x`,`y`
+(`placeLines`, `overlay.ts`), reads the frames one after the other with the same abort signal, and sends one `boxes`.
+"No text found at the cursor" means a strip was read.
 
 ## The desktop hold key (`Program.Keys.cs`)
 
@@ -95,9 +113,9 @@ A second hold key for desktop apps, held on its own like Yomitan's Shift (`confi
 - It is **watched with raw keyboard input (`RawKeys`), not registered**: `RegisterHotKey` on Shift would stop Shift typing
   capitals everywhere. `RawKeys` is registered only while the key is on.
 - It reads only after being held **alone for 180 ms** (`desktopTimer`): any other key going down first is typing.
-- It does nothing when the foreground window looks like a game: the cursor is hidden or clipped (`CursorCaptured`), or a
-  window covers its whole screen without being maximised or having a title bar (`Fullscreen`; the desktop itself doesn't
-  count). Nor in a program listed in `desktopKeyIgnore`, nor in Firefly's own window (title "Firefly Reader": the page handles
+- It does nothing when the foreground window looks like a game (`LooksLikeGame`, which also picks the [read
+  area](#the-read-area)): the cursor is hidden or clipped (`CursorCaptured`), or a window covers its whole screen without
+  being maximised or having a title bar (`Fullscreen`; the desktop itself doesn't count). Nor in a program listed in `desktopKeyIgnore`, nor in Firefly's own window (title "Firefly Reader": the page handles
   the key itself there, as its hold key).
 - It never engages the free cursor. Over a popup it always works (scanning the popup).
 
@@ -150,9 +168,9 @@ checks and `delegate` lambdas where the code already does.
 | File | What |
 | --- | --- |
 | `Program.cs` | entry point, the protocol header, reading stdin on a background thread (messages run on the UI thread), `Handle`, hotkey registration (`ParseCombo`) |
-| `Program.Hold.cs` | hold to read, capture, gray frames, the free cursor, describe |
+| `Program.Hold.cs` | hold to read, capture, the read area and its gray frames, the free cursor, describe |
 | `Program.Lookup.cs` | hover boxes → lookups, popups and their levels (`Level`), cross-references, Anki, `seen` |
-| `Program.Keys.cs` | the desktop hold key and game detection |
+| `Program.Keys.cs` | the desktop hold key and game detection (`LooksLikeGame`) |
 | `TextLayer.cs` | the hover layer and `Box` |
 | `PopupStack.cs` | the popups, level 0 at the bottom; click-off; keeps each just under the one above |
 | `PopupWindow.cs` | popup layout, entries, toasts, the Anki button, scrolling ([popups.md](popups.md)) |

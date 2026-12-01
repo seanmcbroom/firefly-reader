@@ -31,7 +31,7 @@ static partial class Program
         }
         popups.HideAll();
         layer.SetBoxes(area, boxes); // shown only while the hold key is down
-        if (boxes.Count == 0) Toast(readHeight > 0 ? "No text found in the strip around the cursor" : "No text found");
+        if (boxes.Count == 0) Toast(readStrip ? "No text found at the cursor" : "No text found");
     }
 
     static void OnHover(int i)

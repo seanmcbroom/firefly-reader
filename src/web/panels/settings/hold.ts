@@ -1,4 +1,5 @@
-// Settings > Hold to read (Desktop mode): how much of the screen is read, and unlocking the cursor in games that lock it.
+// Settings > Hold to read (Desktop mode): how much of the screen a read on the desktop takes (games are always read whole:
+// the helper tells them apart), and unlocking the cursor in games that lock it.
 // The desktop hold key, saved with these, is set in the Hotkeys sheet (panels/keys.ts).
 import type { OverlaySettings } from '../../../shared/api.ts';
 import { $ } from '../../lib/util.ts';

@@ -19,7 +19,7 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `theme` | `"auto"` | `POST /api/theme` | the page, the native popups, the app window's first colour: `auto`, `light`, `cocoa`, `dark`, `hanami` |
 | `hotkeys` | see below | `POST /api/hotkeys` | the page; the helper (`describe`, `hold`) |
 | `freeCursor` | `"auto"` | `POST /api/overlay/settings` | the helper: `auto`, `always`, `off` |
-| `readHeight` | `0` | `POST /api/overlay/settings` | the helper: the height of the strip read around the cursor (0 = the whole screen; at most 2000) |
+| `readHeight` | `120` | `POST /api/overlay/settings` | the helper: on the desktop (never in a game), the height of the strip read through the cursor, and with vertical text on the width of a column read too (0 = the whole screen; at most 2000) |
 | `desktopKey` | `"off"` | `POST /api/overlay/settings` | the helper: `off`, `shift`, `ctrl` |
 | `desktopKeyIgnore` | `[]` | `POST /api/overlay/settings` | the helper: programs (lower case, `.exe`) where the desktop key does nothing |
 | `dictionary` | see below | `POST /api/dicts/settings` | lookups (`popupEntries`), both popups |
