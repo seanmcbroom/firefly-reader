@@ -4,7 +4,7 @@
 
 Firefly Reader (蛍) is a popup dictionary for your whole Windows desktop. Hold <kbd>Alt</kbd>+<kbd>E</kbd>, point at a Japanese word anywhere on screen, and its entry pops up right beside it. It reads the screen with OCR, so it doesn't matter whether the text can be selected: a PDF, an image, a video, a chat app or a game all work the same.
 
-https://github.com/user-attachments/assets/60f50bec-6dfb-48dd-8f76-68408deb4e83
+https://github.com/user-attachments/assets/b78ef0ff-aea2-4706-be93-6f6d67fa6d86
 
 <p align="center">
   <img src="docs/images/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
