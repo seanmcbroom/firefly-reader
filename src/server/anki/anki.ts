@@ -35,15 +35,16 @@ const API_VERSION = 6;
 const ANKI_TIMEOUT_MS = 8000;
 
 /** The plain numbered glosses ("[noun, m:colloquial] pistol" -> <i>(noun, colloquial)</i> pistol): the glossary when the
- * dictionary's own rows can't be read back. */
-function plainList(glosses: string[]): string {
-  return `<ol>${glosses
-    .map(g => {
-      const { tags, text } = splitTags(g);
-      const labels = tags.map(t => parseTag(t).label).join(', ');
-      return `<li>${labels ? `<i>(${escapeHtml(labels)})</i> ` : ''}${escapeHtml(text)}</li>`;
-    })
-    .join('')}</ol>`;
+ * dictionary's own rows can't be read back. `compact`: on one line, separated by " | ". */
+function plainList(glosses: string[], compact: boolean): string {
+  const items = glosses.map(g => {
+    const { tags, text } = splitTags(g);
+    const labels = tags.map(t => parseTag(t).label).join(', ');
+    return `${labels ? `<i>(${escapeHtml(labels)})</i> ` : ''}${escapeHtml(text)}`;
+  });
+  return compact
+    ? items.join(' | ')
+    : `<ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
 }
 
 /** The headword's kanji spelling: the headword itself when it has kanji, else the first kanji spelling of its forms. */
@@ -61,13 +62,15 @@ type Tokens = Record<string, () => string>;
 
 /**
  * Values for the {tokens}. `shot` is the screenshot's name in Anki's media; `originals` reads the entry's rows back from the
- * dictionary zips (only called for a glossary token); pictures those rows show are collected in `media`.
+ * dictionary zips (only called for a glossary token); pictures those rows show are collected in `media`. `compact`: the
+ * glossary tokens put a row's several glosses on one line (Settings > Anki > Compact glossary).
  */
 function tokens(
   card: AnkiCardRequest,
   shot: string | null,
   originals: () => OriginalRow[],
   media: GlossaryMedia,
+  compact: boolean,
 ): Tokens {
   const { entry } = card;
   const s = card.sentence ?? '';
@@ -84,16 +87,21 @@ function tokens(
     if (sections)
       return sections
         .map(
-          x => `<div><b>${escapeHtml(x.dict)}</b>${plainList(x.glosses)}</div>`,
+          x =>
+            `<div><b>${escapeHtml(x.dict)}</b>${plainList(x.glosses, compact)}</div>`,
         )
         .join('');
-    return entry.glosses.length ? plainList(entry.glosses) : '';
+    return entry.glosses.length ? plainList(entry.glosses, compact) : '';
   };
   const glossary = (which: 'all' | 'first' | 'brief'): string => {
     const all = originals();
     const rows = which === 'first' ? all.filter(r => r.id === all[0]?.id) : all;
     if (rows.length)
-      return yomitanGlossary(rows, { brief: which === 'brief' }, media);
+      return yomitanGlossary(
+        rows,
+        { brief: which === 'brief', compact },
+        media,
+      );
     const list = plain(which === 'first');
     return list ? wrapGlossary(list) : '';
   };
@@ -284,7 +292,7 @@ export class Anki {
         Array.isArray(entry.src) ? entry.src : [],
         entry.term,
       ));
-    const t = tokens(card, shot, originals, media);
+    const t = tokens(card, shot, originals, media, c.compactGlossaries);
     const done = new Map<string, string>();
     const fields: Record<string, string> = {};
     for (const [name, template] of Object.entries(c.fields))

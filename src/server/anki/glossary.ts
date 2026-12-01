@@ -419,6 +419,8 @@ function scopeCss(css: string, title: string): string {
 interface GlossaryOptions {
   /** Leave out the "(tags, dictionary)" line before each row: Yomitan's {glossary-brief}. */
   brief?: boolean;
+  /** A row's several glosses on one line, separated by " | ", rather than a list: Yomitan's Compact glossaries. */
+  compact?: boolean;
 }
 
 /**
@@ -438,7 +440,9 @@ export function yomitanGlossary(
     const body =
       glosses.length === 1 && glosses[0] !== undefined
         ? renderer.gloss(glosses[0])
-        : `<ul>${glosses.map(g => `<li>${renderer.gloss(g)}</li>`).join('')}</ul>`;
+        : opts.compact
+          ? glosses.map(g => renderer.gloss(g)).join(' | ')
+          : `<ul>${glosses.map(g => `<li>${renderer.gloss(g)}</li>`).join('')}</ul>`;
     // The row's tags in their tag bank's order (stable, so equal orders keep the row's order), then the dictionary.
     const own = (r.row[2] ?? '')
       .split(' ')

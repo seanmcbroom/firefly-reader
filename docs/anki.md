@@ -84,6 +84,9 @@ Everything is HTML-escaped.
   already stored is reused rather than duplicated.
 - When the rows can't be read back (the zip was removed, an old ref), it falls back to the plain numbered glosses, tags in
   italics, wrapped the same way.
+- **Compact glossary** (Settings > Anki, `compactGlossaries`), Yomitan's Compact glossaries: a row with several glosses
+  puts them on one line separated by ` | ` instead of a `<ul>` (the fallback, its glosses instead of an `<ol>`). A row
+  that is one structured gloss (Jitendex, 研究社, 三省堂) is unchanged. Also used by the backfill.
 
 ## Glossary backfill
 

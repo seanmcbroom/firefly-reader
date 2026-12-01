@@ -482,6 +482,8 @@ export interface AnkiConfig {
   fields: Record<string, string>;
   tags: string[];
   allowDuplicates: boolean;
+  /** A dictionary row with several glosses on one line, separated by " | " (Yomitan's Compact glossaries). */
+  compactGlossaries: boolean;
 }
 
 export const DEFAULT_ANKI: AnkiConfig = {
@@ -491,6 +493,7 @@ export const DEFAULT_ANKI: AnkiConfig = {
   fields: {},
   tags: ['firefly'],
   allowDuplicates: false,
+  compactGlossaries: false,
 };
 
 /** An add button is only shown once a deck, a note type and at least one field template are set. */

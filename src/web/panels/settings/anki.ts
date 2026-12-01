@@ -55,6 +55,7 @@ export class AnkiSection {
   readonly #fields = $('#anki-fields');
   readonly #tags = $<HTMLInputElement>('#anki-tags');
   readonly #dupes = $<HTMLInputElement>('#anki-dupes');
+  readonly #compact = $<HTMLInputElement>('#anki-compact');
   readonly #backfillButton = $<HTMLButtonElement>('#anki-backfill');
   readonly #backfillBox = $('#anki-backfill-box');
   readonly #backfillText = $('#anki-backfill-text');
@@ -98,6 +99,7 @@ export class AnkiSection {
       fill(this.#model, status.models, saved.model, 'Choose a note type');
       this.#tags.value = saved.tags.join(', ');
       this.#dupes.checked = saved.allowDuplicates;
+      this.#compact.checked = saved.compactGlossaries;
       if (this.#model.value && status.connected)
         await this.#loadFields(this.#model.value, false);
       else this.#fields.replaceChildren();
@@ -179,6 +181,7 @@ export class AnkiSection {
         .map(t => t.trim())
         .filter(Boolean),
       allowDuplicates: this.#dupes.checked,
+      compactGlossaries: this.#compact.checked,
     };
     try {
       const out = await api<AnkiSettingsResponse>('/api/anki/settings', {

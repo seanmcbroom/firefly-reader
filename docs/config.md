@@ -70,6 +70,7 @@ dictionary that is off isn't loaded at all.
 | `fields` | `{}` | note field → template (`"{expression}"`, `"{glossary}"`…; [anki.md](anki.md)) |
 | `tags` | `["firefly"]` | tags on every card; the backfill only touches notes with all of them |
 | `allowDuplicates` | `false` | add a word that is already in the deck |
+| `compactGlossaries` | `false` | `{glossary…}`: a row's several glosses on one line, separated by ` \| ` ([anki.md](anki.md#the-yomitan-glossary-glossaryts)) |
 
 Anki counts as configured (`ankiConfigured`) once a deck, a note type and at least one field template are set.
 
