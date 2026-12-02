@@ -23,8 +23,8 @@ Thanks for your interest! Bug reports, ideas and pull requests are all welcome.
 Windows 10/11 and [Node.js](https://nodejs.org) 24+:
 
 ```bash
-git clone https://github.com/seanmcbroom/hotaru
-cd hotaru
+git clone https://github.com/seanmcbroom/firefly-reader
+cd firefly-reader
 npm ci
 npm start
 ```

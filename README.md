@@ -48,7 +48,7 @@ Firefly is built to sit next to a 3D game without costing it frames:
 
 ## Install
 
-Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/hotaru/releases/latest):
+Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://github.com/seanmcbroom/firefly-reader/releases/latest):
 
 - **Installer** (`Firefly-<version>-setup.exe`) installs for your user only, with no admin rights needed.
 - **Portable** (`Firefly-<version>-portable.zip`): unzip it anywhere and run `Firefly.exe`.
