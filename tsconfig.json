@@ -8,5 +8,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src/server", "src/shared", "scripts"]
+  "include": ["src/server", "src/shared", "scripts", "tests"]
 }

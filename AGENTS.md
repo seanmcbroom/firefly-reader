@@ -22,7 +22,8 @@ Features are added in small iterations.
 - `npm start`: compile the page, run the server on 7272 (`-- --no-browser` skips the Edge window).
 - `npm run build`, `npm run typecheck` (both TS projects), `npm run lint` / `lint:fix` (typescript-eslint + Prettier: 80
   columns, single quotes, trailing commas), `npm run package` (release folder, zip, installer).
-- No test suite: see **Verifying a change**.
+- `npm test`: unit tests in `tests/` (mirrors `src/`; built-in `node:test`, no test dependencies). They cover the server's
+  logic, not the running app: see **Verifying a change**.
 
 ## Map
 
@@ -67,6 +68,9 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 
 Recipes in [docs/development.md](docs/development.md).
 
+0. `npm test` passes. A bug fix gets a test that fails without it; new logic that runs without a person gets tests. Tests
+   live in `tests/`, never in `src/` (the release copies `src/server` and `src/shared`), and work only in `tempDir(t)`
+   folders, never the repo's `config.json`, `data/` or `dict/`. Never import `src/server/main.ts` from a test.
 1. A running Firefly holds port 7272 and serves its own code (the installed app does too), and its helper holds the global
    hotkeys. Test on another port with scratch data (`--data <dir>` with a `config.json` setting `port`).
 2. Start it with `--no-browser`, hit routes with curl, drive the page with headless Edge over CDP, and fail its
@@ -77,8 +81,9 @@ Recipes in [docs/development.md](docs/development.md).
 ## Contributing
 
 Follows [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md): fork and PR, one focused change per PR (discuss major ones in
-**Issues** first), Conventional Commits, typecheck and lint clean, reviewed by a project manager before merging. A change
-that adds a dependency, a timer or idle work needs the maintainer's agreement first.
+**Issues** first), Conventional Commits, typecheck, lint and tests clean, reviewed by a project manager before merging.
+A dev dependency needs a stated reason (say what it does that Node's built-ins can't). A change that adds a runtime
+dependency, a timer or idle work needs the maintainer's agreement first.
 
 **AI-assisted contributions**
 - Add a `Co-Authored-By: <agent name> <agent email>` trailer to every commit containing AI-generated material (Claude Code:

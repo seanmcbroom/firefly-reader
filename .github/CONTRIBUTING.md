@@ -31,9 +31,11 @@ npm start
 
 ## Checks
 
-- `npm run typecheck` and `npm run lint` must be clean (Prettier formatting: 80 columns, single quotes, trailing commas).
-- There is no test suite. Check your change by running it: [docs/development.md](../docs/development.md) has the recipes
-  (a scratch server on another port, headless Edge, a fake AnkiConnect, the native popup alone).
+- `npm run typecheck`, `npm run lint` and `npm test` must be clean (Prettier formatting: 80 columns, single quotes, trailing
+  commas). A bug fix comes with a test that fails without it.
+- The tests cover the server's logic, not the running app. Also check your change by running it:
+  [docs/development.md](../docs/development.md) has the recipes (a scratch server on another port, headless Edge, a fake
+  AnkiConnect, the native popup alone).
 - If a check can't be run (no Anki, no capture card, no game), say so in the pull request.
 
 ## Conventions

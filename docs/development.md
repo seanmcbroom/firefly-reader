@@ -1,7 +1,7 @@
 # Development: running it and checking a change
 
-There is no test suite. A change is checked by running the parts it touches, against a scratch server, and comparing before
-and after. This page has the recipes.
+`npm test` runs the unit tests ([Tests](#tests)). They cover the server's logic, not the running app, so a change is also
+checked by running the parts it touches against a scratch server and comparing before and after. This page has the recipes.
 
 ## Setup and commands
 
@@ -13,12 +13,33 @@ Windows 10/11, Node 24 (it runs the server's `.ts` files directly), `npm ci`.
 | `npm run build` | deletes `dist/`, compiles `src/web` into it |
 | `npm run typecheck` | both TypeScript projects (server + shared, page + shared) |
 | `npm run lint` / `lint:fix` | type-aware typescript-eslint with Prettier (80 columns, single quotes, trailing commas) |
+| `npm test` | the unit tests in `tests/` (Node's built-in test runner) |
 | `npm run package` | the release folder, zip and installer ([packaging.md](packaging.md)) |
 
 `config.json` is gitignored; a checkout keeps its data (`config.json`, `data/`, `dict/`) in the repo root unless `--data` is
 given. Dictionaries aren't in the repo: download Jitendex from the Dictionaries sheet, or add a small test zip.
 
-Keep `npm run typecheck` and `npm run lint` clean.
+Keep `npm run typecheck`, `npm run lint` and `npm test` clean.
+
+## Tests
+
+`tests/` mirrors `src/` (`tests/server/dictionary/deinflect.test.ts` tests `src/server/dictionary/deinflect.ts`) and runs on
+Node's own `node:test` and `node:assert`, with no test dependencies; Node strips the types as it does for the server. One file:
+`node --test tests/server/config.test.ts`. Coverage: `node --test --experimental-test-coverage "tests/**/*.test.ts"`.
+
+- The tests live outside `src/` so that `npm run package` never ships them and the page's tsconfig (which includes
+  `src/shared`) never sees `node:test`. The root `tsconfig.json` includes `tests/`, so typecheck and lint cover them.
+- Files go in a fresh folder from `tempDir(t)` (`tests/helpers/temp.ts`), removed afterwards: never the repo's `config.json`,
+  `data/` or `dict/`. `quiet(t)` silences the warnings a test expects.
+- `tests/helpers/zip.ts` writes zips, and `dicts.ts` has three tiny Yomitan dictionaries (plain, Jitendex-style, redirect,
+  する noun, reading-less copies, pitch). `dictionary.test.ts` installs them through `Dictionary.add`, so the cache is built
+  by `build.ts` in its worker, as in the app.
+- `tests/helpers/fake-anki.ts` is a fake AnkiConnect on a free port that logs each request: assert on `fake.calls('addNote')`.
+- Never import `src/server/main.ts`: importing it starts the server.
+- Not covered: the page (`src/web`), the OCR engines, the overlay helper, Describe and the HTTP routes. Check those with the
+  recipes below.
+
+Add a test with a bug fix (one that fails without it) and with new logic that can be tested without a person.
 
 ## A scratch server
 

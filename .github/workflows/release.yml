@@ -63,6 +63,7 @@ jobs:
           [ "$TAG" = "v$version" ] || { echo "tag $TAG does not match package.json version $version"; exit 1; }
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run package
       - name: Publish the release
         shell: bash
