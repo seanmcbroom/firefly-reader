@@ -23,8 +23,8 @@ uses WebView2, which Windows 10 and 11 already have.
 - **Quitting** (tray menu, `--quit`, signing out) closes the server's stdin: the server flushes the lookup history, stops the
   overlay helper and the OCR worker, and exits; after 3 s it is killed. If the server stops on its own, the launcher shows its
   last 20 log lines and where the full log is.
-- **Tray menu**: Open, Open data folder, Open log, Quit. The first time the window is closed, a tip says Firefly keeps running
-  in the tray.
+- **Tray menu**: Open, Open data folder, Open log, Quit. The first time the server is ready, a tip says Firefly keeps running
+  in the tray when its window is closed (once: the marker file `logs\tray-tip-shown`).
 - Event driven: no timers while running.
 
 ## The app window (`native/launcher/AppWindow.cs`)
@@ -39,11 +39,10 @@ Edge `--app` window instead, and without Edge the default browser.
   restore and frame changes), and the private `restoredWindowBoundsSpecified` is cleared while maximized or minimized (else
   every restore grows the window by a title bar). .NET Framework 4.8 is the last version, so the private field won't move.
   Minimize/maximize use `ShowWindow`, not `WindowState`, for the same reason.
-- **The page's side**: `window.chrome.webview` exists, so the page sets `html.own-window`: the app bar is the drag region
-  (CSS `app-region`, through WebView2's non-client region support: snapping and double-click to maximize work), and
-  `#caption`'s buttons post `minimize`, `maximize`, `close`; the window answers `maximized` or `normal` (`src/web/app/window.ts`).
-  A popup opening a card in Anki posts `yield-focus`: the window calls `AllowSetForegroundWindow(ASFW_ANY)`, so Anki's
-  browser can come to the front (Windows lets only the program in front allow that).
+- **Messages from the page** ([web-client.md](web-client.md#the-app-window)): `minimize`, `maximize`, `close` (the window
+  answers `maximized` or `normal`), and `yield-focus`, on which the window calls `AllowSetForegroundWindow(ASFW_ANY)` so
+  Anki's browser can come to the front (Windows lets only the program in front allow that). The app bar is the drag region
+  through WebView2's non-client region support, so snapping and double-click to maximize work.
 - **Browser bits off**: no accelerator keys (F5, Ctrl+F, Ctrl+P; copy and paste still work), no status bar. Links that open a
   new window go to the default browser. Camera and microphone are allowed for the app's own origin (capture cards) and the
   choice is saved in the profile, `<data>\webview`.
@@ -89,13 +88,14 @@ version from nuget.org.
   it (seen with v0.5.15's installer built on the GitHub runner; a build with Inno Setup 6.7 here didn't set it). Every
   process Setup starts inherits that policy and can't turn it off, even when started with it switched off. With it,
   Windows loads System32's stub `onnxruntime.dll` instead of MeikiOCR's own, and MeikiOCR fails with "not a valid Win32
-  application" until Firefly is started again from the Start menu. A program Explorer starts doesn't inherit it.
+  application" until Firefly is started again from the Start menu. A program Explorer starts doesn't inherit it. Check a
+  running server with `(Get-ProcessMitigation -Id <node pid>).ImageLoad.PreferSystem32`.
 
 ## Releases (`.github/workflows/release.yml`)
 
 - A push to `main` that changes `package.json` creates the tag `v<version>` if it doesn't exist (a change that isn't a
   version bump does nothing).
 - A new tag (or a `v*` tag pushed by hand) builds on `windows-latest`: `npm ci`, a check that the tag matches the version,
-  typecheck, lint, `npm run package`, and publishes the zip and the installer as a GitHub Release.
+  typecheck, lint, `npm test`, `npm run package`, and publishes the zip and the installer as a GitHub Release.
 - **To release**: bump `version` in `package.json` and `package-lock.json` and push to `main`.
 - One workflow on purpose: a tag pushed with the default `GITHUB_TOKEN` doesn't trigger other workflows.

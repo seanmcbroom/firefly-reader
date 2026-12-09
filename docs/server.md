@@ -130,7 +130,7 @@ event. Each event type is a member of `ServerEvent` in `api.ts`; the page handle
   `ANTHROPIC_AUTH_TOKEN` from the environment. `status()` gives the page only `{ source, hint }` (the last four characters).
 - `describe.ts`: `checkApiKey` proves a key before it is saved with a free `models.retrieve` of the configured model, turning
   the SDK's errors into readable messages. `describeScene` sends the frame (long edge ≤ 1568 px, scaled by the page or the
-  helper) and the prompt, plus the last OCR'd line, with `client.beta.messages.create`, the
+  helper) and the prompt, plus the text of the last read (`context`), with `client.beta.messages.create`, the
   `server-side-fallback-2026-07-01` beta and `fallbacks: 'default'`; model, effort, max tokens and prompt come from
   `config.describe`. A refusal throws; `truncated` is set when it hit max tokens. The model that answered and the time are
   logged.

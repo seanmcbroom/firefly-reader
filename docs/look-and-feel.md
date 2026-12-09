@@ -32,8 +32,8 @@ native palettes).
 
 ## The native mirror (`Theme.cs`)
 
-`Palette.Light`, `Cocoa`, `Dark`, `Hanami` hold **the same values** as the CSS tokens (each field's comment names its
-token). `Theme.Mode` is set from the server's `theme` message; `Theme.Current()` resolves `auto` from Windows'
+`Palette.Light`, `Cocoa`, `Dark`, `Hanami` hold **the same values** as the CSS tokens (field names follow the tokens';
+some groups say which in a comment). `Theme.Mode` is set from the server's `theme` message; `Theme.Current()` resolves `auto` from Windows'
 `AppsUseLightTheme`. Kept in step by hand:
 
 - the paper, ink, rule and highlighter colours, `Primary`/`OnPrimary` (the **+** under the mouse), `RedWash` (a failed **+**);

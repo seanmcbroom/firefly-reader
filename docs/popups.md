@@ -28,7 +28,7 @@ An entry, top to bottom:
 - **Jitendex entries** (`senses`): group chips (part of speech), numbered senses (① … ⑳, then (21)) with their own chips
   (misc, field, dialect, kana), then boxes for explanations, notes, origin, cross-references (See also, Antonym: clickable),
   example sentences (the keyword marked; furigana on the page only) and pictures (page only: GDI+ can't decode AVIF); then the
-  forms table (spellings × readings with their marks) and a link to the JMdict entry.
+  forms table (spellings × readings with their marks) and, on the page only, a link to the JMdict entry.
 - **Other dictionaries**: numbered plain glosses (tags in square brackets become chips), and drop-downs (`blocks`) as
   closed rows that open on click.
 - **Merged entries** (native): one section per dictionary, separated by a band.
@@ -109,7 +109,7 @@ aren't copied. The page's popup is ordinary HTML.
   greyscale then ClearType, and keeps ClearType's weight but only `ClearTypeColour` (25%) of its colour; this roughly
   doubles a redraw (hover, scroll). Only on the opaque card and toast: ClearType over transparent pixels leaves fringes,
   so the hover layer (`TextLayer.cs`) keeps greyscale.
-- Not drawn natively: furigana on example sentences, pictures.
+- Not drawn natively: furigana on example sentences, pictures, the JMdict link.
 
 `FIREFLY_DEBUG_MAXH=<px>` forces a short popup so scrolling can be tried.
 

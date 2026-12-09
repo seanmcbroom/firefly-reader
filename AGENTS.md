@@ -31,13 +31,7 @@ A Node server (`src/server/`, 127.0.0.1:7272) owns all state; the page (`src/web
 mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `native/ocr.ps1` is the Windows OCR worker;
 `native/launcher/` is the packaged app's tray launcher and window. Details: [docs/architecture.md](docs/architecture.md).
 
-| docs/ | Covers |
-| --- | --- |
-| [server.md](docs/server.md), [http-api.md](docs/http-api.md), [config.md](docs/config.md) | routes, validation, events, every route and setting |
-| [ocr.md](docs/ocr.md), [dictionary.md](docs/dictionary.md) | the OCR engines; dictionaries, the cache, lookups |
-| [popups.md](docs/popups.md), [desktop-mode.md](docs/desktop-mode.md) | both popups; the overlay helper and its protocol |
-| [anki.md](docs/anki.md), [web-client.md](docs/web-client.md), [look-and-feel.md](docs/look-and-feel.md) | cards; the page; themes, fonts, icon |
-| [packaging.md](docs/packaging.md), [development.md](docs/development.md) | launcher, installer, releases; running and checking |
+[docs/README.md](docs/README.md) says which page covers what.
 
 ## Rules that are easy to break
 

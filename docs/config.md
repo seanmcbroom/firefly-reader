@@ -81,7 +81,7 @@ Anki counts as configured (`ankiConfigured`) once a deck, a note type and at lea
 | `model` | `claude-opus-5-5` | the model asked (a key is checked against it) |
 | `effort` | `low` | `low`, `medium`, `high`, `xhigh`, `max` |
 | `maxTokens` | `4000` | the answer's limit; a cut-off answer ends in "…(cut off)" |
-| `prompt` | "Describe what is happening in this video game scene for a Japanese learner." | the last OCR'd line is appended |
+| `prompt` | "Describe what is happening in this video game scene for a Japanese learner." | the text of the last read is appended |
 
 The API key is **not** here: it is in `data/anthropic-key` ([server.md](server.md#scene-description-describe)).
 
@@ -98,7 +98,8 @@ and the setting starts from its default. Rename a key only when it is worth that
 | `data/anthropic-key` | `ApiKeyStore` | the Claude API key saved in Settings |
 | `dict/<name>.zip` | uploads, downloads | installed dictionaries (the id is the zip's name) |
 | `dict/.cache/<name>/` | the build worker | each dictionary's cache ([dictionary.md](dictionary.md#the-cache)) |
-| `logs/firefly.log` | the tray launcher | the server's output (packaged app) |
+| `logs/firefly.log`, `firefly.1.log` | the tray launcher | the server's output (packaged app), and the previous run's |
+| `logs/tray-tip-shown` | the tray launcher | marks that the "still running in the tray" tip was shown once |
 | `window.txt` | the app window | `x y width height maximized` of the restored window |
 | `webview/` | WebView2 | the window's browser profile (camera permission, `localStorage`) |
 

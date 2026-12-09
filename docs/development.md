@@ -5,7 +5,7 @@ checked by running the parts it touches against a scratch server and comparing b
 
 ## Setup and commands
 
-Windows 10/11, Node 24 (it runs the server's `.ts` files directly), `npm ci`.
+Windows 10/11, Node 24 (23.6 at least: `engines` in package.json; it runs the server's `.ts` files directly), `npm ci`.
 
 | Command | Does |
 | --- | --- |
@@ -77,9 +77,9 @@ Headless Edge:
 ## OCR
 
 - The Windows worker alone: one base64 PNG per line into `powershell -File native/ocr.ps1 ja`; one JSON line back each.
-- Comparing engines or checking a change: render synthetic game screens with known text (System.Drawing: dialogue boxes,
-  outlined text, busy backgrounds), `POST /api/ocr` each to a scratch server with each engine and device, and compare text and
-  boxes against the known text and against the old code ([ocr.md](ocr.md)).
+- Comparing engines or checking a change: real screenshots (the meikiocr lab's `bench/data/real-*`, converted to PNG) or
+  synthetic game screens with known text, `POST /api/ocr` each to a scratch server with each engine and device (or call
+  `MeikiOcr.recognize` from a small Node script), and compare text and boxes against the old code ([ocr.md](ocr.md)).
 
 ## Dictionaries
 
@@ -91,7 +91,7 @@ Jitendex-like structured one (`data-sc-content` names), a redirect (`[term, reas
 
 ## Anki
 
-A fake AnkiConnect: a Node HTTP server answering `version`, `deckNames`, `modelNames`, `modelNamesAndIds`,
+The unit tests use `fakeAnki` (`tests/helpers/fake-anki.ts`). For a running server, the same idea: a Node HTTP server answering `version`, `deckNames`, `modelNames`, `modelNamesAndIds`,
 `modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes` (with enough of `nid:`, `"dupe:…"` and `deck:` to
 open a card), `guiBrowse`, `notesInfo`, `updateNoteFields`, logging every request as a JSON line. Point the scratch
 `config.json` `anki.url` at it, add and open cards (from the page, or the helper's `anki` and `ankiOpen` messages), run a

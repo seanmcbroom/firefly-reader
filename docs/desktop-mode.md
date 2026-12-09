@@ -191,7 +191,5 @@ checks and `delegate` lambdas where the code already does.
 
 ## Testing
 
-Live Desktop mode needs a real mouse and keyboard and the global hotkeys, which a running Firefly already holds: quit it
-first. Without that, compile the helper (delete `bin/overlay.exe`, or run `csc` yourself from PowerShell: Git Bash mangles
-its paths), feed it messages on stdin from a small Node script, and render popups to PNGs with the popup-only harness
-([development.md](development.md#the-native-popup-alone)).
+Live Desktop mode needs a person at the keyboard (and a running Firefly holds the hotkeys). Everything else, compiling it,
+feeding it messages and rendering popups to PNGs, is in [development.md](development.md#the-overlay-helper).

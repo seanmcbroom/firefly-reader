@@ -162,6 +162,5 @@ about 1.4 s rather than 3.4 s with four dictionaries. A lower-memory on-disk ind
 
 ## Testing
 
-Build a small hand-made Yomitan zip in `dict/` of a scratch data folder: a plain entry, a Jitendex-like structured one, a
-redirect, a `<details>` block, a pitch meta bank, a picture. Check `GET /api/lookup` with inflected text, `exact`, and a
-reading, and delete the zip afterwards ([development.md](development.md)).
+Unit tests build small Yomitan zips in memory (`tests/helpers/`); a running server is checked with a hand-made zip
+([development.md](development.md#dictionaries)).

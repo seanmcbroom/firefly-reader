@@ -30,7 +30,7 @@ A new feature gets its own module in the right folder and a few lines of wiring 
 | `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels), `entry.ts` (an entry's HTML), `pitch.ts` |
 | `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events), `scene.ts` (scene notes) |
 | `panels/` | the sheets: `dicts.ts` (Dictionaries), `keys.ts` (Hotkeys), `about.ts` (Credits), `settings/` (one module per section), `sheets.ts` |
-| `lib/` | `util.ts` (`$`, `api`, `store`, `flash`, `setChip`/`setNote`, `placeholder`), `tip.ts` (the `?` tooltips) |
+| `lib/` | `util.ts` (`$`, `api`, `store`, `flash`/`flashError`, `closestTo` for delegated clicks, `setChip`/`setNote`, `placeholder`), `tip.ts` (the `?` tooltips) |
 
 The shared helpers `escapeHtml`/`rubyHtml` (`src/shared/html.ts`), tag parsing (`src/shared/tags.ts`) and furigana
 (`src/shared/furigana.ts`) come from `src/shared/`.
@@ -60,7 +60,7 @@ The popup section's controls carry `data-setting="<DictSettings key>"`; one list
 
 - One `.row` per control, with a short label and short option text.
 - A longer explanation goes in a `?` mark: `<button type="button" class="tip" data-tip="…">`.
-- A section's state is the **chip** in its heading (`setChip`: ok, warn, bad…); its `.note` line (`setNote`) shows only when
+- A section's state is the **chip** in its heading (`setChip`: `ok`, `wait`, `bad`, or neutral); its `.note` line (`setNote`) shows only when
   something needs doing.
 - Colours and radii only from the design tokens ([look-and-feel.md](look-and-feel.md)).
 
@@ -83,7 +83,7 @@ When the page runs inside the launcher's WebView2 window, `window.chrome.webview
 bar becomes the window's drag region (CSS `app-region: drag`) and shows `#caption` (minimize, maximize, close), which post
 messages to the window ([packaging.md](packaging.md#the-app-window-nativelauncherappwindowcs)). In a plain Edge window they stay hidden.
 `yieldFocus()` (`app/window.ts`, given to the popup as `popup.yieldFocus`) posts `yield-focus` before a card is opened in
-Anki, so its browser can come in front of the window ([anki.md](anki.md#opening-a-card)); elsewhere it does nothing.
+Anki, so Anki's browser can come in front of the window; elsewhere it does nothing.
 
 ## Before first paint
 

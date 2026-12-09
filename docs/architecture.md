@@ -143,15 +143,9 @@ docs/              these pages and the README's images (not packaged)
 
 ## The data folder
 
-`--data` (the packaged app passes `%APPDATA%\Firefly`; a checkout uses the repo root) holds:
-
-| Path | What |
-| --- | --- |
-| `config.json` | settings ([config.md](config.md)); gitignored in a checkout |
-| `data/lookups.json` | the lookup history |
-| `data/anthropic-key` | the Claude API key saved from Settings (never in config.json) |
-| `dict/*.zip` | installed dictionaries; `dict/.cache/<name>/` their caches |
-| `logs/firefly.log`, `window.txt`, `webview/` | the packaged app only: the server's log, the window's position, WebView2's profile |
+`--data` (the packaged app passes `%APPDATA%\Firefly`; a checkout uses the repo root) holds `config.json`, the lookup
+history, the Claude API key, the dictionaries and their caches, and for the packaged app its logs and window state:
+[config.md](config.md#the-rest-of-the-data-folder) lists every file.
 
 ## What "lightweight" means here
 

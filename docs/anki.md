@@ -105,8 +105,5 @@ Settings > Anki can rebuild the glossary fields of cards made earlier (with an o
 
 ## Testing
 
-Anki can't be assumed. Use a fake AnkiConnect: a small Node HTTP server that answers `version`, `deckNames`, `modelNames`,
-`modelNamesAndIds`, `modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes` (`nid:` and `dupe:` searches
-for opening a card), `guiBrowse`, `notesInfo` and `updateNoteFields`, and logs every request. Point a scratch config's
-`anki.url` at it and compare the logged payloads before and after a change ([development.md](development.md)). The backfill
-has only ever been tested this way.
+Anki can't be assumed: the unit tests and a running scratch server both talk to a fake AnkiConnect
+([development.md](development.md#anki)). The backfill has only ever been tested this way.

@@ -71,13 +71,9 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
 - **Loaded with `require`, not `import()`**: Node keeps a failed `import()` of a CommonJS package and gives every later one
   the same error until a restart; a failed `require` is tried afresh. A load that fails (its native library couldn't be
   opened) logs the full error, shows "Could not load the MeikiOCR runtime: …", and **the next read tries again**
-  (`#retryLoad`), so it recovers without a restart once the cause is gone. Note that Windows has its own
-  `onnxruntime.dll` (1.0) in `System32`, a 2.8 KB stub: if Windows picks it, the load fails with "not a valid Win32
-  application". It does when ours is missing beside the binding, and when the server runs with Windows' "prefer System32
-  images" DLL policy, which a process inherits from the one that started it and can't turn off. A retry can't fix
-  that one: Firefly has to be started again by something without the policy (Explorer: the Start menu, a shortcut). The
-  installer's "Launch Firefly Reader" goes through Explorer for this reason ([packaging.md](packaging.md#the-installer-installerfireflyiss-inno-setup-6)).
-  Check a running server with `(Get-ProcessMitigation -Id <node pid>).ImageLoad.PreferSystem32`.
+  (`#retryLoad`), so it recovers without a restart once the cause is gone. A load that fails with "not a valid Win32
+  application" picked up Windows' own `onnxruntime.dll` stub: see
+  [packaging.md](packaging.md#the-installer-installerfireflyiss-inno-setup-6).
 - **Models** (LGPL-3.0, committed and packaged) in `models/meiki-desktop/` (~19 MB): trained in the meikiocr lab
   ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's own models as teachers. A segmentation
   detector (`detect.onnx`), a row reader (`recognize.onnx`, 960×32) and, for vertical text only, a column reader
@@ -95,9 +91,8 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
-     A piece scaled up to the recognizer's size (small text) is resampled bicubically (`resizeCubicInto`, OpenCV's
-     INTER_CUBIC), one scaled down bilinearly: on the lab's synth-v2 set (400 screens, mostly small text) line error rate
-     0.167 → 0.158 and small text 0.223 → 0.205, nothing else worse; about 1.3 ms more per piece.
+     A piece scaled up (small text) is resampled bicubically (`resizeCubicInto`, OpenCV's INTER_CUBIC), one scaled down
+     bilinearly (lab, mostly small text: line error rate 0.167 → 0.158).
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
      more than 30% of its width (the same character read twice where pieces overlap), and gives every box the line's top
      and height, the same shape as the Windows engine's boxes.
@@ -131,9 +126,8 @@ are exactly as without the feature. Turned on, the models reload with it (warm-u
   removes doubles, and every box gets the **column's left and width** with the character's own top and height.
 - The result marks a column with `vertical: true` (`OcrLine`), and its `chars` run top to bottom.
 
-Measured with the synthetic benchmark in the meikiocr lab (200 game-like screens, 192 of their lines vertical, CPU): vertical
-character error rate 1.48 → 0.25 (it read columns as rows before), whole-screen error rate in reading order 0.68 → 0.12,
-horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU gives identical output, in about half the time.
+Lab, synthetic game-like screens with vertical lines (CPU): vertical character error rate 1.48 → 0.25 (it read columns
+as rows before), horizontal lines unchanged, ~4 ms slower per read.
 
 ### CPU or GPU (`config.json` `ocrDevice`)
 
@@ -146,15 +140,10 @@ horizontal lines unchanged (identical output), ~4 ms slower per read. WebGPU giv
 - A GPU run can't be cancelled, so one that takes over 15 s (60 s during warm-up) is taken as stuck: the read fails with "The
   GPU stopped responding: MeikiOCR moved to the CPU", and MeikiOCR reloads on the CPU. The stuck session isn't released (it
   may still be running).
-- Measured on a GTX 1070 (comment in `meiki.ts`), with rtr46's models: detection 58 ms against 115 ms on the CPU, a 60-line
-  page 0.47 s against 1.2 s, 630–670 MB of GPU memory.
-- On the meikiocr lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 89 / 208 ms and a
-  desktop page 159 / 537 ms (rtr46's models: 128 / 259 ms and 357 / 804 ms). GPU memory after those reads: 1.9 GB
-  (rtr46's: 1.26 GB)
-  ([lab benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md#upstream-against-the-new-models)).
+- On the lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 89 / 208 ms, a desktop page
+  159 / 537 ms; about 1.9 GB of GPU memory.
 
 ## Testing OCR
 
-Render synthetic screens with known Japanese text (System.Drawing, game-like fonts and outlines), `POST /api/ocr` them to a
-scratch server with each engine, and compare the text and boxes ([development.md](development.md)). A MeikiOCR change
-should give identical text and boxes before and after unless it means to change them.
+See [development.md](development.md#ocr). A MeikiOCR change should give identical text and boxes before and after unless it
+means to change them.

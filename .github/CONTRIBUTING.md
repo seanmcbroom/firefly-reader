@@ -57,9 +57,6 @@ missed:
 
 ## AI-assisted contributions
 
-- Add a `Co-Authored-By: <agent name> <agent email>` trailer to every commit containing AI-generated material (Claude Code:
-  `Co-Authored-By: Claude <model> <noreply@anthropic.com>`).
-- Keep pull request descriptions brief and state the human contributor's concrete, real-world motivation.
-- Run the relevant checks. If one can't be run, say so and ask the human contributor to run it before the pull request is
-  opened.
-- Never invent motivations, test results, measurements or citations. Report what was actually run and what failed.
+Follow **AI-assisted contributions** in [AGENTS.md](../AGENTS.md#contributing): a `Co-Authored-By` trailer on every commit
+with AI-generated material, a brief pull request description with your real motivation, and only results that were
+actually observed.
