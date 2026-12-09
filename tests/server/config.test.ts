@@ -72,17 +72,6 @@ describe('loadConfig', () => {
     assert.match(warnings()[0] ?? '', /\[config\] port = 70000 is not allowed/);
   });
 
-  it('migrates renamed and removed keys', t => {
-    const dir = tempDir(t);
-    writeConfig(dir, { hotkeys: { toggleOverlay: 'F9' }, ocrModels: 'games' });
-    const c = loadConfig(dir) as unknown as Record<string, unknown> & {
-      hotkeys: Record<string, unknown>;
-    };
-    assert.equal(c.hotkeys.hold, 'F9');
-    assert.equal('toggleOverlay' in c.hotkeys, false);
-    assert.equal('ocrModels' in c, false);
-  });
-
   it('refuses malformed JSON rather than overwrite it', t => {
     const dir = tempDir(t);
     fs.writeFileSync(path.join(dir, 'config.json'), '{ "port": ');

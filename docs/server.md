@@ -80,13 +80,14 @@ values come from `src/shared/api.ts`, the same lists `config.ts` checks the file
 
 `config.ts` (every key: [config.md](config.md)):
 
-- `loadConfig(dataDir)`: reads `config.json` (missing = all defaults), runs `migrate` (renamed keys), merges it over
+- `loadConfig(dataDir)`: reads `config.json` (missing = all defaults), merges it over
   `DEFAULTS` (nested objects key by key: `hotkeys`, `describe`, `anki`, `dictionary`), then `sanitize`: any value that isn't
   allowed is replaced by its default with a `[config]` warning. **Malformed JSON stops the server** with a message naming the
   file: replacing it with defaults would lose the user's settings at the next save.
 - `updateConfig(config, dataDir, patch)` (used through `ctx.saveConfig`): applies `patch` to the running config and writes
   only those keys over what is in the file, so keys this version doesn't know survive.
-- A renamed key gets a line in `migrate` (example: `hotkeys.toggleOverlay` → `hotkeys.hold`).
+- There are no migrations: a renamed key's old value is ignored and the setting starts from its default
+  ([config.md](config.md#renaming-a-key)).
 
 ## Files and child processes
 

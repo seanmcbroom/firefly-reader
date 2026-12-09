@@ -1,5 +1,4 @@
 // config.json in the data folder: defaults, loading (the user's values merged over the defaults, impossible values replaced by
-
 // the default) and saving changes. Every key is described in docs/config.md.
 import path from 'node:path';
 import {
@@ -143,19 +142,6 @@ function sanitize(c: Config): Config {
   return c;
 }
 
-/** Keys that were renamed or removed since they were saved. */
-function migrate(user: Partial<Config>): void {
-  // The hold-to-read hotkey used to be saved as "toggleOverlay".
-  const hotkeys = user.hotkeys as
-    (Partial<Hotkeys> & { toggleOverlay?: string }) | undefined;
-  if (hotkeys?.toggleOverlay !== undefined) {
-    hotkeys.hold ??= hotkeys.toggleOverlay;
-    delete hotkeys.toggleOverlay;
-  }
-  // MeikiOCR's model set ("games" or "desktop"): removed with the Games models.
-  delete (user as { ocrModels?: unknown }).ocrModels;
-}
-
 /** The config of the data folder. Malformed JSON stops the server: overwriting it with defaults would lose the user's file. */
 export function loadConfig(dataDir: string): Config {
   const file = configFile(dataDir);
@@ -167,7 +153,6 @@ export function loadConfig(dataDir: string): Config {
       `${file} is not valid JSON (${errorMessage(e)}). Fix it, or delete it to start from the defaults.`,
     );
   }
-  migrate(user);
   return sanitize({
     ...DEFAULTS,
     ...user,

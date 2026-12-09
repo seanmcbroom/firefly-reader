@@ -36,7 +36,7 @@ Each action needs its own key.
 | --- | --- | --- |
 | `ocr` | `Alt+Q` | read the capture card's text region |
 | `describe` | `Alt+W` | describe the scene (global in Desktop mode) |
-| `hold` | `Alt+E` | hold to read (global in Desktop mode). Saved as `toggleOverlay` before; `loadConfig` renames it |
+| `hold` | `Alt+E` | hold to read (global in Desktop mode) |
 | `selectRegion` | `Alt+R` | draw the capture card's text region |
 | `autoOcr` | `Alt+A` | turn Auto-read on or off |
 
@@ -87,8 +87,8 @@ The API key is **not** here: it is in `data/anthropic-key` ([server.md](server.m
 
 ## Renaming a key
 
-Add a line to `migrate()` in `config.ts` that moves the old key's value to the new one, keep the old name out of the types,
-and note it in the table above. The next save writes the new name; the old one stays in the file until then, harmlessly.
+There is no migration step: an old name left in `config.json` is ignored (`updateConfig` keeps it in the file, harmlessly)
+and the setting starts from its default. Rename a key only when it is worth that, and say so in the release notes.
 
 ## The rest of the data folder
 
