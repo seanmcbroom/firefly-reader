@@ -28,19 +28,11 @@ import {
 } from '../shared/api.ts';
 import { readJsonFile, writeJsonFile } from './files.ts';
 
-export interface DescribeConfig {
-  model: string;
-  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-  maxTokens: number;
-  prompt: string;
-}
-
 export interface Config {
   port: number;
   openBrowser: boolean;
   ocrLanguage: string;
   hotkeys: Hotkeys;
-  describe: DescribeConfig;
   anki: AnkiConfig;
   /** Which OCR engine reads text. */
   ocrEngine: OcrEngineName;
@@ -83,13 +75,6 @@ const DEFAULTS: Config = {
   desktopKeyIgnore: [],
   dictionary: DEFAULT_DICT_SETTINGS,
   dicts: [],
-  describe: {
-    model: 'claude-opus-5-5',
-    effort: 'low',
-    maxTokens: 4000,
-    prompt:
-      'Describe what is happening in this video game scene for a Japanese learner.',
-  },
 };
 
 const configFile = (dataDir: string): string =>
@@ -131,6 +116,11 @@ function sanitize(c: Config): Config {
       c.desktopKeyIgnore.every(s => typeof s === 'string'),
   );
   top('dicts', Array.isArray(c.dicts) && c.dicts.every(isDictPref));
+  // Only the hotkeys there are: one an older version had (describe) would still need a key of its own.
+  const hotkeys = { ...DEFAULT_HOTKEYS };
+  for (const k of Object.keys(hotkeys) as (keyof Hotkeys)[])
+    hotkeys[k] = c.hotkeys[k];
+  c.hotkeys = hotkeys;
   const d = c.dictionary;
   const popup = <K extends keyof DictSettings>(key: K, ok: boolean): void =>
     fix('dictionary.', d, DEFAULT_DICT_SETTINGS, key, ok);
@@ -159,7 +149,6 @@ export function loadConfig(dataDir: string): Config {
     ...DEFAULTS,
     ...user,
     hotkeys: { ...DEFAULTS.hotkeys, ...user.hotkeys },
-    describe: { ...DEFAULTS.describe, ...user.describe },
     anki: { ...DEFAULTS.anki, ...user.anki },
     dictionary: { ...DEFAULTS.dictionary, ...user.dictionary },
   });

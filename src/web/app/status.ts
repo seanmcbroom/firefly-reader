@@ -1,5 +1,5 @@
 // The status chips in the app bar (text reader, dictionary), drawn from /api/status. What else follows the status (the
-// popup's switches, the Dictionaries panel, the scene description UI) is handed it through onStatus, in main.ts.
+// popup's switches, the Dictionaries panel) is handed it through onStatus, in main.ts.
 import { DEFAULT_MAX_DIM, type StatusResponse } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { ENGINE_LABEL, api, type ChipState } from '../lib/util.ts';
@@ -21,11 +21,6 @@ export class StatusBar {
   /** Largest image side the text reader accepts (before the first status, no limit to speak of). */
   get maxDim(): number {
     return this.#status?.ocr.maxDim ?? DEFAULT_MAX_DIM;
-  }
-
-  /** Can scenes be described (is there a Claude API key)? */
-  get aiAvailable(): boolean {
-    return this.#status?.describe.available ?? false;
   }
 
   /** Fetch /api/status and redraw the chips. The server's `ocr` and `dict` events call this again when the state moves on. */

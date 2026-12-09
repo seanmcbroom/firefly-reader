@@ -1,5 +1,5 @@
-// The page's own hotkeys, while its window has the focus. In Desktop mode the overlay helper owns read, describe and hold to
-// read globally, so here they only work with a capture card, except hold to read, which also opens nested lookups in the
+// The page's own hotkeys, while its window has the focus. In Desktop mode the overlay helper owns read and hold to read
+// globally, so here they only work with a capture card, except hold to read, which also opens nested lookups in the
 // page's popup. The desktop hold key (Shift or Ctrl held on its own) is a hold key here too: another key pressed with it is
 // typing, and ends the hold.
 import {
@@ -18,7 +18,7 @@ interface HotkeyActions {
 }
 
 /** Hotkeys that belong to the helper in Desktop mode. */
-const HELPER_ACTIONS = new Set<Action>(['ocr', 'describe', 'autoOcr']);
+const HELPER_ACTIONS = new Set<Action>(['ocr', 'autoOcr']);
 
 export class PageHotkeys {
   readonly #keybinds: Keybinds;

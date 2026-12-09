@@ -19,7 +19,6 @@ const LABELS: Record<Action, string> = {
   selectRegion: 'Pick text region (capture card)',
   ocr: 'Read text (capture card)',
   autoOcr: 'Auto-read on/off (capture card)',
-  describe: 'Describe scene',
 };
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta)(Left|Right)$/;

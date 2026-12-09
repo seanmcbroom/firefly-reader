@@ -14,7 +14,7 @@
   <link rel="icon" href="/icon.ico?v=7">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body class="no-ai">
+<body>
   <header id="appbar">
     <div class="brand"><img class="mark" src="/mark.svg?v=7" alt="" width="24" height="24">Firefly Reader</div>
     <div id="status" role="status" aria-live="polite"></div>
@@ -68,7 +68,7 @@
           <div id="stage-hint">Drag on the video to mark where the text appears</div>
           <div id="desktop-hint">
             <h3>Desktop mode reads your whole screen</h3>
-            <p>Hold <kbd data-key="hold"></kbd> and point at a word to look it up.<span class="ai-only"> Press <kbd data-key="describe"></kbd> for a scene description.</span></p>
+            <p>Hold <kbd data-key="hold"></kbd> and point at a word to look it up.</p>
           </div>
         </div>
 
@@ -79,11 +79,6 @@
             <span class="track"><span class="knob"></span></span>
             <span>Auto-read</span>
             <kbd data-key="autoOcr"></kbd>
-          </button>
-          <button id="btn-describe" class="btn ghost cam-only ai-only" title="Ask Claude to describe the scene">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
-            <span>Describe scene</span>
-            <kbd data-key="describe"></kbd>
           </button>
           <button id="btn-ocr" class="btn primary cam-only" title="Read the text in your region">
             <svg class="icon" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>
@@ -114,10 +109,6 @@
           </div>
           <div id="lookup-list"></div>
         </div>
-      </section>
-      <section class="pane" id="scene-pane" hidden>
-        <header><h2>Scene notes</h2></header>
-        <div id="scene"></div>
       </section>
     </aside>
   </main>
@@ -293,21 +284,6 @@
       </div>
     </section>
     <section class="setting">
-      <header><h3>Scene description</h3><span id="claude-chip" class="chip" hidden></span></header>
-      <p id="claude-state" class="note" hidden></p>
-      <div class="form">
-        <div class="row">
-          <span class="lbl"><label for="claude-key">Claude API key</label><button type="button" class="tip" aria-label="About the API key" data-tip="Lets Claude describe the scene. The key stays on this PC, in Firefly's data folder.">?</button></span>
-          <input id="claude-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
-        </div>
-      </div>
-      <div class="formfoot">
-        <a href="https://console.anthropic.com/" target="_blank" rel="noopener">Get a key at console.anthropic.com</a>
-        <button id="claude-remove" class="btn secondary small" hidden>Remove</button>
-        <button id="claude-save" class="btn primary small">Save</button>
-      </div>
-    </section>
-    <section class="setting">
       <header><h3>Startup</h3></header>
       <div class="form">
         <span class="checkline"><label class="check"><input id="start-with-windows" type="checkbox"> Start with Windows</label><button type="button" class="tip" aria-label="About starting with Windows" data-tip="Firefly starts in the tray when you sign in, without opening its window.">?</button></span>
@@ -335,7 +311,6 @@
       <li><a href="https://fonts.google.com/noto/specimen/Noto+Serif+JP" target="_blank" rel="noopener">Noto Serif JP</a>, SIL Open Font License 1.1.</li>
       <li><a href="https://www.nuget.org/packages/Microsoft.Web.WebView2" target="_blank" rel="noopener">Microsoft WebView2</a> SDK, BSD 3-clause. Shows this window.</li>
       <li><a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, MIT. Runs the server.</li>
-      <li><a href="https://github.com/anthropics/anthropic-sdk-typescript" target="_blank" rel="noopener">Anthropic TypeScript SDK</a>, MIT. Scene descriptions.</li>
     </ul>
     <p class="note">Dictionaries you add keep their own licences; the Dictionaries panel lists their credits.</p>
   </div>

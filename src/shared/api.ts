@@ -31,7 +31,6 @@ export interface StatusResponse {
     engine: OcrEngineName;
   };
   dict: { loaded: boolean; titles: string[] } & DictsResponse;
-  describe: { available: boolean };
   anki: { configured: boolean };
 }
 
@@ -63,7 +62,6 @@ export interface ThemeRequest {
 export interface Hotkeys {
   /** Read the capture card's text region. */
   ocr: string;
-  describe: string;
   /** Hold to read: the hover boxes (and nested lookups in a popup) while it is down. Global in Desktop mode. */
   hold: string;
   selectRegion: string;
@@ -72,7 +70,6 @@ export interface Hotkeys {
 
 export const DEFAULT_HOTKEYS: Hotkeys = {
   ocr: 'Alt+Q',
-  describe: 'Alt+W',
   hold: 'Alt+E',
   selectRegion: 'Alt+R',
   autoOcr: 'Alt+A',
@@ -92,7 +89,6 @@ export interface StartupRequest {
 
 /** Pushed to the page over GET /api/events (server-sent events). */
 export type ServerEvent =
-  | { type: 'scene'; text: string }
   | { type: 'anki'; configured: boolean }
   /** The text reader changed, or became ready, or failed. */
   | ({ type: 'ocr' } & StatusResponse['ocr'])
@@ -590,32 +586,4 @@ export interface AnkiBackfillProgress {
   skipped: number;
   finished?: boolean;
   error?: string;
-}
-
-// ---- scene description: POST /api/describe, GET/POST /api/describe/key ----
-
-export interface DescribeRequest {
-  /** base64, no data: prefix */
-  image: string;
-  mediaType: 'image/jpeg' | 'image/png';
-  context: string;
-}
-
-export interface DescribeResult {
-  text: string;
-  truncated: boolean;
-}
-
-/**
- * Where the Claude API key for scene descriptions comes from: saved in Settings, the ANTHROPIC_API_KEY (or
- * ANTHROPIC_AUTH_TOKEN) environment variable, or nowhere. `hint` is the key's last four characters (the key itself never
- * leaves the server).
- */
-export interface ApiKeyResponse {
-  source: 'settings' | 'environment' | null;
-  hint: string;
-}
-/** Check and save a key, or (null) forget the saved one. */
-export interface ApiKeyRequest {
-  apiKey: string | null;
 }

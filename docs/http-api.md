@@ -15,7 +15,7 @@ A failed request answers `{ error: string }` (`ErrorResponse`) with a status; re
 | 409 | the dictionary is still downloading or loading; a backfill is already running |
 | 413 | a body over 25 MB (dictionary uploads are streamed and have no limit) |
 | 500 | an unexpected error (logged as `[http]`); a failed OCR read |
-| 502 | another service failed: AnkiConnect, Claude, a dictionary's website (`upstream()`) |
+| 502 | another service failed: AnkiConnect, a dictionary's website (`upstream()`) |
 
 Handlers validate the whole request before they change or save anything. `202` (`Accepted`, `{}` or `{ id }`) means work
 started in the background; its progress comes as events.
@@ -26,7 +26,7 @@ started in the background; its progress comes as events.
 
 | Route | Request | Response |
 | --- | --- | --- |
-| `GET /api/status` | | `StatusResponse`: OCR state, dictionaries, describe available, Anki configured |
+| `GET /api/status` | | `StatusResponse`: OCR state, dictionaries, Anki configured |
 | `GET /api/about` | | `AboutResponse` (`version`) |
 | `GET /api/events` | | the event stream (below) |
 | `GET /api/hotkeys` | | `Hotkeys` |
@@ -87,14 +87,6 @@ started in the background; its progress comes as events.
 | `POST /api/anki/backfill/preview` | | `AnkiBackfillPreview` (changes nothing) |
 | `POST /api/anki/backfill` | | 202; progress as `anki-backfill` events |
 
-### Scene description (`describe/routes.ts`)
-
-| Route | Request | Response |
-| --- | --- | --- |
-| `POST /api/describe` | `DescribeRequest` | `DescribeResult`; 400 without a key, 502 if Claude fails |
-| `GET /api/describe/key` | | `ApiKeyResponse` (the source and the last four characters only) |
-| `POST /api/describe/key` | `ApiKeyRequest`: a key is checked with Claude, then saved; `null` forgets it | `ApiKeyResponse` |
-
 ## Server events (`GET /api/events`)
 
 Server-sent events, one JSON `ServerEvent` per message (`src/server/events.ts`). The page keeps one connection open and
@@ -109,6 +101,5 @@ handles every type in one `switch` in `src/web/main.ts`.
 | `lookups-removed` | one history word (`key`) or all of them were removed |
 | `anki` | the card settings changed (`configured`) |
 | `anki-backfill` | a glossary backfill progressed or finished |
-| `scene` | a scene description arrived (from the helper's Alt+W) |
 
 The overlay helper doesn't use HTTP; its JSON-lines messages are in [desktop-mode.md](desktop-mode.md).

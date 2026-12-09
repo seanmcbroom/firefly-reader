@@ -1,4 +1,4 @@
-// The page's dictionary popup over `.jp` text blocks (the lines read from a capture card, scene notes). It stays until you
+// The page's dictionary popup over `.jp` text blocks (the lines read from a capture card). It stays until you
 // click outside it (or press Esc), so its buttons are reachable. A click on a cross-reference (See also, Antonym) shows that
 // word in the popup; a back row returns to the previous one. Nested lookups: while the hold-to-read key is down, pointing at
 // Japanese inside a popup opens another popup on top for the word there (as many levels deep as you like). A click inside a

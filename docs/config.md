@@ -17,7 +17,7 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `ocrDevice` | `"cpu"` | `POST /api/ocr/settings` `device` | MeikiOCR: `cpu` or `gpu` |
 | `ocrVertical` | `false` | `POST /api/ocr/settings` `vertical` | MeikiOCR also reads vertical text (loads a third model) |
 | `theme` | `"auto"` | `POST /api/theme` | the page, the native popups, the app window's first colour: `auto`, `light`, `cocoa`, `dark`, `hanami` |
-| `hotkeys` | see below | `POST /api/hotkeys` | the page; the helper (`describe`, `hold`) |
+| `hotkeys` | see below | `POST /api/hotkeys` | the page; the helper (`hold`) |
 | `freeCursor` | `"auto"` | `POST /api/overlay/settings` | the helper: `auto`, `always`, `off` |
 | `readHeight` | `120` | `POST /api/overlay/settings` | the helper: on the desktop (never in a game), the height of the strip read through the cursor, and with vertical text on the width of a column read too (0 = the whole screen; at most 2000) |
 | `desktopKey` | `"off"` | `POST /api/overlay/settings` | the helper: `off`, `shift`, `ctrl` |
@@ -25,17 +25,16 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `dictionary` | see below | `POST /api/dicts/settings` | lookups (`popupEntries`), both popups |
 | `dicts` | `[]` | `POST /api/dicts/order` (and adding or removing one) | `Dictionary`: order and on/off |
 | `anki` | see below | `POST /api/anki/settings` | `Anki`; the page and the helper show **+** once it is configured |
-| `describe` | see below | hand only | scene descriptions |
 
 ### `hotkeys`
 
 Combos are modifiers then a `KeyboardEvent.code` without `Key`/`Digit` (`"Alt+Q"`, `"Ctrl+Shift+F8"`, `"Alt+Backquote"`).
-Each action needs its own key.
+Each action needs its own key. A hotkey Firefly no longer has (`describe`, from scene descriptions) is dropped when the
+config is loaded.
 
 | Key | Default | Action |
 | --- | --- | --- |
 | `ocr` | `Alt+Q` | read the capture card's text region |
-| `describe` | `Alt+W` | describe the scene (global in Desktop mode) |
 | `hold` | `Alt+E` | hold to read (global in Desktop mode) |
 | `selectRegion` | `Alt+R` | draw the capture card's text region |
 | `autoOcr` | `Alt+A` | turn Auto-read on or off |
@@ -74,17 +73,6 @@ dictionary that is off isn't loaded at all.
 
 Anki counts as configured (`ankiConfigured`) once a deck, a note type and at least one field template are set.
 
-### `describe`
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `model` | `claude-opus-5-5` | the model asked (a key is checked against it) |
-| `effort` | `low` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `maxTokens` | `4000` | the answer's limit; a cut-off answer ends in "…(cut off)" |
-| `prompt` | "Describe what is happening in this video game scene for a Japanese learner." | the text of the last read is appended |
-
-The API key is **not** here: it is in `data/anthropic-key` ([server.md](server.md#scene-description-describe)).
-
 ## Renaming a key
 
 There is no migration step: an old name left in `config.json` is ignored (`updateConfig` keeps it in the file, harmlessly)
@@ -95,13 +83,14 @@ and the setting starts from its default. Rename a key only when it is worth that
 | Path | Written by | What |
 | --- | --- | --- |
 | `data/lookups.json` | `LookupStore` | the lookup history: a list of `LookupItem` |
-| `data/anthropic-key` | `ApiKeyStore` | the Claude API key saved in Settings |
 | `dict/<name>.zip` | uploads, downloads | installed dictionaries (the id is the zip's name) |
 | `dict/.cache/<name>/` | the build worker | each dictionary's cache ([dictionary.md](dictionary.md#the-cache)) |
 | `logs/firefly.log`, `firefly.1.log` | the tray launcher | the server's output (packaged app), and the previous run's |
 | `logs/tray-tip-shown` | the tray launcher | marks that the "still running in the tray" tip was shown once |
 | `window.txt` | the app window | `x y width height maximized` of the restored window |
 | `webview/` | WebView2 | the window's browser profile (camera permission, `localStorage`) |
+
+Nothing reads `data/anthropic-key` any more: older versions kept a Claude API key there. Delete it if you have one.
 
 The page also keeps a few things in `localStorage` (in the WebView2 profile, or Edge's for `npm start`), through `store` in
 `src/web/lib/util.ts`: `theme` (so the first paint, before the server answers, has the right colours), each capture card's

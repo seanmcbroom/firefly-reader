@@ -13,8 +13,6 @@ import {
 } from '../../shared/api.ts';
 import type { Anki } from '../anki/anki.ts';
 import type { Config } from '../config.ts';
-import type { ApiKeyStore } from '../describe/api-key.ts';
-import { describeScene } from '../describe/describe.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import { popupEntries } from '../dictionary/display.ts';
 import type { Events } from '../events.ts';
@@ -109,14 +107,11 @@ interface OverlayDeps {
   events: Events;
   lookups: LookupStore;
   anki: Anki;
-  apiKey: ApiKeyStore;
 }
 
 export class Overlay {
   readonly #deps: OverlayDeps;
   #helper: JsonLinesProcess | null = null;
-  /** The last text read: the context a scene description gets. */
-  #lastText = '';
   #lastDictWarn = 0;
   /** The read in flight: released before its boxes came back (ocrCancel), or replaced by a new read, it stops between batches. */
   #reading: { seq: unknown; stop: AbortController } | null = null;
@@ -130,7 +125,6 @@ export class Overlay {
       if (reading && reading.seq === m.seq) reading.stop.abort();
     },
     lookup: m => this.#lookup(m),
-    describe: m => this.#describe(m),
     ankiCheck: m => this.#ankiCheck(m),
     anki: m => this.#ankiAdd(m),
     ankiOpen: m => this.#ankiOpen(m),
@@ -292,8 +286,6 @@ export class Overlay {
       `[overlay] ocr ${ms} ms (engine ${engineMs ?? '?'} ms), ${lines.length} lines` +
         (parts.length > 1 ? ` from ${parts.length} frames` : ''),
     );
-    const text = lines.map(l => l.text).join('\n');
-    if (text) this.#lastText = text;
     const empty = dict.whyEmpty();
     if (empty && Date.now() - this.#lastDictWarn > DICT_WARN_MS) {
       this.#lastDictWarn = Date.now();
@@ -324,31 +316,6 @@ export class Overlay {
       length: res.length,
       entries: res.entries,
     });
-  }
-
-  async #describe(m: Msg): Promise<void> {
-    const { config, apiKey, events } = this.#deps;
-    try {
-      const out = await describeScene(
-        {
-          image: asText(m.jpeg),
-          mediaType: 'image/jpeg',
-          context: this.#lastText,
-        },
-        config.describe,
-        apiKey,
-      );
-      events.emit({
-        type: 'scene',
-        text: out.text + (out.truncated ? '\n…(cut off)' : ''),
-      });
-      this.#send({
-        type: 'toast',
-        msg: 'Scene description is in the Firefly window',
-      });
-    } catch (e) {
-      this.#send({ type: 'toast', msg: `Describe failed: ${errorMessage(e)}` });
-    }
   }
 
   /** Which of the popup's words are already in Anki? (The helper marks those buttons as added.) */

@@ -1,11 +1,10 @@
-// The Settings sheet: one section per heading, each in its own module (text reader, hold to read, dictionary popup, Anki, scene
-// description, startup). Opening the sheet loads every section again; server events update the ones they concern. A section's
+// The Settings sheet: one section per heading, each in its own module (text reader, hold to read, dictionary popup, Anki,
+// startup). Opening the sheet loads every section again; server events update the ones they concern. A section's
 // status is the chip in its heading, and its .note line shows only when something needs doing.
 import type { ServerEvent } from '../../../shared/api.ts';
 import { $ } from '../../lib/util.ts';
 import { registerSheet } from '../sheets.ts';
 import { AnkiSection } from './anki.ts';
-import { ClaudeSection } from './claude.ts';
 import { HoldSection } from './hold.ts';
 import { OcrSection } from './ocr.ts';
 import { PopupSection } from './popup.ts';
@@ -22,7 +21,6 @@ export class SettingsPanel {
   readonly #hold = new HoldSection();
   readonly #popup = new PopupSection();
   readonly #anki = new AnkiSection();
-  readonly #claude = new ClaudeSection();
   readonly #startup = new StartupSection();
 
   constructor() {
@@ -31,18 +29,12 @@ export class SettingsPanel {
     });
   }
 
-  /** Called after the Claude API key is saved or removed (the scene description UI shows or hides with it). */
-  set onApiKeyChanged(f: () => void) {
-    this.#claude.onChanged = f;
-  }
-
   /** Load every section again. */
   refresh(): void {
     for (const section of [
       this.#ocr,
       this.#hold,
       this.#popup,
-      this.#claude,
       this.#startup,
       this.#anki,
     ])

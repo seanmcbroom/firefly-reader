@@ -7,7 +7,7 @@ read the page for the part you are changing before you change it.
 
 Firefly Reader (蛍; **Firefly** for short) is a deliberately minimal alternative to GameSentenceMiner for
 reading Japanese anywhere on screen, games first: OCR (the Windows desktop or a capture card), a hover popup dictionary
-(Yomitan zips; Jitendex downloaded on first run), Anki mining and Claude scene descriptions. Windows only.
+(Yomitan zips; Jitendex downloaded on first run) and Anki mining. Windows only.
 **Staying lightweight is the core requirement**:
 
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;
@@ -40,7 +40,7 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 - **Shared types**: every request and response is in `src/shared/api.ts`; the server's handlers and the page's `api<T>()`
   calls must match them. New endpoints go in their feature's `routes.ts` (duplicate keys throw at startup).
 - Settings routes validate the whole request (`http/validate.ts`) before `saveConfig` writes anything. Long-lived child
-  processes go through `spawnJsonLines`. The Claude API key never goes in `config.json`.
+  processes go through `spawnJsonLines`.
 - **`CACHE_VERSION`** (`dictionary/build.ts`): bump it whenever the dictionary cache's format changes, and add a line to its
   history in docs/dictionary.md.
 - **C# 5 only** in `native/` (Windows' .NET Framework `csc.exe`): no string interpolation, `?.` or expression-bodied members.

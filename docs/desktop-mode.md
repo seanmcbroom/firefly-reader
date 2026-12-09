@@ -34,7 +34,6 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"lookup", id, q}` | the text from the hovered character on | `lookupResult` |
 | `{type:"lookup", id, q, exact:true, reading}` | a cross-reference was clicked | `lookupResult` |
 | `{type:"seen", term, reading, gloss}` | a popup stayed up 700 ms | counts the lookup (`lookup` event to the page) |
-| `{type:"describe", jpeg}` | Alt+W: the screen as JPEG (long edge ≤ 1568) | the description goes to the page as a `scene` event; `toast`s |
 | `{type:"ankiCheck", id, items:[{term, reading}]}` | a popup opened with **+** buttons | `ankiChecked` |
 | `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` | `ankiResult` with the new `noteId` |
 | `{type:"ankiOpen", id, term, reading, noteId}` | the arrow clicked: show the card in Anki's browser (`noteId`: the note added from this popup, 0 when none) | `ankiResult` |
@@ -49,7 +48,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"toast", msg}` | a short message by the cursor |
 | `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** becomes the open arrow) |
 | `{type:"ankiResult", id, ok, noteId?, error?}` | the card was added (`noteId`) or opened, or why not |
-| `{type:"hotkeys", hotkeys}` | the helper uses `describe` and `hold` |
+| `{type:"hotkeys", hotkeys}` | the helper uses `hold` |
 | `{type:"theme", mode}` | `auto` follows Windows' app mode (Light or Dark) |
 | `{type:"freeCursor", mode}` | `auto`, `always`, `off` |
 | `{type:"readArea", px, columns}` | the desktop strip's height (0 = the whole screen); `columns`: a column as wide too (MeikiOCR reading vertical text). Sent again when the engine or vertical text changes |
@@ -169,7 +168,7 @@ checks and `delegate` lambdas where the code already does.
 | File | What |
 | --- | --- |
 | `Program.cs` | entry point, the protocol header, reading stdin on a background thread (messages run on the UI thread), `Handle`, hotkey registration (`ParseCombo`) |
-| `Program.Hold.cs` | hold to read, capture, the read area and its gray frames, the free cursor, describe |
+| `Program.Hold.cs` | hold to read, capture, the read area and its gray frames, the free cursor |
 | `Program.Lookup.cs` | hover boxes → lookups, popups and their levels (`Level`), cross-references, Anki, `seen` |
 | `Program.Keys.cs` | the desktop hold key and game detection (`LooksLikeGame`) |
 | `TextLayer.cs` | the hover layer and `Box` |

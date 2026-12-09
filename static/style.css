@@ -320,8 +320,6 @@ select:hover { background: var(--hover); }
 body.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
-/* Scene descriptions need a Claude API key: without one nothing about them shows (body.no-ai, set from /api/status). */
-body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none !important; }
 
 /* Hoverable OCR text over the capture-card video: invisible, only the lookup highlight shows. */
 #video-text { position: absolute; inset: 0; pointer-events: none; }
@@ -337,14 +335,11 @@ body.no-ai .ai-only, body.no-ai .keyrow[data-action="describe"] { display: none 
 h2, .tab, .setting h3, .offer-head h3 { font: 700 16px/1.2 var(--display); }
 h2 { margin: 0; color: var(--ink); }
 #lines-pane { flex: 1 1 60%; }
-#scene-pane { flex: 0 1 34%; }
-#history, #lookups, #scene { flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); }
+#history, #lookups { flex: 1 1 auto; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); }
 #lookups { display: flex; flex-direction: column; }
-#scene { padding: 14px 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 .muted { color: var(--muted); }
 /* a pane's or list's line while it has nothing to show (placeholder() in src/web/lib/util.ts) */
 .placeholder { margin: 0; padding: 10px 14px; color: var(--muted); }
-#scene .placeholder { padding: 0; }
 .error { color: var(--red); }
 
 /* the lines you have read: a notebook page with a red margin rule, the newest line marked with the highlighter */

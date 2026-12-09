@@ -137,7 +137,7 @@ export class Capture {
   }
 }
 
-/** A canvas as a JPEG, base64 without the data: prefix (what an Anki card or a scene description takes). */
+/** A canvas as a JPEG, base64 without the data: prefix (what an Anki card takes). */
 export function jpegBase64(canvas: HTMLCanvasElement, quality: number): string {
   return canvas.toDataURL('image/jpeg', quality).split(',')[1] ?? '';
 }

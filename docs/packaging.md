@@ -64,7 +64,7 @@ version from nuget.org.
    `native/ocr.ps1`, `models/meiki-desktop/`, and the running `node.exe`.
 3. `npm ci --omit=dev` in it, then prunes what nothing runs: `onnxruntime-node`'s binaries for other platforms and its
    `DirectML.dll` (MeikiOCR's GPU uses WebGPU, which needs `dxcompiler.dll`, kept), type declarations, source maps and docs
-   (licence files stay), and the Anthropic SDK's TypeScript sources.
+   (licence files stay).
 4. Compiles the overlay helper into `app/bin/overlay.exe` and the launcher into `Firefly.exe` (`compile.ts` `compileCs`, with
    the icon, a generated `AssemblyInfo.cs` with the version, and `Theme.cs`), and copies the WebView2 DLLs beside it.
 5. Writes `NOTICES.txt` (the bundled third-party components and their licences).

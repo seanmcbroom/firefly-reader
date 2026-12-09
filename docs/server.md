@@ -20,7 +20,7 @@ small services. The big features have their own pages: [ocr.md](ocr.md), [dictio
 1. `ROOT` (the app files: two folders up from `main.ts`) and `DATA` (`--data <dir>`, else `ROOT`). `dict/` is created.
 2. `loadConfig(DATA)`, and `saveConfig(patch)`, bound to that config and folder.
 3. `Events`, then the services: `OcrManager` (`WindowsOcr` + `MeikiOcr`), `Dictionary`, `LookupStore`, `Anki`,
-   `ApiKeyStore`, `Startup`, `Overlay`.
+   `Startup`, `Overlay`.
 4. The wiring: `ocr.onChange` → `ocr` event; `dict.onChange` → `dict` event; `dict.onPrefs` → `saveConfig({ dicts })`;
    `lookups.onRecord` → `lookup` event. Services don't know about `Events` unless they emit their own progress.
 5. `createServer(context, ...routeTables)` and `listen(config.port, '127.0.0.1')`. Then the `Firefly running at <url>` line
@@ -51,7 +51,7 @@ From `http/server.ts`:
 - `readBody(req, limit = 25 MB)`: the raw body (the OCR route's PNG); 413 over the limit.
 - `throw new HttpError(status, message)`: the wrapper answers `{ error: message }` with that status. Any other exception is
   logged as `[http]` and answers 500.
-- `upstream(res, call)`: for calls to another service (AnkiConnect, Claude, a dictionary's site). The result answers 200; a
+- `upstream(res, call)`: for calls to another service (AnkiConnect, a dictionary's site). The result answers 200; a
   throw answers **502** with its message, so the page can tell "your request was wrong" from "Anki said no".
 - `sendFile(res, file, headers)`: streams a file with its MIME type (404 if it can't be opened; a client leaving half way is
   not an error). `MIME` is the one table of content types, also used to allow only images from `/api/dicts/media`.
@@ -81,9 +81,10 @@ values come from `src/shared/api.ts`, the same lists `config.ts` checks the file
 `config.ts` (every key: [config.md](config.md)):
 
 - `loadConfig(dataDir)`: reads `config.json` (missing = all defaults), merges it over
-  `DEFAULTS` (nested objects key by key: `hotkeys`, `describe`, `anki`, `dictionary`), then `sanitize`: any value that isn't
-  allowed is replaced by its default with a `[config]` warning. **Malformed JSON stops the server** with a message naming the
-  file: replacing it with defaults would lose the user's settings at the next save.
+  `DEFAULTS` (nested objects key by key: `hotkeys`, `anki`, `dictionary`), then `sanitize`: any value that isn't
+  allowed is replaced by its default with a `[config]` warning, and hotkeys Firefly no longer has are dropped. **Malformed
+  JSON stops the server** with a message naming the file: replacing it with defaults would lose the user's settings at the
+  next save.
 - `updateConfig(config, dataDir, patch)` (used through `ctx.saveConfig`): applies `patch` to the running config and writes
   only those keys over what is in the file, so keys this version doesn't know survive.
 - There are no migrations: a renamed key's old value is ignored and the setting starts from its default
@@ -123,19 +124,6 @@ event. Each event type is a member of `ServerEvent` in `api.ts`; the page handle
 - Who records: the page `POST /api/lookups` when its popup has been up ~0.7 s; the helper sends `{type:"seen"}` after the
   same dwell, and `overlay.ts` records it. Words opened from a cross-reference aren't counted.
 
-### Scene description (`describe/`)
-
-- `api-key.ts`: `ApiKeyStore`. A key saved from Settings lives in `data/anthropic-key` (mode 600), **never in
-  config.json** (people share that file when asking for help). The saved key wins over `ANTHROPIC_API_KEY` or
-  `ANTHROPIC_AUTH_TOKEN` from the environment. `status()` gives the page only `{ source, hint }` (the last four characters).
-- `describe.ts`: `checkApiKey` proves a key before it is saved with a free `models.retrieve` of the configured model, turning
-  the SDK's errors into readable messages. `describeScene` sends the frame (long edge ≤ 1568 px, scaled by the page or the
-  helper) and the prompt, plus the text of the last read (`context`), with `client.beta.messages.create`, the
-  `server-side-fallback-2026-07-01` beta and `fallbacks: 'default'`; model, effort, max tokens and prompt come from
-  `config.describe`. A refusal throws; `truncated` is set when it hit max tokens. The model that answered and the time are
-  logged.
-- Without a key the page hides everything about it (`body.no-ai`, `.ai-only`); only the key field in Settings stays.
-
 ### Start with Windows (`startup.ts`)
 
 The per-user Run value `Firefly` = `"<app>\Firefly.exe" --background`, written and read with `reg.exe`. Only possible when the
@@ -146,5 +134,5 @@ Windows" task writes the same value ([packaging.md](packaging.md)).
 ## Logging
 
 Everything goes to stdout/stderr with a `[feature]` prefix (`[config]`, `[http]`, `[dict]`, `[ocr]` (MeikiOCR's lines
-say "MeikiOCR"), `[overlay]`, `[lookups]`, `[describe]`); a JSON-lines child's stderr is `[<tag> stderr]`. The tray
+say "MeikiOCR"), `[overlay]`, `[lookups]`); a JSON-lines child's stderr is `[<tag> stderr]`. The tray
 launcher writes both streams to `<data>\logs\firefly.log`. The helper's `{type:"log"}` messages are logged as `[overlay]`.

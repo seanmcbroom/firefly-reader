@@ -1,4 +1,4 @@
-// Program, part 2: hold to read, the free cursor, and the actions (read the screen, describe).
+// Program, part 2: hold to read, the free cursor, and reading the screen.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -223,13 +223,5 @@ static partial class Program
         }
         finally { src.UnlockBits(d); }
         return gray;
-    }
-
-    static void DoDescribe()
-    {
-        var scr = ScreenUnderCursor();
-        HideForCapture();
-        using (var shot = CaptureScreen(scr)) Send("describe", "jpeg", JpegBase64(shot, 1568, 85));
-        Toast("Asking Claude…");
     }
 }

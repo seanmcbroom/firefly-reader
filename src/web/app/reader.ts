@@ -1,10 +1,5 @@
-// Capture-card actions: read the text region (by hand or auto-read) and describe the scene.
-import {
-  errorMessage,
-  type DescribeRequest,
-  type DescribeResult,
-  type OcrResult,
-} from '../../shared/api.ts';
+// Capture-card actions: read the text region, by hand or auto-read.
+import { errorMessage, type OcrResult } from '../../shared/api.ts';
 import { AutoOcr } from '../capture/auto-ocr.ts';
 import {
   DESKTOP_SOURCE,
@@ -16,7 +11,6 @@ import type { RegionSelector } from '../capture/region.ts';
 import type { VideoTextLayer } from '../capture/video-text.ts';
 import { api, flash, store } from '../lib/util.ts';
 import type { History } from '../panes/lines.ts';
-import type { ScenePanel } from '../panes/scene.ts';
 import type { DictionaryPopup } from '../text/popup.ts';
 import type { StatusBar } from './status.ts';
 
@@ -27,9 +21,6 @@ const AUTO_MIN_HEIGHT = 160;
 /** Long side of the frame kept for an Anki card's screenshot, and its JPEG quality. */
 const CARD_FRAME_LONG = 1280;
 const CARD_JPEG_QUALITY = 0.82;
-/** Long side of the frame sent to Describe, and its JPEG quality. */
-const DESCRIBE_LONG = 1568;
-const DESCRIBE_JPEG_QUALITY = 0.85;
 /** localStorage key for whether auto-read is on in camera mode. */
 const AUTO_KEY = 'autoOcr:camera';
 
@@ -44,13 +35,11 @@ interface ReaderDeps {
   capture: Capture;
   regions: RegionSelector;
   history: History;
-  scene: ScenePanel;
   videoText: VideoTextLayer;
   popup: DictionaryPopup;
   status: StatusBar;
   buttons: {
     ocr: HTMLButtonElement;
-    describe: HTMLButtonElement;
     auto: HTMLButtonElement;
   };
 }
@@ -59,7 +48,6 @@ export class Reader {
   readonly auto: AutoOcr;
   readonly #d: ReaderDeps;
   #busyOcr = false;
-  #busyDescribe = false;
   #lastFrame: HTMLCanvasElement | null = null;
   #autoPref = store.get<boolean>(AUTO_KEY, false);
 
@@ -134,32 +122,6 @@ export class Reader {
     } finally {
       this.#busyOcr = false;
       buttons.ocr.disabled = false;
-    }
-  }
-
-  /** Send the whole frame (and the last line read) to Claude and show the description in the Scene panel. */
-  async describe(): Promise<void> {
-    if (this.#busyDescribe) return;
-    const { capture, scene, history, buttons } = this.#d;
-    this.#busyDescribe = true;
-    buttons.describe.disabled = true;
-    scene.loading();
-    try {
-      const body: DescribeRequest = {
-        image: jpegBase64(
-          capture.grab({ maxLong: DESCRIBE_LONG }),
-          DESCRIBE_JPEG_QUALITY,
-        ),
-        mediaType: 'image/jpeg',
-        context: history.lastText,
-      };
-      const out = await api<DescribeResult>('/api/describe', { json: body });
-      scene.show(out.text + (out.truncated ? '\n…(cut off)' : ''));
-    } catch (e) {
-      scene.error(errorMessage(e));
-    } finally {
-      this.#busyDescribe = false;
-      buttons.describe.disabled = false;
     }
   }
 

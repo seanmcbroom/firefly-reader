@@ -85,7 +85,7 @@ export function json(
   res.end(JSON.stringify(body));
 }
 
-/** Answer with what `call` returns, or a 502 with its error: for calls to another service (AnkiConnect, Claude, a website). */
+/** Answer with what `call` returns, or a 502 with its error: for calls to another service (AnkiConnect, a website). */
 export async function upstream(
   res: http.ServerResponse,
   call: () => Promise<object>,

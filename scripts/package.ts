@@ -145,13 +145,9 @@ if (fs.existsSync(ortBin)) {
   }
 }
 
-// Drop what only development uses, and the SDK's TypeScript sources (about 15 MB together).
+// Drop what only development uses.
 for (const f of filesUnder(path.join(APP, 'node_modules')))
   if (DEV_ONLY.test(f) && !LICENCE.test(path.basename(f))) fs.rmSync(f);
-fs.rmSync(path.join(APP, 'node_modules', '@anthropic-ai', 'sdk', 'src'), {
-  recursive: true,
-  force: true,
-});
 
 step('Compiling the overlay helper and the launcher');
 compileOverlay(
@@ -203,7 +199,6 @@ Firefly Reader bundles these third-party components:
 
 - Node.js ${process.version} (app\\node.exe), MIT license, https://nodejs.org
 - ONNX Runtime (app\\node_modules\\onnxruntime-node), MIT license, https://onnxruntime.ai
-- Anthropic TypeScript SDK (app\\node_modules\\@anthropic-ai\\sdk), MIT license
 - MeikiOCR desktop models (app\\models\\meiki-desktop), LGPL-3.0, trained in
   https://github.com/seanmcbroom/meikiocr with rtr46's models as teachers
 - MeikiOCR's pipeline (ported in app\\src\\server\\ocr\\meiki.ts), Apache-2.0, https://github.com/rtr46/meikiocr

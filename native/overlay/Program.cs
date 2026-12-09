@@ -41,7 +41,7 @@ static partial class Program
     static Timer holdTimer;
     static uint holdVk; // the hold-to-read hotkey's key
     static uint heldVk; // the key holding the current read: holdVk, or the desktop key
-    static readonly string[] Actions = { "describe", "hold" };
+    static readonly string[] Actions = { "hold" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
     static Dictionary<string, object> seenEntry;
 
@@ -225,7 +225,6 @@ static partial class Program
     {
         switch (Actions[id - 1])
         {
-            case "describe": DoDescribe(); break;
             case "hold": BeginHold(holdVk); break;
         }
     }

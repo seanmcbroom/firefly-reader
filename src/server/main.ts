@@ -7,8 +7,6 @@ import { errorMessage } from '../shared/api.ts';
 import { Anki } from './anki/anki.ts';
 import { ankiRoutes } from './anki/routes.ts';
 import { loadConfig, updateConfig, type Config } from './config.ts';
-import { ApiKeyStore } from './describe/api-key.ts';
-import { describeRoutes } from './describe/routes.ts';
 import { Dictionary } from './dictionary/dictionary.ts';
 import { dictionaryRoutes } from './dictionary/routes.ts';
 import { Events } from './events.ts';
@@ -69,7 +67,6 @@ void dict.loadDir(config.dicts).then(() => {
 const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 lookups.onRecord = item => events.emit({ type: 'lookup', item });
 const anki = new Anki(config, dict);
-const apiKey = new ApiKeyStore(path.join(DATA, 'data', 'anthropic-key'));
 const startup = new Startup(ROOT, MANAGED);
 const overlay = new Overlay({
   root: ROOT,
@@ -79,7 +76,6 @@ const overlay = new Overlay({
   events,
   lookups,
   anki,
-  apiKey,
 });
 
 const server = createServer(
@@ -93,7 +89,6 @@ const server = createServer(
     events,
     lookups,
     anki,
-    apiKey,
     startup,
     staticDirs: {
       '/': path.join(ROOT, 'static'),
@@ -106,7 +101,6 @@ const server = createServer(
   lookupRoutes,
   ankiRoutes,
   overlayRoutes,
-  describeRoutes,
 );
 
 server.on('error', (e: NodeJS.ErrnoException) => {

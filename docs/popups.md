@@ -3,7 +3,7 @@
 There are two popups with the same job and the same look:
 
 - **The page's popup** (`src/web/text/popup.ts`, `entry.ts`, `pitch.ts`, styled in `static/style.css`) over text in the
-  page: the Lines tab, the hoverable copy over the capture card's video, scene notes.
+  page: the Lines tab and the hoverable copy over the capture card's video.
 - **The native popup** (`native/overlay/PopupWindow*.cs`, `PopupStack.cs`) in Desktop mode, drawn with GDI+ into a
   per-pixel-alpha window over any program.
 

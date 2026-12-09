@@ -36,8 +36,8 @@ Node's own `node:test` and `node:assert`, with no test dependencies; Node strips
   by `build.ts` in its worker, as in the app.
 - `tests/helpers/fake-anki.ts` is a fake AnkiConnect on a free port that logs each request: assert on `fake.calls('addNote')`.
 - Never import `src/server/main.ts`: importing it starts the server.
-- Not covered: the page (`src/web`), the OCR engines, the overlay helper, Describe and the HTTP routes. Check those with the
-  recipes below.
+- Not covered: the page (`src/web`), the OCR engines, the overlay helper and the HTTP routes. Check those with the recipes
+  below.
 
 Add a test with a bug fix (one that fails without it) and with new logic that can be tested without a person.
 

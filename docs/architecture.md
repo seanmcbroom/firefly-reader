@@ -20,8 +20,7 @@ idle, and nothing heavy is loaded unless it is used.
 ```
 
 - **The server** (`src/server/`, TypeScript run as is by Node's type stripping) owns everything with state: the config,
-  the dictionaries, the OCR engines, the lookup history, Anki and Claude calls. The page and the helper are both its
-  clients.
+  the dictionaries, the OCR engines, the lookup history, Anki calls. The page and the helper are both its clients.
 - **The page** (`src/web/` compiled to `dist/`, plus `static/`) is the window: the capture-card video and its text, the
   Lines and Lookups tabs, and the sheets (Dictionaries, Settings, Hotkeys, Credits). It talks to the server over HTTP and
   hears about changes over server-sent events (`GET /api/events`).
@@ -38,7 +37,7 @@ idle, and nothing heavy is loaded unless it is used.
 1. Works out `ROOT` (the app files) and `DATA` (the user's data: `--data <dir>`, else the repo root in a checkout) and loads
    `config.json` (`config.ts`).
 2. Builds the services: `OcrManager` with both engines (starts the configured one), `Events`, `Dictionary` (loads the zips
-   in `dict/` one after another, in the saved order), `LookupStore`, `Anki`, `ApiKeyStore`, `Startup`, `Overlay`.
+   in `dict/` one after another, in the saved order), `LookupStore`, `Anki`, `Startup`, `Overlay`.
 3. Wires what the services report to the event stream: the OCR state (`ocr`), the dictionaries (`dict`), each counted
    lookup (`lookup`). The dictionary order is saved through `saveConfig`.
 4. Starts the HTTP server with every feature's route table. When it listens it prints `Firefly running at <url>` (the tray
@@ -83,12 +82,6 @@ The **+** on an entry sends the entry, the sentence it was read in and a screens
 pictures through AnkiConnect, then adds the note ([anki.md](anki.md)). The **+** then becomes an arrow that shows the card in
 Anki's browser (`POST /api/anki/open`, the helper's `{type:"ankiOpen"}`).
 
-### Describing a scene
-
-Alt+W in Desktop mode: the helper captures the screen as a JPEG (`{type:"describe"}`), the server asks Claude with the last
-text read, and the answer reaches the page's Scene notes as a `scene` event. With a capture card the page sends the frame
-itself (`POST /api/describe`). Without an API key everything about it is hidden.
-
 ### Adding a dictionary
 
 A zip dropped on the Dictionaries sheet is streamed to `dict/<name>` (`POST /api/dicts?name=`), then converted in a worker
@@ -110,7 +103,6 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   dictionary/        zip reader, Yomitan format, cache build, lookup, deinflection, Jitendex parsing, merging, routes
   lookups/           the lookup history and its routes
   anki/              AnkiConnect client, the Yomitan glossary, routes
-  describe/          Claude scene descriptions, the API key, routes
   overlay/           the overlay helper: compiling, running, its messages, routes
 src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts
 src/web/           the page, compiled by tsc into dist/
@@ -118,7 +110,7 @@ src/web/           the page, compiled by tsc into dist/
   app/               page-level controllers: reader, sources, status bar, tabs, theme, window buttons, hotkeys
   capture/           the video, the text region, auto-read, the hoverable text over the video
   text/              hoverable Japanese (jp-block), the popup, an entry's HTML, pitch accent
-  panes/             the Lines and Lookups tabs, scene notes
+  panes/             the Lines and Lookups tabs
   panels/            the sheets: dictionaries, hotkeys, credits, settings/ (one module per section)
   lib/               util (requests, chips, storage), tooltips
 static/            index.html, style.css, fonts, the icon
@@ -144,7 +136,7 @@ docs/              these pages and the README's images (not packaged)
 ## The data folder
 
 `--data` (the packaged app passes `%APPDATA%\Firefly`; a checkout uses the repo root) holds `config.json`, the lookup
-history, the Claude API key, the dictionaries and their caches, and for the packaged app its logs and window state:
+history, the dictionaries and their caches, and for the packaged app its logs and window state:
 [config.md](config.md#the-rest-of-the-data-folder) lists every file.
 
 ## What "lightweight" means here

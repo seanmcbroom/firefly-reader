@@ -24,7 +24,6 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Fir
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…) and the same glossary layout, so your note types keep working.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
 - **Games and consoles too:** two text readers (MeikiOCR, trained on game and desktop text, on the CPU or GPU, and Windows' own), a free mouse in games that lock it, and a capture-card mode for console games.
-- **Scene descriptions** (optional): press <kbd>Alt</kbd>+<kbd>W</kbd> and Claude describes what's on screen in the Firefly window, using your own API key (**Settings > Scene description**).
 - Five themes: Light, Cocoa, Dark, Hanami, and Auto (follows Windows).
 
 ## Light on your PC
@@ -65,7 +64,6 @@ On first start, click **Download Jitendex** (about 40 MB). Firefly lives in the 
 | ----------------------------------------------- | ---------------------------------------------------------- |
 | <kbd>Alt</kbd>+<kbd>E</kbd>                     | Hold to read the screen and look up words                  |
 | <kbd>Shift</kbd> or <kbd>Ctrl</kbd> (optional)  | Hold on its own to read in desktop apps, as in Yomitan     |
-| <kbd>Alt</kbd>+<kbd>W</kbd>                     | Describe the scene                                         |
 | <kbd>Alt</kbd>+<kbd>Q</kbd>                     | Read text (capture card)                                   |
 | <kbd>Alt</kbd>+<kbd>A</kbd>                     | Auto-read on/off (capture card)                            |
 | <kbd>Alt</kbd>+<kbd>R</kbd>                     | Pick the text region (capture card)                        |

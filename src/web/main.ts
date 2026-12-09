@@ -20,12 +20,10 @@ import { SettingsPanel } from './panels/settings/index.ts';
 import { closeSheets } from './panels/sheets.ts';
 import { History } from './panes/lines.ts';
 import { LookupList } from './panes/lookups.ts';
-import { ScenePanel } from './panes/scene.ts';
 import { DictionaryPopup } from './text/popup.ts';
 
 const video = $<HTMLVideoElement>('#video');
 const btnOcr = $<HTMLButtonElement>('#btn-ocr');
-const btnDescribe = $<HTMLButtonElement>('#btn-describe');
 const btnAuto = $<HTMLButtonElement>('#btn-auto');
 
 const capture = new Capture(video);
@@ -34,7 +32,6 @@ const regions = new RegionSelector(
   $('#stage-hint'),
 );
 const history = new History($('#history'));
-const scene = new ScenePanel($('#scene'), $('#scene-pane'));
 const popup = new DictionaryPopup($('#popup'));
 const keybinds = new Keybinds();
 const dicts = new DictPanel();
@@ -48,11 +45,10 @@ const reader = new Reader({
   capture,
   regions,
   history,
-  scene,
   videoText,
   popup,
   status,
-  buttons: { ocr: btnOcr, describe: btnDescribe, auto: btnAuto },
+  buttons: { ocr: btnOcr, auto: btnAuto },
 });
 const sources = new Sources({
   select: $<HTMLSelectElement>('#source'),
@@ -69,29 +65,22 @@ windowButtons($('#caption'));
 popup.yieldFocus = yieldFocus; // a card opened in Anki: its browser may come in front of the app window
 initTips();
 
-// What follows the server's status: lookups need a dictionary, the + needs Anki set up, scene descriptions need a key.
+// What follows the server's status: lookups need a dictionary, the + needs Anki set up.
 status.onStatus = s => {
   popup.enabled = s.dict.loaded;
   popup.ankiEnabled = s.anki.configured;
   dicts.set(s.dict);
   dicts.promptIfEmpty();
-  document.body.classList.toggle('no-ai', !s.describe.available); // hides the .ai-only parts
-};
-settings.onApiKeyChanged = () => {
-  void status.refresh();
 };
 lookups.onCount = n => tabs.setCount(n);
 
-// What happens outside the page: settings changed in another window, a word counted or a scene described through the
-// overlay helper, a dictionary build's progress, the text reader starting.
+// What happens outside the page: settings changed in another window, a word counted through the overlay helper,
+// a dictionary build's progress, the text reader starting.
 function onServerEvent(ev: ServerEvent): void {
   switch (ev.type) {
     case 'lookup':
     case 'lookups-removed':
       lookups.apply(ev);
-      return;
-    case 'scene':
-      scene.show(ev.text);
       return;
     case 'anki':
       popup.ankiEnabled = ev.configured;
@@ -128,9 +117,6 @@ new EventSource('/api/events').addEventListener(
 const hotkeys = new PageHotkeys(keybinds, {
   run: {
     ocr: () => void reader.read(),
-    describe: () => {
-      if (status.aiAvailable) void reader.describe(); // no API key: nothing to show
-    },
     selectRegion: () => regions.clear(),
     autoOcr: () => reader.toggleAuto(),
   },
@@ -179,9 +165,6 @@ regions.onChange = () => {
 btnAuto.addEventListener('click', () => reader.toggleAuto());
 btnOcr.addEventListener('click', () => {
   void reader.read();
-});
-btnDescribe.addEventListener('click', () => {
-  void reader.describe();
 });
 $('#btn-clear-region').addEventListener('click', () => regions.clear());
 $('#btn-clear-history').addEventListener('click', () => history.clear());

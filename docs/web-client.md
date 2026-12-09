@@ -11,8 +11,7 @@ framework: modules build their DOM with template strings and `document.createEle
 - It constructs every controller once, passing each the elements and collaborators it needs (`Reader`, `Sources`, the
   popup, the panels…).
 - `status.onStatus`: what follows the server's status. Lookups need a loaded dictionary (`popup.enabled`), the **+** needs
-  Anki configured, the Dictionaries panel and its "no dictionary" prompt, and `body.no-ai` (hides every `.ai-only` part when
-  there is no Claude key).
+  Anki configured, and the Dictionaries panel and its "no dictionary" prompt.
 - **Server events**: one `EventSource('/api/events')`, one `switch` over `ServerEvent` with a `never` default, so adding an
   event type to `api.ts` is a type error here until it is handled.
 - **Hotkeys**: `PageHotkeys` (`app/hotkeys.ts`) gets the actions as a record, the hold handler, Esc, and whether Desktop mode
@@ -25,10 +24,10 @@ A new feature gets its own module in the right folder and a few lines of wiring 
 
 | Folder | What |
 | --- | --- |
-| `app/` | page-level controllers: `reader.ts` (read the region, auto-read, describe), `sources.ts` (the source picker: Desktop or a capture card), `status.ts` (the status chips; `refresh()` asks `/api/status`), `tabs.ts` (Lines and Lookups), `theme.ts` (the theme button), `window.ts` (the app window's caption buttons), `hotkeys.ts` |
+| `app/` | page-level controllers: `reader.ts` (read the region, auto-read), `sources.ts` (the source picker: Desktop or a capture card), `status.ts` (the status chips; `refresh()` asks `/api/status`), `tabs.ts` (Lines and Lookups), `theme.ts` (the theme button), `window.ts` (the app window's caption buttons), `hotkeys.ts` |
 | `capture/` | `capture.ts` (the `<video>` source, frame grabs, `jpegBase64`), `region.ts` (the text region drawn on a canvas, one per source), `auto-ocr.ts` (reads when the region's text has changed and settled, on video frames only), `video-text.ts` (the invisible hoverable copy of the text over the video) |
-| `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels), `entry.ts` (an entry's HTML), `pitch.ts` |
-| `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events), `scene.ts` (scene notes) |
+| `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels; an entry's HTML is `src/shared/entry.ts` and `pitch.ts`, shared with Anki cards) |
+| `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events) |
 | `panels/` | the sheets: `dicts.ts` (Dictionaries), `keys.ts` (Hotkeys), `about.ts` (Credits), `settings/` (one module per section), `sheets.ts` |
 | `lib/` | `util.ts` (`$`, `api`, `store`, `flash`/`flashError`, `closestTo` for delegated clicks, `setChip`/`setNote`, `placeholder`), `tip.ts` (the `?` tooltips) |
 
@@ -50,7 +49,7 @@ closes them. `onOpen` usually reloads what the sheet shows, so it is current eve
 ## Settings
 
 `panels/settings/index.ts` builds one section per heading: `ocr.ts` (Text reader), `hold.ts` (Hold to read), `popup.ts`
-(Dictionary popup), `anki.ts`, `claude.ts` (Scene description), `startup.ts`. Each has `refresh()` (load from the server)
+(Dictionary popup), `anki.ts`, `startup.ts`. Each has `refresh()` (load from the server)
 and takes the events it concerns through `SettingsPanel.apply`. `section.ts` has the shared `load(url, render)` (a failure
 leaves what is shown) and `save(url, json, render, failed?)` (flashes the server's reason on failure).
 
@@ -68,9 +67,9 @@ The popup section's controls carry `data-setting="<DictSettings key>"`; one list
 
 `app/hotkeys.ts`, while the window has the focus:
 
-- In capture-card mode the page handles read (Alt+Q), describe (Alt+W), hold to read (Alt+E), region (Alt+R) and auto-read
-  (Alt+A). In Desktop mode read, describe and auto-read are left alone (`HELPER_ACTIONS`): the helper owns describe and hold
-  globally, and there is no video to read. Hold to read still opens nested lookups in the page's own popup when the page gets
+- In capture-card mode the page handles read (Alt+Q), hold to read (Alt+E), region (Alt+R) and auto-read (Alt+A). In
+  Desktop mode read and auto-read are left alone (`HELPER_ACTIONS`): the helper owns hold globally, and there is no video
+  to read. Hold to read still opens nested lookups in the page's own popup when the page gets
   the key.
 - The desktop hold key (Shift or Ctrl held alone) is a hold key in the page too, ended by any other key.
 - Esc closes the popups and the sheets.

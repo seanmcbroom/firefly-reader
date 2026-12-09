@@ -74,6 +74,17 @@ describe('loadConfig', () => {
     assert.match(warnings()[0] ?? '', /\[config\] port = 70000 is not allowed/);
   });
 
+  it('keeps only the hotkeys there are', t => {
+    const dir = tempDir(t);
+    // As an older version saved them: a scene description hotkey and its settings.
+    writeConfig(dir, {
+      hotkeys: { ocr: 'Alt+1', describe: 'Alt+W' },
+      describe: { prompt: 'x' },
+    });
+    const c = loadConfig(dir);
+    assert.deepEqual(c.hotkeys, { ...DEFAULT_HOTKEYS, ocr: 'Alt+1' });
+  });
+
   it('refuses malformed JSON rather than overwrite it', t => {
     const dir = tempDir(t);
     fs.writeFileSync(path.join(dir, 'config.json'), '{ "port": ');

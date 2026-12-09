@@ -18,11 +18,10 @@ import { bool, oneOf } from './validate.ts';
 const COMBO = /^((Ctrl|Alt|Shift)\+)*[A-Za-z0-9]+$/;
 
 export const appRoutes: Routes = {
-  'GET /api/status': ({ config, ocr, dict, apiKey }, _req, res) => {
+  'GET /api/status': ({ config, ocr, dict }, _req, res) => {
     const status: StatusResponse = {
       ocr: ocr.status(),
       dict: { loaded: dict.loaded, titles: dict.titles, ...dict.list() },
-      describe: { available: apiKey.available },
       anki: { configured: ankiConfigured(config.anki) },
     };
     json(res, 200, status);
