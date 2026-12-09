@@ -12,7 +12,7 @@ const PIXEL_DELTA = 40;
 /** The text counts as changed when more than this fraction of thumbnail pixels changed (ignores capture noise). */
 const CHANGED_FRACTION = 0.008;
 
-export interface AutoOcrHooks {
+interface AutoOcrHooks {
   /** The saved text region, if any. */
   region(): Region | null;
   /** Small grayscale copy of the region, or null when no frame is available. */

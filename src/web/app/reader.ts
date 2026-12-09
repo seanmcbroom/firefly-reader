@@ -39,7 +39,7 @@ export const MARK_REGION_FULLSCREEN =
 
 const inFullscreen = (): boolean => document.fullscreenElement !== null;
 
-export interface ReaderDeps {
+interface ReaderDeps {
   video: HTMLVideoElement;
   capture: Capture;
   regions: RegionSelector;

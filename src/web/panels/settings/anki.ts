@@ -11,7 +11,7 @@ import {
   type AnkiStatusResponse,
 } from '../../../shared/api.ts';
 import { escapeHtml } from '../../../shared/html.ts';
-import { $, api, flash, setChip, setNote } from '../../lib/util.ts';
+import { $, api, flash, flashError, setChip, setNote } from '../../lib/util.ts';
 
 /** A likely template for a note field, judged from its name, so setup is mostly clicking Save. */
 function suggest(field: string): string {
@@ -194,7 +194,7 @@ export class AnkiSection {
           : 'Anki settings saved. Pick a deck, a note type and at least one field to turn on the + button.',
       );
     } catch (e) {
-      flash(`Could not save: ${errorMessage(e)}`, true);
+      flashError('Could not save', e);
     }
   }
 
@@ -226,7 +226,7 @@ export class AnkiSection {
       this.#backfillCancel.textContent = 'Cancel';
       this.#backfillBox.hidden = false;
     } catch (e) {
-      flash(`Backfill: ${errorMessage(e)}`, true);
+      flashError('Backfill', e);
     } finally {
       this.#backfillButton.disabled = false;
     }
@@ -240,7 +240,7 @@ export class AnkiSection {
       await api<Accepted>('/api/anki/backfill', { method: 'POST' });
     } catch (e) {
       this.#backfillCancel.disabled = false;
-      flash(`Backfill: ${errorMessage(e)}`, true);
+      flashError('Backfill', e);
     }
   }
 }

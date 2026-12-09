@@ -1,6 +1,9 @@
 // Settings > Scene description: the Claude API key (checked with Claude before it is saved), or the one from the environment.
-import type { ApiKeyRequest, ApiKeyResponse } from '../../../shared/api.ts';
-import { errorMessage } from '../../../shared/api.ts';
+import {
+  errorMessage,
+  type ApiKeyRequest,
+  type ApiKeyResponse,
+} from '../../../shared/api.ts';
 import { $, api, flash, setChip, setNote } from '../../lib/util.ts';
 import { load } from './section.ts';
 

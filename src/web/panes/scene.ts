@@ -20,10 +20,7 @@ export class ScenePanel {
   }
 
   error(message: string): void {
-    const p = document.createElement('p');
-    p.className = 'error';
-    p.textContent = message;
-    this.#set(p);
+    this.#set(placeholder(message, 'error'));
   }
 
   #set(content: Node): void {

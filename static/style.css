@@ -408,7 +408,7 @@ body.desktop-mode #tab-lines { display: none; }
    The longer explanations are "?" tips (src/web/lib/tip.ts); a .note under the heading shows only when something needs doing. */
 .setting + .setting { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .setting > header { display: flex; align-items: center; min-height: 24px; margin-bottom: 8px; }
-.setting h3 { margin: 0; }
+.setting h3, .offer-head h3 { margin: 0; }
 .setting > header > :is(.chip, .keys) { margin-left: auto; }
 .setting > header > .keys { display: flex; gap: 4px; } /* both hold keys */
 .setting a, #about-panel a { color: var(--ink-2); font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
@@ -494,7 +494,6 @@ body.desktop-mode #tab-lines { display: none; }
 /* the default dictionary, offered until it is installed */
 #dict-offer { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); }
 .offer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.offer-head h3 { margin: 0; }
 #dict-offer .muted { margin: 0; padding-top: 6px; font-size: 12.5px; }
 #dict-list > .placeholder { padding: 4px; }
 #dict-drop {

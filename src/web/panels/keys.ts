@@ -9,7 +9,7 @@ import {
   type OverlaySettings,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { $, api, flash } from '../lib/util.ts';
+import { $, api, flash, flashError } from '../lib/util.ts';
 import { registerSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
@@ -133,7 +133,7 @@ export class Keybinds {
       this.binds = await api<Hotkeys>('/api/hotkeys');
       this.#showDesktop(await api<OverlaySettings>('/api/overlay/settings'));
     } catch (e) {
-      flash(`Could not load hotkeys: ${errorMessage(e)}`, true);
+      flashError('Could not load hotkeys', e);
     }
     this.#changed();
   }
@@ -184,7 +184,7 @@ export class Keybinds {
         await api<OverlaySettings>('/api/overlay/settings', { json: patch }),
       );
     } catch (e) {
-      flash(`Could not save: ${errorMessage(e)}`, true);
+      flashError('Could not save', e);
     }
     this.#changed();
   }

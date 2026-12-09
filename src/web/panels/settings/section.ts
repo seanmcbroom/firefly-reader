@@ -1,6 +1,5 @@
 // What the Settings sections share: loading a setting from the server, and saving a change and showing the server's answer.
-import { errorMessage } from '../../../shared/api.ts';
-import { api, flash } from '../../lib/util.ts';
+import { api, flashError } from '../../lib/util.ts';
 
 /** GET `url` and draw what it answers. A failure (the server unreachable) leaves what is shown. */
 export async function load<T>(
@@ -25,7 +24,7 @@ export async function save<T>(
     render(await api<T>(url, { json }));
     return true;
   } catch (e) {
-    flash(`${failed}: ${errorMessage(e)}`, true);
+    flashError(failed, e);
     return false;
   }
 }

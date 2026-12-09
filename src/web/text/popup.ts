@@ -341,14 +341,8 @@ export class DictionaryPopup {
       if (chars[j] !== '\n') idx.push(j);
     }
     const query = idx.map(j => chars[j]).join('');
-    const token = ++this.#token;
-    let res: LookupResponse;
-    try {
-      res = await this.#lookup(`q=${encodeURIComponent(query)}`);
-    } catch {
-      return; // the server is unreachable: nothing to show
-    }
-    if (token !== this.#token) return; // mouse moved on
+    const res = await this.#fresh(`q=${encodeURIComponent(query)}`);
+    if (!res) return;
     if (!res.length) {
       this.#clearHighlight();
       return;
@@ -390,14 +384,8 @@ export class DictionaryPopup {
     const pieces = textFrom(layer.el, at.node, at.i);
     const query = pieces.map(p => p.node.data.slice(p.start, p.end)).join('');
     clearTimeout(this.#seenTimer);
-    const token = ++this.#token;
-    let res: LookupResponse;
-    try {
-      res = await this.#lookup(`q=${encodeURIComponent(query)}`);
-    } catch {
-      return;
-    }
-    if (token !== this.#token || !layer.open || !res.length) return; // moved on, closed, or not a word: leave the popups alone
+    const res = await this.#fresh(`q=${encodeURIComponent(query)}`);
+    if (!res || !layer.open || !res.length) return; // moved on, closed, or not a word: leave the popups alone
 
     const word = rangeOf(pieces, res.length);
     this.#closeAbove(level);
@@ -433,6 +421,17 @@ export class DictionaryPopup {
     else CSS.highlights.delete(MARK_NAME);
   }
 
+  /** The lookup, unless it failed (the server unreachable) or a newer one started meanwhile (the mouse moved on): then null. */
+  async #fresh(params: string): Promise<LookupResponse | null> {
+    const token = ++this.#token;
+    try {
+      const res = await this.#lookup(params);
+      return token === this.#token ? res : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** `params` is the query string of /api/lookup. A failed lookup is not kept: the next hover asks again. */
   #lookup(params: string): Promise<LookupResponse> {
     let p = this.#cache.get(params);
@@ -453,17 +452,11 @@ export class DictionaryPopup {
 
   /** Show a cross-reference's target in place of the popup's entries (not counted as a lookup, no sentence for a card). */
   async #follow(layer: Layer, term: string, reading: string): Promise<void> {
-    const token = ++this.#token;
     clearTimeout(this.#seenTimer);
-    let res: LookupResponse;
-    try {
-      res = await this.#lookup(
-        `exact=1&q=${encodeURIComponent(term)}&r=${encodeURIComponent(reading)}`,
-      );
-    } catch {
-      return;
-    }
-    if (token !== this.#token || !layer.open || !res.entries.length) return;
+    const res = await this.#fresh(
+      `exact=1&q=${encodeURIComponent(term)}&r=${encodeURIComponent(reading)}`,
+    );
+    if (!res || !layer.open || !res.entries.length) return;
     this.#closeAbove(this.#layers.indexOf(layer));
     layer.back.push(layer.view);
     this.#present(layer, { entries: res.entries, context: null });
@@ -519,12 +512,10 @@ export class DictionaryPopup {
   }
 
   async #addToAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
-    const entryEl = btn.closest<HTMLElement>('.entry');
-    const entry = layer.view.entries[Number(entryEl?.dataset.i)];
+    const found = entryOf(layer, btn);
+    if (!found) return;
+    const { entry, err } = found;
     const ctx = layer.view.context;
-    if (!entry || !entryEl) return;
-    const err = entryEl.querySelector<HTMLElement>('.anki-err');
-    if (err) err.hidden = true;
     setButton(btn, 'busy');
     const card: AnkiCardRequest = {
       entry: {
@@ -557,11 +548,9 @@ export class DictionaryPopup {
 
   /** Shows the entry's card in Anki's browser: the note just added from this button, else the word's note in the deck. */
   async #openInAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
-    const entryEl = btn.closest<HTMLElement>('.entry');
-    const entry = layer.view.entries[Number(entryEl?.dataset.i)];
-    if (!entry || !entryEl) return;
-    const err = entryEl.querySelector<HTMLElement>('.anki-err');
-    if (err) err.hidden = true;
+    const found = entryOf(layer, btn);
+    if (!found) return;
+    const { entry, err } = found;
     const noteId = Number(btn.dataset.note);
     this.yieldFocus?.();
     try {
@@ -581,6 +570,19 @@ export class DictionaryPopup {
     this.#highlighted.forEach(s => s.classList.remove('hl'));
     this.#highlighted = [];
   }
+}
+
+/** The entry an Anki button belongs to, and its error line (hidden again: a new try starts). */
+function entryOf(
+  layer: Layer,
+  btn: HTMLButtonElement,
+): { entry: DictEntry; err: HTMLElement | null } | null {
+  const el = btn.closest<HTMLElement>('.entry');
+  const entry = layer.view.entries[Number(el?.dataset.i)];
+  if (!entry || !el) return null;
+  const err = el.querySelector<HTMLElement>('.anki-err');
+  if (err) err.hidden = true;
+  return { entry, err };
 }
 
 function setButton(

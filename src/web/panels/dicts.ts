@@ -12,7 +12,7 @@ import {
   type DictsResponse,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { $, api, flash } from '../lib/util.ts';
+import { $, api, flash, flashError } from '../lib/util.ts';
 import { openSheet, registerSheet } from './sheets.ts';
 
 /** How a dictionary being downloaded or built is named before it is installed. */
@@ -46,12 +46,8 @@ export class DictPanel {
   constructor() {
     registerSheet(this.#panel, this.#button);
     this.#bannerAdd.addEventListener('click', () => this.open());
-    this.#bannerGet.addEventListener('click', () => {
-      void this.#getJitendex();
-    });
-    this.#get.addEventListener('click', () => {
-      void this.#getJitendex();
-    });
+    for (const get of [this.#bannerGet, this.#get])
+      get.addEventListener('click', () => void this.#getJitendex());
     $('#dict-pick').addEventListener('click', () => this.#input.click());
     this.#input.addEventListener('change', () => {
       void this.#upload([...(this.#input.files ?? [])]);
@@ -121,7 +117,7 @@ export class DictPanel {
     try {
       await api<DictAddResponse>('/api/dicts/jitendex', { method: 'POST' });
     } catch (e) {
-      flash(`Could not download Jitendex: ${errorMessage(e)}`, true);
+      flashError('Could not download Jitendex', e);
     } finally {
       this.#render();
     }
@@ -163,7 +159,7 @@ export class DictPanel {
           { body: file },
         );
       } catch (e) {
-        flash(`${file.name}: ${errorMessage(e)}`, true);
+        flashError(file.name, e);
       } finally {
         this.#uploading = this.#uploading.filter(n => n !== file.name);
         this.#render();
@@ -196,7 +192,7 @@ export class DictPanel {
         }),
       );
     } catch (e) {
-      flash(`Could not change the dictionaries: ${errorMessage(e)}`, true);
+      flashError('Could not change the dictionaries', e);
       this.#render(); // put the checkbox back
     }
   }
@@ -209,7 +205,7 @@ export class DictPanel {
         }),
       );
     } catch (e) {
-      flash(`Could not remove: ${errorMessage(e)}`, true);
+      flashError('Could not remove', e);
     }
   }
 

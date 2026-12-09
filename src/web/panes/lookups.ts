@@ -1,12 +1,11 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
 import {
-  errorMessage,
   type LookupItem,
   type LookupsResponse,
   type ServerEvent,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
-import { $, api, flash } from '../lib/util.ts';
+import { $, api, closestTo, flashError } from '../lib/util.ts';
 import { rubyTerm } from '../text/entry.ts';
 
 type Sort = 'recent' | 'most';
@@ -41,19 +40,13 @@ export class LookupList {
 
   constructor() {
     this.#sortBar.addEventListener('click', e => {
-      const b =
-        e.target instanceof Element
-          ? e.target.closest<HTMLElement>('[data-sort]')
-          : null;
+      const b = closestTo(e, '[data-sort]');
       if (!b) return;
       this.#sort = b.dataset.sort === 'most' ? 'most' : 'recent';
       this.#render();
     });
     this.#list.addEventListener('click', e => {
-      const key =
-        e.target instanceof Element
-          ? e.target.closest<HTMLElement>('[data-remove]')?.dataset.remove
-          : undefined;
+      const key = closestTo(e, '[data-remove]')?.dataset.remove;
       if (key) void this.#remove(key);
     });
     this.#clear.addEventListener('click', () => this.#clearAll());
@@ -67,7 +60,7 @@ export class LookupList {
       for (const it of items) this.#items.set(it.key, it);
       this.#render();
     } catch (e) {
-      flash(`Could not load lookups: ${errorMessage(e)}`, true);
+      flashError('Could not load lookups', e);
     }
   }
 
@@ -90,12 +83,10 @@ export class LookupList {
     try {
       await api<LookupsResponse>(
         `/api/lookups?key=${encodeURIComponent(key)}`,
-        {
-          method: 'DELETE',
-        },
+        { method: 'DELETE' },
       );
     } catch (e) {
-      flash(`Could not remove: ${errorMessage(e)}`, true);
+      flashError('Could not remove', e);
     }
   }
 
@@ -109,7 +100,7 @@ export class LookupList {
     }
     this.#disarm();
     api<LookupsResponse>('/api/lookups', { method: 'DELETE' }).catch(
-      (e: unknown) => flash(`Could not clear: ${errorMessage(e)}`, true),
+      (e: unknown) => flashError('Could not clear', e),
     );
   }
 

@@ -1,6 +1,6 @@
 // Small helpers shared by the page's modules: element lookup, requests to the server, storage, the toolbar flash, the status
 // chips and note lines of headings, a placeholder line, and the engines' names. HTML escaping is src/shared/html.ts.
-import { isError, type OcrEngineName } from '../../shared/api.ts';
+import { errorMessage, isError, type OcrEngineName } from '../../shared/api.ts';
 
 /** How long a flash message stays in the toolbar. */
 const FLASH_MS = 2500;
@@ -18,7 +18,7 @@ export function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   return el;
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   /** GET by default, POST when there is a body. */
   method?: 'GET' | 'POST' | 'DELETE';
   /** A request body sent as JSON (a request type from src/shared/api.ts). */
@@ -52,10 +52,10 @@ export async function api<T>(
   return out as T;
 }
 
-/** The line a pane or list shows while it has nothing else (.placeholder in style.css). */
-export function placeholder(text: string): HTMLElement {
+/** The line a pane or list shows while it has nothing else (.placeholder in style.css), or an error (.error). */
+export function placeholder(text: string, cls = 'placeholder'): HTMLElement {
   const p = document.createElement('p');
-  p.className = 'placeholder';
+  p.className = cls;
   p.textContent = text;
   return p;
 }
@@ -90,6 +90,19 @@ export function flash(msg: string, bad = false): void {
   flashTimer = window.setTimeout(() => {
     el.hidden = true;
   }, FLASH_MS);
+}
+
+/** Flash a failure: what failed, and why. */
+export function flashError(what: string, e: unknown): void {
+  flash(`${what}: ${errorMessage(e)}`, true);
+}
+
+/** The element at or around an event's target that matches `selector` (for listeners delegated to a container). */
+export function closestTo<T extends HTMLElement = HTMLElement>(
+  e: Event,
+  selector: string,
+): T | null {
+  return e.target instanceof Element ? e.target.closest<T>(selector) : null;
 }
 
 /** The state a status chip shows by its colour; '' is neutral. */

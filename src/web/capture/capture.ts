@@ -7,7 +7,7 @@ export const DESKTOP_SOURCE = 'desktop';
 const THUMB_W = 160,
   THUMB_H = 40;
 
-export interface GrabOptions {
+interface GrabOptions {
   /** Normalized 0..1 crop rectangle; whole frame if omitted. */
   crop?: Region | null;
   /** Upscale (max 3x) until the crop is at least this tall. */

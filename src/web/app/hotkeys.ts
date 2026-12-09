@@ -9,7 +9,7 @@ import {
 } from '../panels/keys.ts';
 
 /** What the hotkeys do; `hold` is called when the hold key goes down (true) and up (false). */
-export interface HotkeyActions {
+interface HotkeyActions {
   run: Record<Exclude<Action, 'hold'>, () => void>;
   hold(on: boolean): void;
   escape(): void;

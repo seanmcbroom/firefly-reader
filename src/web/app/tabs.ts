@@ -1,8 +1,8 @@
 // The side pane's tabs: Lines | Lookups. Camera mode remembers the last tab; Desktop mode always shows Lookups.
-import { $, store } from '../lib/util.ts';
+import { $, closestTo, store } from '../lib/util.ts';
 import type { LookupList } from '../panes/lookups.ts';
 
-export type Tab = 'lines' | 'lookups';
+type Tab = 'lines' | 'lookups';
 
 /** localStorage key for the tab camera mode last showed. */
 const TAB_KEY = 'tab';
@@ -22,10 +22,7 @@ export class Tabs {
   constructor(lookups: LookupList) {
     this.#lookups = lookups;
     $('.tabs').addEventListener('click', e => {
-      const t =
-        e.target instanceof Element
-          ? e.target.closest<HTMLElement>('[data-tab]')
-          : null;
+      const t = closestTo(e, '[data-tab]');
       if (t) this.show(t.dataset.tab === 'lookups' ? 'lookups' : 'lines');
     });
   }
