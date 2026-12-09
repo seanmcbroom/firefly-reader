@@ -81,7 +81,10 @@ Everything is HTML-escaped.
 - Each dictionary's part under its name (`<div class="dict">`), not for `-brief`.
 - For a card, cross-references are plain words (no buttons) and pictures are left out (their URLs are Firefly's).
 - Wrapped in `<div class="firefly-entry">` with `static/card.css` inlined as a `<style>` (read once, comments dropped):
-  the popup's entry rules with the Light theme's colours, and the Dark theme's under Anki's `.nightMode`.
+  the popup's entry rules with the Light theme's colours, and the Dark theme's under Anki's `.nightMode`. Made to read at a
+  glance: a size up from the popup, glosses in full ink, each dictionary opening with the native popup's band (a tinted
+  strip with an ink bar and its name, `--band` = `Palette.Band`), at most 30em wide and centred. The style is stored in
+  each card, so cards made before a change keep their look until a backfill rebuilds them.
 - Nothing to show (no glosses, senses or blocks): empty, so the backfill skips the note.
 
 ## The Yomitan glossary (`glossary.ts`)

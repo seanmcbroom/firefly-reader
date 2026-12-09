@@ -1,7 +1,8 @@
 /* An Anki card's {glossary}, {glossary-brief} and {glossary-first}: the page popup's entry styles (static/style.css, the
    .popup rules) for the parts a card shows, under .firefly-entry. src/server/anki inlines this file into each card (Anki keeps
    no stylesheet of ours). Colours are the Light theme's tokens, and Anki's night mode gets the Dark theme's: keep both sets
-   the same as style.css's. No pictures and no "?" tips on a card. */
+   the same as style.css's; --band is the native popup's (Palette.Band in Theme.cs), keep it the same as Theme.cs's. Sizes are
+   a step up from the popup's, and the glosses in full ink, so a card reads at a glance. No pictures and no "?" tips on a card. */
 .firefly-entry {
   --r: 2px;
   --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -28,7 +29,9 @@
   --box-origin: #7a3a78;
   --box-see: #3f5794;
   --box-antonym: #8a4420;
-  text-align: left; font-size: 15px; color: var(--ink-2);
+  --band: rgba(28, 30, 33, .063);
+  max-width: 30em; margin: 0 auto; /* a reading width, centred under the word, however wide Anki's window is */
+  text-align: left; font-size: 17px; color: var(--ink-2);
 }
 .nightMode .firefly-entry, .night_mode .firefly-entry {
   --page: #171514;
@@ -44,50 +47,52 @@
   --box-origin: #c99bd0;
   --box-see: #8fa6e0;
   --box-antonym: #e0a39a;
+  --band: rgba(236, 230, 221, .094);
 }
-.firefly-entry .dict { margin: 8px 0 0; font: 11px/1.4 var(--ui); color: var(--muted); }
+/* each dictionary opens with a band, as in the native popup: a tinted strip with an ink bar and the dictionary's name */
+.firefly-entry .dict { margin: 16px 0 0; padding: 4px 10px; border-left: 3px solid var(--ink); background: var(--band); font: 600 13.5px/1.4 var(--ui); color: var(--ink); }
 .firefly-entry .dict:first-child { margin-top: 0; }
-.firefly-entry ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-family: var(--read); line-height: 1.55; }
-.firefly-entry .sense { display: grid; grid-template-columns: 22px 1fr; margin-top: 3px; }
+.firefly-entry ol { margin: 6px 0 0; padding: 0; list-style: none; color: var(--ink); font-family: var(--read); font-weight: 500; line-height: 1.6; }
+.firefly-entry .sense { display: grid; grid-template-columns: 26px 1fr; margin-top: 4px; }
 .firefly-entry .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 3px; }
 .firefly-entry .sense .tags { grid-column: 1 / -1; }
 .firefly-entry .group { margin-top: 7px; }
 .firefly-entry .group:first-child { margin-top: 2px; }
-.firefly-entry .only { font: 500 12.5px/1.3 var(--read); color: var(--red); }
+.firefly-entry .only { font: 500 14px/1.3 var(--read); color: var(--red); }
 .firefly-entry .sense .n { color: var(--muted); }
 .firefly-entry .sense .body { min-width: 0; }
 .firefly-entry .sense .gloss { white-space: pre-wrap; }
 .firefly-entry .blk { margin: 5px 0 2px; border: 1px solid var(--hair); border-left: 2px solid var(--box-info); }
-.firefly-entry .blk > summary { cursor: pointer; padding: 3px 8px; font: 500 12.5px/1.5 var(--ui); color: var(--box-info); }
-.firefly-entry .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.firefly-entry .blk > summary { cursor: pointer; padding: 3px 8px; font: 600 14px/1.5 var(--ui); color: var(--box-info); }
+.firefly-entry .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 14px/1.55 var(--ui); color: var(--ink-2); }
 .firefly-entry .blk-body p { margin: 3px 0; white-space: pre-wrap; }
 .firefly-entry .gloss .tag { margin-right: 6px; vertical-align: 1px; }
-.firefly-entry .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
-.firefly-entry .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box); }
+.firefly-entry .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: 14px/1.55 var(--ui); color: var(--ink-2); }
+.firefly-entry .xl { margin-right: 6px; font: italic 12.5px/1.5 var(--ui); color: var(--box); }
 .firefly-entry .x-note { --box: var(--box-note); }
 .firefly-entry .x-origin { --box: var(--box-origin); }
 .firefly-entry .x-see { --box: var(--box-see); }
 .firefly-entry .x-antonym { --box: var(--box-antonym); }
-.firefly-entry .ref { font: 600 15px/1.3 var(--read); color: var(--box); }
-.firefly-entry .ref rt { font: 500 9.5px/1.2 var(--read); }
-.firefly-entry .xg { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.firefly-entry .ref { font: 600 17px/1.3 var(--read); color: var(--box); }
+.firefly-entry .ref rt { font: 500 10.5px/1.2 var(--read); }
+.firefly-entry .xg { margin-left: 8px; font-size: 13.5px; color: var(--muted); }
 .firefly-entry .tag.k-wasei { margin-left: 6px; background: var(--tag-wasei); color: var(--on-tag-wasei); }
 .firefly-entry .x-example { --box: var(--line); }
-.firefly-entry .ex-ja { font: 500 15px/1.9 var(--read); color: var(--ink); }
-.firefly-entry .ex-ja rt { font: 500 9.5px/1.2 var(--read); color: var(--muted); }
+.firefly-entry .ex-ja { font: 500 17px/1.9 var(--read); color: var(--ink); }
+.firefly-entry .ex-ja rt { font: 500 10.5px/1.2 var(--read); color: var(--muted); }
 .firefly-entry .kw { background: linear-gradient(transparent 60%, var(--hl-soft) 60%); }
-.firefly-entry .ex-en { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.firefly-entry .ex-en { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .firefly-entry a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
-.firefly-entry .ex-en a { margin-left: 4px; font-size: 10.5px; }
+.firefly-entry .ex-en a { margin-left: 4px; font-size: 12px; }
 .firefly-entry .forms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--hair); }
-.firefly-entry .flist { font: 500 14px/1.5 var(--read); color: var(--ink-2); }
+.firefly-entry .flist { font: 500 16px/1.5 var(--read); color: var(--ink-2); }
 .firefly-entry .flist .sep { color: var(--muted); }
 .firefly-entry .fwrap { flex: 1 1 100%; overflow-x: auto; }
 .firefly-entry .ftable { border-collapse: collapse; font-family: var(--read); }
 .firefly-entry .ftable :is(th, td) { padding: 2px 7px; border: 1px solid var(--hair); text-align: center; font-weight: 500; }
-.firefly-entry .ftable tr:first-child th { font-size: 15px; color: var(--ink); }
-.firefly-entry .ftable .fr { text-align: left; font-size: 13px; color: var(--ink-2); }
-.firefly-entry .ftable .fs { font: 11px/1.4 var(--read); color: var(--muted); }
+.firefly-entry .ftable tr:first-child th { font-size: 17px; color: var(--ink); }
+.firefly-entry .ftable .fr { text-align: left; font-size: 14.5px; color: var(--ink-2); }
+.firefly-entry .ftable .fs { font: 12.5px/1.4 var(--read); color: var(--muted); }
 .firefly-entry .fm { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r); font: 700 11px/1 var(--read); color: var(--on-tag); vertical-align: middle; }
 .firefly-entry .fm.m-pri { background: var(--tag-dialect); }
 .firefly-entry .fm.m-irr { background: var(--tag-kana); }
@@ -96,7 +101,7 @@
 .firefly-entry .fm.m-valid { background: var(--ink); color: var(--page); }
 .firefly-entry .tag {
   padding: 0 5px; border-radius: var(--r);
-  font-family: var(--ui); font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--on-tag); background: var(--tag-pos);
+  font-family: var(--ui); font-size: 12.5px; font-weight: 700; line-height: 18px; color: var(--on-tag); background: var(--tag-pos);
 }
 .firefly-entry .tag.k-misc { background: var(--tag-misc); }
 .firefly-entry .tag.k-field { background: var(--tag-field); }
