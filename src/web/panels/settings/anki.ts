@@ -207,11 +207,12 @@ export class AnkiSection {
         this.#backfillText.innerHTML = `<span class="warn">${escapeHtml(p.problem)}</span>`;
         this.#backfillGo.hidden = true;
       } else {
-        const skipped = p.notFound + p.readingMismatch + p.unreadable;
+        const skipped =
+          p.notFound + p.readingMismatch + p.ambiguous + p.unreadable;
         this.#backfillText.innerHTML =
           `<b>${p.matched}</b> of ${p.notes} notes tagged ${tags} (note type <b>${escapeHtml(p.model)}</b>) will get a new glossary` +
           (skipped
-            ? `; ${skipped} are left alone (${p.notFound} not in your dictionaries, ${p.readingMismatch} with another reading, ${p.unreadable} with no expression).`
+            ? `; ${skipped} are left alone (${p.notFound} not in your dictionaries, ${p.readingMismatch} with another reading, ${p.ambiguous} read like several words, ${p.unreadable} with no expression).`
             : '.') +
           `<br><span class="warn">This replaces what is in the glossary fields of those notes, including anything you edited there, ` +
           `with {glossary} as the popup looks now. ` +

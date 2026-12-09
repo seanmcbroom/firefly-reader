@@ -111,8 +111,13 @@ Settings > Anki can rebuild the glossary fields of cards made earlier (with an o
 - **Only notes of the card note type that carry every card tag** are looked at (`findNotes` with `note:` and `tag:`, checked
   again before writing). No tags set means nothing runs.
 - Notes are matched by the fields whose template is exactly `{expression}` and `{reading}`: the word must be in a loaded
-  dictionary (`lookupExact`) with that reading. The preview counts notes, matched, not found, reading mismatch, unreadable,
-  and says why nothing can run (no note type, no tag, no glossary field, no expression or reading field).
+  dictionary (`lookupExact`) with that reading.
+- An expression in kana only that no entry is spelled as (`たくさん`, `かける`) is matched **reading to reading**
+  (`#headword`): the word read that way in the first dictionary, in your order, that has one (`沢山`). Its spellings
+  (`相変わらず`, `相変らず`) share the dictionary's sequence number (`seq`) and count as one word. When several words are read
+  alike, a field set to exactly `{kanji}` chooses (`掛ける`, not `欠ける`); without one the note is left alone as ambiguous.
+- The preview counts notes, matched, not found, reading mismatch, ambiguous, unreadable, and says why nothing can run (no
+  note type, no tag, no glossary field, no expression or reading field).
 - A run replaces **every** field whose template uses a `{glossary…}` token, and nothing else: `{glossary}` comes out in the
   popup's look with today's popup settings. A note whose new glossary would be empty is **skipped, never blanked**.
 - The page shows the counts and a data-loss warning before it starts. Progress arrives as `anki-backfill` events every 5

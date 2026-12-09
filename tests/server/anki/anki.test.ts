@@ -10,6 +10,7 @@ import type { TermRow } from '../../../src/server/dictionary/yomitan.ts';
 import {
   DEFAULT_ANKI,
   DEFAULT_DICT_SETTINGS,
+  type AnkiBackfillPreview,
   type AnkiConfig,
   type DictEntry,
   type DictSettings,
@@ -25,18 +26,25 @@ const EAT: DictEntry = {
   src: ['1:0:alpha.zip'],
 };
 
-/** Just what Anki uses of a Dictionary: originals() and lookupExact(). */
+/**
+ * Just what Anki uses of a Dictionary: originals() and lookupExact(), which, like the real index, finds a key as a spelling or
+ * a reading, and keeps only the spellings when there are any.
+ */
 function stubDict(
   rows: OriginalRow[] = [],
   entries: DictEntry[] = [EAT],
 ): Dictionary {
   return {
     originals: () => rows,
-    lookupExact: (term: string): LookupResponse => ({
-      matched: term,
-      length: term.length,
-      entries: entries.filter(e => e.term === term),
-    }),
+    lookupExact: (term: string): LookupResponse => {
+      const all = entries.filter(e => e.term === term || e.reading === term);
+      const spelled = all.filter(e => e.term === term);
+      return {
+        matched: term,
+        length: term.length,
+        entries: spelled.length ? spelled : all,
+      };
+    },
   } as unknown as Dictionary;
 }
 
@@ -407,6 +415,105 @@ describe('Anki backfill', () => {
     );
     assert.deepEqual(Object.keys(updates[0]?.note.fields ?? {}), ['Meaning']);
     assert.match(updates[0]?.note.fields.Meaning ?? '', /to eat/);
+  });
+
+  describe('a kana-only expression', () => {
+    const word = (term: string, gloss: string): DictEntry => ({
+      term,
+      reading: 'かける',
+      glosses: [gloss],
+      dict: 'Alpha',
+    });
+    const LOTS: DictEntry = {
+      term: '沢山',
+      reading: 'たくさん',
+      glosses: ['many'],
+      dict: 'Alpha',
+    };
+    const dict = stubDict(
+      [],
+      [LOTS, word('掛ける', 'to hang'), word('欠ける', 'to be chipped')],
+    );
+    const kanaNotes = [
+      { ...note(1, 'たくさん', 'たくさん'), kanji: '沢山' },
+      { ...note(2, 'かける', 'かける'), kanji: '掛ける' },
+      { ...note(3, 'かける', 'かける'), kanji: '' },
+      { ...note(4, 'たくさん', 'おおく'), kanji: '' },
+    ].map(({ kanji, ...n }) => ({
+      ...n,
+      fields: { ...n.fields, Kanji: { value: kanji } },
+    }));
+    const kanaHandlers: Handlers = {
+      ...handlers,
+      findNotes: () => kanaNotes.map(n => n.noteId),
+      notesInfo: p =>
+        kanaNotes.filter(n => (p.notes as number[]).includes(n.noteId)),
+    };
+    const counts = (p: AnkiBackfillPreview) => [
+      p.matched,
+      p.notFound,
+      p.readingMismatch,
+      p.ambiguous,
+    ];
+
+    it('is matched reading to reading, {kanji} choosing between words read alike', async t => {
+      const { fake, anki } = await setup(
+        t,
+        kanaHandlers,
+        { fields: { ...FIELDS, Kanji: '{kanji}' } },
+        dict,
+      );
+      // 3: かける is 掛ける or 欠ける, with no kanji to tell; 4: no word is read おおく.
+      assert.deepEqual(counts(await anki.backfillPreview()), [2, 1, 0, 1]);
+      await anki.backfill(() => {});
+      const updates = fake.calls('updateNoteFields') as {
+        note: { id: number; fields: Record<string, string> };
+      }[];
+      assert.deepEqual(
+        updates.map(u => [
+          u.note.id,
+          /many|to hang|chipped/.exec(u.note.fields.Meaning ?? '')?.[0],
+        ]),
+        [
+          [1, 'many'],
+          [2, 'to hang'],
+        ],
+      );
+    });
+
+    it('counts the spellings of one word once', async t => {
+      const same = (term: string, dict: string): DictEntry => ({
+        term,
+        reading: 'あいかわらず',
+        glosses: ['as ever'],
+        dict,
+        seq: 1,
+      });
+      const { anki } = await setup(
+        t,
+        {
+          ...handlers,
+          findNotes: () => [1],
+          notesInfo: () => [note(1, 'あいかわらず', 'あいかわらず')],
+        },
+        { fields: FIELDS },
+        stubDict(
+          [],
+          [
+            same('相変わらず', 'Alpha'),
+            same('相変らず', 'Alpha'),
+            // a later dictionary's own spellings don't make it ambiguous
+            { ...same('相不変', 'Beta'), seq: 9 },
+          ],
+        ),
+      );
+      assert.deepEqual(counts(await anki.backfillPreview()), [1, 0, 0, 0]);
+    });
+
+    it('takes the only word read that way even without a {kanji} field', async t => {
+      const { anki } = await setup(t, kanaHandlers, { fields: FIELDS }, dict);
+      assert.deepEqual(counts(await anki.backfillPreview()), [1, 1, 0, 2]);
+    });
   });
 
   it('skips a note whose glossary would come out empty', async t => {

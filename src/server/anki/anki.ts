@@ -211,10 +211,14 @@ interface NoteInfo {
   fields: Record<string, { value: string }>;
 }
 
-/** The note fields a backfill reads (expression, reading) and rewrites (glossary), from the card field templates. */
+/**
+ * The note fields a backfill reads (expression, reading, and kanji if a field has it) and rewrites (glossary), from the card
+ * field templates.
+ */
 function backfillFields(c: AnkiConfig): {
   expression?: string;
   reading?: string;
+  kanji?: string;
   glossary: string[];
 } {
   const named = (token: string): string | undefined =>
@@ -222,6 +226,7 @@ function backfillFields(c: AnkiConfig): {
   return {
     expression: named('{expression}'),
     reading: named('{reading}'),
+    kanji: named('{kanji}'),
     glossary: Object.entries(c.fields)
       .filter(([, t]) => GLOSSARY_TOKEN.test(t))
       .map(([name]) => name),
@@ -444,6 +449,7 @@ export class Anki {
       matched: 0,
       notFound: 0,
       readingMismatch: 0,
+      ambiguous: 0,
       unreadable: 0,
       tags: c.tags,
       model: c.model,
@@ -473,9 +479,13 @@ export class Anki {
           preview.unreadable++;
           continue;
         }
-        const spelled = this.#dict
-          .lookupExact(term, reading)
-          .entries.filter(e => e.term === term);
+        const kanji = f.kanji ? fieldText(n.fields[f.kanji]?.value) : '';
+        const head = this.#headword(term, reading, kanji);
+        if (head === null) {
+          preview.ambiguous++;
+          continue;
+        }
+        const spelled = this.#spelled(head, reading);
         if (!spelled.length) {
           preview.notFound++;
           continue;
@@ -498,6 +508,41 @@ export class Anki {
       }
     }
     return { preview, jobs };
+  }
+
+  /** The dictionary entries spelled `term`. */
+  #spelled(term: string, reading: string): DictEntry[] {
+    return this.#dict
+      .lookupExact(term, reading)
+      .entries.filter(e => e.term === term);
+  }
+
+  /**
+   * The headword a note is about. Usually its expression. An expression in kana only (かける, たくさん) that no entry is
+   * spelled as is matched reading to reading, in the first dictionary (in your order) with an entry read that way: its word
+   * (沢山). Spellings of one word (相変わらず, 相変らず) share the dictionary's sequence number and count once; when several
+   * words are read alike, the note's {kanji} field chooses (掛ける, not 欠ける). Null when it can't: the backfill won't guess.
+   */
+  #headword(term: string, reading: string, kanji: string): string | null {
+    if (hasKanji(term) || this.#spelled(term, reading).length) return term;
+    const want = reading || term;
+    const keys = reading && reading !== term ? [term, reading] : [term];
+    const read = keys
+      .flatMap(k => this.#dict.lookupExact(k).entries)
+      .filter(e => e.reading === want);
+    const dict = read[0]?.dict;
+    if (dict === undefined) return term; // nothing read that way: counted as not found
+    const words = new Map<string, DictEntry[]>(); // one word's spellings, best first
+    for (const e of read) {
+      if (e.dict !== dict) continue;
+      const id = e.seq === undefined ? `t:${e.term}` : `q:${e.seq}`;
+      words.set(id, [...(words.get(id) ?? []), e]);
+    }
+    let found = [...words.values()];
+    if (found.length > 1 && hasKanji(kanji))
+      found = found.filter(w => w.some(e => e.term === kanji));
+    const [word] = found;
+    return found.length === 1 && word?.[0] ? word[0].term : null;
   }
 
   /** Counts for the confirmation: what a backfill would change, without changing anything. */

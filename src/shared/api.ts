@@ -563,12 +563,17 @@ export interface AnkiOpenResponse {
 export interface AnkiBackfillPreview {
   /** Notes with all the tags and the note type. */
   notes: number;
-  /** Their expression and reading match a loaded dictionary entry: these get a new glossary. */
+  /**
+   * Their expression and reading match a loaded dictionary entry (a kana-only expression: an entry read that way) and get a
+   * new glossary.
+   */
   matched: number;
   /** The word is in no loaded dictionary. */
   notFound: number;
   /** The word is there, but with other readings. */
   readingMismatch: number;
+  /** A kana-only expression read like several words, and no {kanji} field to choose: left alone rather than guessed. */
+  ambiguous: number;
   /** An expression or reading field is empty, so the note can't be matched. */
   unreadable: number;
   tags: string[];
