@@ -27,15 +27,7 @@ import { ensureOverlay } from './compile.ts';
 type Msg = Record<string, unknown> & { type: string };
 
 /** The settings the helper is told about: all of them when it starts, then each one when it changes. */
-export type OverlaySetting =
-  | 'hotkeys'
-  | 'theme'
-  | 'freeCursor'
-  | 'readArea'
-  | 'desktopKey'
-  | 'popupStyle'
-  | 'ankiConfig';
-const SETTINGS: OverlaySetting[] = [
+const SETTINGS = [
   'hotkeys',
   'theme',
   'freeCursor',
@@ -43,7 +35,8 @@ const SETTINGS: OverlaySetting[] = [
   'desktopKey',
   'popupStyle',
   'ankiConfig',
-];
+] as const;
+type OverlaySetting = (typeof SETTINGS)[number];
 
 /** The helper's frames: %TEMP%\firefly-<pid>-<n>.gray. Only files named like that are read (and then deleted). */
 const FRAME_FILE = /^firefly-\d+-\d+\.gray$/;
@@ -63,7 +56,7 @@ async function readFrame(file: string, w: number, h: number): Promise<Raster> {
  * One part of a read: the gray frame file `raw` of `w`×`h` pixels at `x`, `y` in the area the helper read. `keep` says which
  * of its lines count (a desktop cross: the row band keeps rows, the column band columns); absent, all of them.
  */
-export interface Frame {
+interface Frame {
   raw: string;
   x: number;
   y: number;
@@ -93,7 +86,7 @@ function parseFrames(v: unknown): Frame[] | null {
 }
 
 /** A frame's lines as the read area sees them: only those it keeps, moved by its position. */
-export function placeLines(out: OcrResult, frame: Frame): OcrLine[] {
+function placeLines(out: OcrResult, frame: Frame): OcrLine[] {
   const { x, y, keep } = frame;
   return out.boxes
     .filter(l => !keep || (keep === 'columns') === Boolean(l.vertical))
@@ -103,7 +96,7 @@ export function placeLines(out: OcrResult, frame: Frame): OcrLine[] {
     }));
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const asText = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** How often, at most, a read reminds you that no dictionary is installed. */
 const DICT_WARN_MS = 60_000;
@@ -144,9 +137,9 @@ export class Overlay {
     // The helper's popup stayed up long enough to count as a lookup.
     seen: m => {
       const item = this.#deps.lookups.record({
-        term: str(m.term),
-        reading: str(m.reading),
-        gloss: str(m.gloss),
+        term: asText(m.term),
+        reading: asText(m.reading),
+        gloss: asText(m.gloss),
       });
       if (item) console.log(`[overlay] counted ${item.term} (${item.count}×)`);
     },
@@ -320,9 +313,9 @@ export class Overlay {
   #lookup(m: Msg): void {
     const { dict, config } = this.#deps;
     const res = popupEntries(dict, config.dictionary, {
-      q: str(m.q),
+      q: asText(m.q),
       exact: Boolean(m.exact),
-      reading: str(m.reading) || undefined,
+      reading: asText(m.reading) || undefined,
       merge: true,
     });
     this.#send({
@@ -338,7 +331,7 @@ export class Overlay {
     try {
       const out = await describeScene(
         {
-          image: str(m.jpeg),
+          image: asText(m.jpeg),
           mediaType: 'image/jpeg',
           context: this.#lastText,
         },
@@ -361,8 +354,8 @@ export class Overlay {
   /** Which of the popup's words are already in Anki? (The helper marks those buttons as added.) */
   async #ankiCheck(m: Msg): Promise<void> {
     const words = (Array.isArray(m.items) ? (m.items as Msg[]) : []).map(w => ({
-      term: str(w.term),
-      reading: str(w.reading),
+      term: asText(w.term),
+      reading: asText(w.reading),
     }));
     try {
       this.#send({
@@ -387,8 +380,8 @@ export class Overlay {
     const noteId = Number.isSafeInteger(m.noteId) ? (m.noteId as number) : 0;
     return this.#ankiReply(m, async () => {
       await this.#deps.anki.open({
-        term: str(m.term),
-        reading: str(m.reading),
+        term: asText(m.term),
+        reading: asText(m.reading),
         ...(noteId > 0 ? { noteId } : {}),
       });
       return {};

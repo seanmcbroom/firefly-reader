@@ -22,7 +22,7 @@ interface CompileOptions {
 export const WINDIR = process.env.WINDIR ?? 'C:\\Windows';
 
 /** The .cs files in `dir`, sorted. */
-export function csSources(dir: string): string[] {
+function csSources(dir: string): string[] {
   return fs
     .readdirSync(dir)
     .filter(f => f.endsWith('.cs'))
