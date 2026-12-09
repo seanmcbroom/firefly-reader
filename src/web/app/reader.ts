@@ -85,7 +85,8 @@ export class Reader {
   /** Read the saved region. `quiet` (auto OCR) skips the "no text" / "same text" messages and the busy button state. */
   async read(quiet = false): Promise<void> {
     if (this.#busyOcr) return;
-    const { capture, regions, videoText, history, status, buttons } = this.#d;
+    const { capture, regions, videoText, history, status, buttons, popup } =
+      this.#d;
     const region = regions.region;
     if (!region) {
       if (!quiet)
@@ -106,8 +107,11 @@ export class Reader {
         minHeight: quiet ? AUTO_MIN_HEIGHT : MANUAL_MIN_HEIGHT,
         maxLong: status.maxDim,
       });
-      if (capture.source !== DESKTOP_SOURCE)
-        this.#lastFrame = capture.grab({ maxLong: CARD_FRAME_LONG }); // the card screenshot: the frame the text was read from
+      // the card screenshot: the frame the text was read from (only with Anki set up)
+      this.#lastFrame =
+        capture.source !== DESKTOP_SOURCE && popup.ankiEnabled
+          ? capture.grab({ maxLong: CARD_FRAME_LONG })
+          : null;
       const png = await canvasToBlob(canvas, 'image/png');
       const t1 = performance.now();
       const out = await api<OcrResult>('/api/ocr', { body: png });

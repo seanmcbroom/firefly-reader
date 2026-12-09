@@ -34,7 +34,8 @@ export function initTips(): void {
     tip.style.top = `${Math.round(top)}px`;
   };
   const hide = (): void => {
-    owner?.removeAttribute('aria-describedby');
+    if (!owner) return;
+    owner.removeAttribute('aria-describedby');
     owner = null;
     tip.hidden = true;
   };

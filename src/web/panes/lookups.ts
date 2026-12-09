@@ -31,6 +31,7 @@ export class LookupList {
   /** Called when the number of distinct words changes (for the tab badge). */
   onCount: ((n: number) => void) | null = null;
 
+  readonly #pane = $('#lookups');
   readonly #list = $('#lookup-list');
   readonly #sortBar = $('#lookup-sort');
   readonly #clear = $('#btn-clear-lookups');
@@ -71,10 +72,12 @@ export class LookupList {
     if (ev.type === 'lookup') this.#items.set(ev.item.key, ev.item);
     else if (ev.key) this.#items.delete(ev.key);
     else this.#items.clear();
-    this.#render();
+    // Hidden (the Lines tab), only the count changes: the list is drawn when the tab is shown (refresh).
+    if (this.#pane.hidden) this.onCount?.(this.#items.size);
+    else this.#render();
   }
 
-  /** Redraw (the relative times go stale while the tab is hidden). */
+  /** Redraw (the list and its relative times go stale while the tab is hidden). */
   refresh(): void {
     this.#render();
   }
