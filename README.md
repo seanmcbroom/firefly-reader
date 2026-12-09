@@ -39,7 +39,7 @@ Firefly is built to sit next to a 3D game without costing it frames:
 | -------------------------------------------- | ---------------------------------------------- |
 | Memory, idle, no dictionary, MeikiOCR (CPU)  | about 250 MB                                   |
 | Memory, idle, no dictionary, Windows' reader | about 155 MB (70 MB server, 80 MB OCR worker)  |
-| Jitendex loaded                              | about 90 MB more (260 MB more while loading)   |
+| Jitendex loaded                              | about 90 MB more (160 MB more while loading)   |
 | Reading a 4-line screen, Windows' reader     | about 35 ms                                    |
 | Reading a game screen, MeikiOCR              | about 250 ms on CPU, 75 ms on GPU              |
 | Reading a desktop page, MeikiOCR             | about 0.58 s on CPU, 0.16 s on GPU             |

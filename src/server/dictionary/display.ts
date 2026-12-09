@@ -5,7 +5,7 @@ import type { Dictionary } from './dictionary.ts';
 import { trimForDisplay } from './jitendex.ts';
 import { mergeByHeadword } from './merge.ts';
 
-export interface PopupQuery {
+interface PopupQuery {
   /** The text from the hovered character on (the longest word at its start is found), or with `exact` a word to show. */
   q: string;
   /** Exactly `q` (a click on a cross-reference), narrowed to this reading when one is given. */
@@ -21,12 +21,14 @@ export function popupEntries(
   { q, exact, reading, merge }: PopupQuery,
 ): LookupResponse {
   const found = exact ? dict.lookupExact(q, reading) : dict.lookup(q);
-  const trimmed = trimForDisplay(found.entries, settings);
-  return {
-    ...found,
-    entries: (merge ? mergeByHeadword(trimmed) : trimmed).slice(
-      0,
-      settings.entries,
-    ),
-  };
+  if (!merge)
+    return {
+      ...found,
+      entries: trimForDisplay(
+        found.entries.slice(0, settings.entries),
+        settings,
+      ),
+    };
+  const merged = mergeByHeadword(trimForDisplay(found.entries, settings));
+  return { ...found, entries: merged.slice(0, settings.entries) };
 }

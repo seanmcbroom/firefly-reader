@@ -55,8 +55,8 @@ interface Source {
   id: string;
   title: string;
   fd: number;
-  /** term or reading -> [offset, length, offset, length, …] */
-  index: Map<string, number[]>;
+  /** term or reading -> [offset, length, offset, length, …], as parsed from index.json (read with Object.hasOwn) */
+  index: Record<string, number[]>;
   meta: BuildResult;
   /** Pitch accent rows, when the dictionary has them (see PitchTable). */
   pitch: PitchTable | null;
@@ -120,15 +120,10 @@ export class Dictionary {
   get titles(): string[] {
     return this.#loaded.map(s => s.title);
   }
-  /** Installed and listed, whether on or off. */
-  get installedCount(): number {
-    return this.#installed.filter(d => d.info).length;
-  }
-
   /** Why lookups find nothing: no dictionary installed, or every one turned off. Null when one is loaded. */
   whyEmpty(): string | null {
     if (this.loaded) return null;
-    return this.installedCount
+    return this.#installed.some(d => d.info)
       ? 'Every dictionary is turned off: turn one on under Dictionaries in the Firefly window.'
       : 'No dictionary installed: download Jitendex or add one under Dictionaries in the Firefly window.';
   }
@@ -257,16 +252,15 @@ export class Dictionary {
           JSON.stringify(meta),
         );
       }
-      const index =
-        readCacheJson<Record<string, number[]>>(
-          path.join(cacheDir, 'index.json'),
-        ) ?? {};
       d.source = {
         id,
         title: meta.title,
         fd: fs.openSync(path.join(cacheDir, 'entries.jsonl'), 'r'),
-        index: new Map(Object.entries(index)),
-        meta: { ...meta, badges: meta.badges ?? {}, tags: meta.tags ?? {} },
+        index:
+          readCacheJson<Record<string, number[]>>(
+            path.join(cacheDir, 'index.json'),
+          ) ?? {},
+        meta,
         pitch: meta.pitchCount
           ? readCacheJson<PitchTable>(path.join(cacheDir, 'pitch.json'))
           : null,
@@ -276,7 +270,7 @@ export class Dictionary {
       this.#building.delete(id);
       this.#refresh();
       this.onChange?.();
-      return meta.count + (meta.pitchCount ?? 0);
+      return d.info.entries;
     } catch (e) {
       fs.rmSync(cacheDir, { recursive: true, force: true }); // don't leave a half-built cache behind
       this.#building.delete(id);
@@ -502,11 +496,11 @@ export class Dictionary {
 
   /** Every cache line in `src` indexed under `key` (as a term or a reading). */
   #entries(src: Source, key: string): CachedEntry[] {
-    const locs = src.index.get(key) ?? [];
+    const locs = Object.hasOwn(src.index, key) ? (src.index[key] ?? []) : [];
     const out: CachedEntry[] = [];
     for (let i = 0; i < locs.length; i += 2) {
       const len = locs[i + 1] ?? 0;
-      const buf = Buffer.alloc(len);
+      const buf = Buffer.allocUnsafe(len);
       fs.readSync(src.fd, buf, 0, len, locs[i] ?? 0);
       out.push(JSON.parse(buf.toString('utf8')) as CachedEntry);
     }
@@ -537,8 +531,9 @@ export class Dictionary {
     const out: DictEntry[] = [];
     for (const f of found) {
       const entry = toEntry(f, reasons, this.#pitchOf(f.e));
-      if (seen.has(entryId(entry))) continue;
-      seen.add(entryId(entry));
+      const id = entryId(entry);
+      if (seen.has(id)) continue;
+      seen.add(id);
       out.push(entry);
     }
     return dropReadinglessCopies(out);
@@ -621,7 +616,7 @@ function capPerDict(
 function infoOf(meta: BuildResult): Info {
   return {
     title: meta.title,
-    entries: meta.count + (meta.pitchCount ?? 0),
+    entries: meta.count + meta.pitchCount,
     updatable: Boolean(meta.indexUrl),
     ...(meta.revision ? { revision: meta.revision } : {}),
     ...(meta.attribution ? { attribution: meta.attribution } : {}),
@@ -632,14 +627,13 @@ function infoOf(meta: BuildResult): Info {
  * `wanted` (an order with switches, from config.json or the panel) applied to the installed dictionaries `current`: unknown or
  * repeated ids dropped, installed ones it doesn't list kept after it, in their current order.
  */
-function arrange(wanted: unknown, current: Installed[]): Installed[] {
+function arrange(wanted: DictPref[], current: Installed[]): Installed[] {
   const byId = new Map(current.map(d => [d.id, d]));
   const out: Installed[] = [];
-  for (const p of Array.isArray(wanted) ? (wanted as unknown[]) : []) {
-    const id = (p as { id?: unknown } | null)?.id;
-    const d = typeof id === 'string' ? byId.get(id) : undefined;
+  for (const p of wanted) {
+    const d = byId.get(p.id);
     if (!d || out.includes(d)) continue;
-    d.enabled = (p as { enabled?: unknown }).enabled !== false;
+    d.enabled = p.enabled;
     out.push(d);
   }
   for (const d of current) if (!out.includes(d)) out.push(d);

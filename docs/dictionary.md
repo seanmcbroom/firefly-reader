@@ -155,9 +155,10 @@ different `seq` stay apart, each with its own forms table. The page's popup list
 ## Memory
 
 Only the `index.json` map stays in memory (plus `meta.json` and `pitch.json`); entries are read from `entries.jsonl` by
-offset at each lookup. Measured (server working set, idle, on a Ryzen 5 1600): about 70 MB with no dictionary, about 160 MB
-with Jitendex (333 MB at the peak while its index loads), about 270 MB with five dictionaries (565 MB peak). A lower-memory
-on-disk index is on the plan.
+offset at each lookup. The index is kept as the object `JSON.parse` makes of `index.json` (read with `Object.hasOwn`), not
+copied into a `Map`: that copy held a second full index at the peak. Measured (process memory over a bare Node, after GC):
+Jitendex adds about 90 MB idle and 160 MB at the peak while it loads (with the `Map`: about 165 and 275 MB), and loads in
+about 1.4 s rather than 3.4 s with four dictionaries. A lower-memory on-disk index is on the plan.
 
 ## Testing
 

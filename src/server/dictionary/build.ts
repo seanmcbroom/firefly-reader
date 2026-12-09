@@ -167,7 +167,7 @@ export interface BuildResult {
   title: string;
   count: number;
   /** Pitch accent rows (a pitch dictionary has these and no entries). */
-  pitchCount?: number;
+  pitchCount: number;
   revision?: string;
   attribution?: string;
   indexUrl?: string;
@@ -176,7 +176,7 @@ export interface BuildResult {
   tags: TagTable;
 }
 
-const str = (v: unknown): string | undefined =>
+const trimmed = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() ? v.trim() : undefined;
 
 /** The pitch accent rows of a zip's term_meta banks: [term, "pitch", { reading, pitches: [{ position }] }]. */
@@ -227,14 +227,15 @@ function buildCache(
     /* keep the file name as the title */
   }
   const result: BuildResult = {
-    title: str(info.title) ?? zipStem(zipFile),
+    title: trimmed(info.title) ?? zipStem(zipFile),
     count: 0,
+    pitchCount: 0,
     badges: Object.create(null) as Record<string, BadgeInfo>,
     tags: Object.create(null) as TagTable,
   };
   for (const [key, value] of [
-    ['revision', str(info.revision)],
-    ['attribution', str(info.attribution)],
+    ['revision', trimmed(info.revision)],
+    ['attribution', trimmed(info.attribution)],
   ] as const) {
     if (value) result[key] = value;
   }
@@ -248,7 +249,7 @@ function buildCache(
     if (typeof tag === 'string' && tag)
       result.badges[tag] = {
         cat: String(cat ?? ''),
-        ...(str(notes) ? { notes: String(notes) } : {}),
+        ...(trimmed(notes) ? { notes: String(notes) } : {}),
       };
   }
 
