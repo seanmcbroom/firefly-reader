@@ -49,8 +49,6 @@ export const ankiRoutes: Routes = {
     if (b.model !== undefined) next.model = str('model', b.model);
     if (b.allowDuplicates !== undefined)
       next.allowDuplicates = bool('allowDuplicates', b.allowDuplicates);
-    if (b.compactGlossaries !== undefined)
-      next.compactGlossaries = bool('compactGlossaries', b.compactGlossaries);
     if (b.tags !== undefined)
       next.tags = strList('tags', b.tags)
         .map(t => t.trim())

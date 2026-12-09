@@ -35,7 +35,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"lookup", id, q, exact:true, reading}` | a cross-reference was clicked | `lookupResult` |
 | `{type:"seen", term, reading, gloss}` | a popup stayed up 700 ms | counts the lookup (`lookup` event to the page) |
 | `{type:"ankiCheck", id, items:[{term, reading}]}` | a popup opened with **+** buttons | `ankiChecked` |
-| `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` | `ankiResult` with the new `noteId` |
+| `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` (the whole entry as the popup has it) | `ankiResult` with the new `noteId` |
 | `{type:"ankiOpen", id, term, reading, noteId}` | the arrow clicked: show the card in Anki's browser (`noteId`: the note added from this popup, 0 when none) | `ankiResult` |
 | `{type:"log", msg}` | a line for the server's log | logged as `[overlay]` |
 
@@ -174,7 +174,7 @@ checks and `delegate` lambdas where the code already does.
 | `TextLayer.cs` | the hover layer and `Box` |
 | `PopupStack.cs` | the popups, level 0 at the bottom; click-off; keeps each just under the one above |
 | `PopupWindow.cs` | popup layout, entries, toasts, the Anki button, scrolling ([popups.md](popups.md)) |
-| `PopupWindow.Senses.cs` | Jitendex's structure (mirrors `src/web/text/entry.ts`) |
+| `PopupWindow.Senses.cs` | Jitendex's structure (mirrors `src/shared/entry.ts`) |
 | `PopupWindow.Pitch.cs` | furigana and the pitch line (mirrors `pitch.ts`) |
 | `PopupWindow.Select.cs` | text selection and copying, nested-lookup scanning |
 | `LayeredForm.cs` | base of the per-pixel-alpha windows: never takes focus, `Present`, `Below`, capture exclusion |

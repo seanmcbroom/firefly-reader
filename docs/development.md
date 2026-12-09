@@ -95,8 +95,9 @@ The unit tests use `fakeAnki` (`tests/helpers/fake-anki.ts`). For a running serv
 `modelFieldNames`, `canAddNotes`, `storeMediaFile`, `addNote`, `findNotes` (with enough of `nid:`, `"dupe:…"` and `deck:` to
 open a card), `guiBrowse`, `notesInfo`, `updateNoteFields`, logging every request as a JSON line. Point the scratch
 `config.json` `anki.url` at it, add and open cards (from the page, or the helper's `anki` and `ankiOpen` messages), run a
-backfill preview and run, and diff the logged requests ([anki.md](anki.md)). Whether Anki's browser really comes to the front
-needs a real Anki.
+backfill preview and run, and diff the logged requests ([anki.md](anki.md)). Whether Anki's browser really comes to the front,
+and how a card looks in Anki, need a real Anki (an approximation: put a logged `{glossary}` field in a page, in a
+`<div class="card">` and in one with `nightMode` too, and screenshot it).
 
 ## The overlay helper
 

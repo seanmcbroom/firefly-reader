@@ -4,9 +4,9 @@ import {
   type LookupsResponse,
   type ServerEvent,
 } from '../../shared/api.ts';
+import { rubyTerm } from '../../shared/entry.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { $, api, closestTo, flashError } from '../lib/util.ts';
-import { rubyTerm } from '../text/entry.ts';
 
 type Sort = 'recent' | 'most';
 

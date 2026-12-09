@@ -9,8 +9,10 @@ import type { OriginalRow } from '../../../src/server/dictionary/original.ts';
 import type { TermRow } from '../../../src/server/dictionary/yomitan.ts';
 import {
   DEFAULT_ANKI,
+  DEFAULT_DICT_SETTINGS,
   type AnkiConfig,
   type DictEntry,
+  type DictSettings,
   type LookupResponse,
 } from '../../../src/shared/api.ts';
 import { fakeAnki, type Handlers } from '../../helpers/fake-anki.ts';
@@ -43,9 +45,11 @@ async function setup(
   handlers: Handlers,
   anki: Partial<AnkiConfig> = {},
   dict = stubDict(),
+  more: { dictionary?: Partial<DictSettings> } = {},
 ) {
   const fake = await fakeAnki(t, handlers);
   const config = {
+    dictionary: { ...DEFAULT_DICT_SETTINGS, ...more.dictionary },
     anki: {
       ...DEFAULT_ANKI,
       url: fake.url,
@@ -118,7 +122,7 @@ describe('Anki.add', () => {
         fields: {
           Word: '{expression}',
           Reading: '{furigana-plain}',
-          Meaning: '{glossary}',
+          Meaning: '{glossary-yomitan}',
           Sentence: '{sentence}',
           Other: '{dictionary} {nope}',
         },
@@ -171,7 +175,7 @@ describe('Anki.add', () => {
     assert.equal(stored?.data, 'aGVsbG8=');
   });
 
-  it("uses the dictionary's own rows for {glossary} and stores their pictures", async t => {
+  it("uses the dictionary's own rows for {glossary-yomitan} and stores their pictures", async t => {
     const row: OriginalRow = {
       id: 'alpha.zip',
       dict: 'Alpha',
@@ -192,7 +196,7 @@ describe('Anki.add', () => {
     const { fake, anki } = await setup(
       t,
       { addNote: () => 1, storeMediaFile: () => null },
-      { fields: { Meaning: '{glossary-brief}' } },
+      { fields: { Meaning: '{glossary-yomitan}' } },
       stubDict([row]),
     );
     await anki.add({ entry: EAT });
@@ -205,7 +209,10 @@ describe('Anki.add', () => {
     const note = fake.calls('addNote')[0]?.note as {
       fields: Record<string, string>;
     };
-    assert.match(note.fields.Meaning ?? '', /data-dictionary="Alpha"><a /);
+    assert.match(
+      note.fields.Meaning ?? '',
+      /data-dictionary="Alpha"><i>\(Alpha\)<\/i> <a /,
+    );
   });
 
   it("passes AnkiConnect's error on", async t => {

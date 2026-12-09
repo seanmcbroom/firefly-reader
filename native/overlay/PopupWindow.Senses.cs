@@ -1,4 +1,4 @@
-// The lookup popup, part 2: Jitendex's structured entries, drawn like the page draws them (src/web/text/entry.ts): sense groups
+// The lookup popup, part 2: Jitendex's structured entries, drawn like the page draws them (src/shared/entry.ts): sense groups
 // with their chips, numbered senses with their own chips, boxes for explanations, notes, origin, cross-references (clickable)
 // and example sentences, the forms table, and the headword's tags. Keep the two in step. Not drawn here: furigana on example
 // sentences and pictures (GDI+ cannot decode Jitendex's AVIF).

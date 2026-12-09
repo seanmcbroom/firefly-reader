@@ -17,9 +17,9 @@ import {
   type LookupResponse,
   type PopupWidth,
 } from '../../shared/api.ts';
+import { entryHtml } from '../../shared/entry.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { api } from '../lib/util.ts';
-import { entryHtml } from './entry.ts';
 import { blockChars } from './jp-block.ts';
 
 /** A character a lookup can start at: kana, kanji, halfwidth katakana, 々 and 〆. */
@@ -517,17 +517,9 @@ export class DictionaryPopup {
     const { entry, err } = found;
     const ctx = layer.view.context;
     setButton(btn, 'busy');
+    // The whole entry as the popup has it: the card's glossary is drawn the same way.
     const card: AnkiCardRequest = {
-      entry: {
-        term: entry.term,
-        reading: entry.reading,
-        glosses: entry.glosses,
-        dict: entry.dict,
-        ...(entry.reasons ? { reasons: entry.reasons } : {}),
-        // Where its rows are in the dictionary (the card shows them as Yomitan would) and its spellings ({kanji}).
-        ...(entry.src ? { src: entry.src } : {}),
-        ...(entry.forms ? { forms: entry.forms } : {}),
-      },
+      entry,
       ...(ctx
         ? { sentence: ctx.sentence, start: ctx.start, len: ctx.len }
         : {}),

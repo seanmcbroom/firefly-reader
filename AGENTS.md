@@ -45,10 +45,12 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
   history in docs/dictionary.md.
 - **C# 5 only** in `native/` (Windows' .NET Framework `csc.exe`): no string interpolation, `?.` or expression-bodied members.
   The helper uses no low-level hooks; it polls only while a key is held.
-- **Both popups stay in step**: `entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔ `PopupWindow.Pitch.cs`, CSS tokens ↔
-  `Theme.cs`. The helper's protocol is documented once, in docs/desktop-mode.md (`Program.cs` points there).
-- **Colours and radii are tokens**, never hard-coded. The dark set exists twice in `style.css` (explicit and Auto); keep both
-  and `Theme.cs` identical, and re-run a contrast audit (AA text, 3:1 borders) after touching colours.
+- **Both popups stay in step**: `src/shared/entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔ `PopupWindow.Pitch.cs`, CSS
+  tokens ↔ `Theme.cs`. Anki cards draw `{glossary}` with the same `entry.ts`, styled by `static/card.css`. The helper's
+  protocol is documented once, in docs/desktop-mode.md (`Program.cs` points there).
+- **Colours and radii are tokens**, never hard-coded. The dark set exists twice in `style.css` (explicit and Auto); keep both,
+  `Theme.cs` and `static/card.css` (Light and Dark, for Anki cards) identical, and re-run a contrast audit (AA text, 3:1
+  borders) after touching colours.
 - The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` and
   `/mark.svg?v=N` in `index.html`, and never put `--` inside an SVG comment. Rerun `scripts/make-popup-fonts.py` if the
   Noto woff2 changes.

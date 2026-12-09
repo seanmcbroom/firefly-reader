@@ -260,9 +260,10 @@ export const POPUP_WIDTHS = ['narrow', 'normal', 'wide'] as const;
 export type PopupWidth = (typeof POPUP_WIDTHS)[number];
 
 /**
- * The dictionary popups (page and desktop). `examples` and `forms`: what they show of a structured (Jitendex) entry besides
- * its senses; off parts are left out of lookups. `textSize`: a percentage the whole popup is scaled by. `maxHeight`: the
- * percentage of the screen (or window) it may take before it scrolls. `entries`: how many words a lookup lists at most.
+ * The dictionary popups (page and desktop), and Anki cards' {glossary}, which is drawn like them. `examples` and `forms`: what
+ * they show of a structured (Jitendex) entry besides its senses; off parts are left out of lookups. `textSize`: a percentage
+ * the whole popup is scaled by. `maxHeight`: the percentage of the screen (or window) it may take before it scrolls.
+ * `entries`: how many words a lookup lists at most.
  */
 export interface DictSettings {
   examples: boolean;
@@ -489,8 +490,6 @@ export interface AnkiConfig {
   fields: Record<string, string>;
   tags: string[];
   allowDuplicates: boolean;
-  /** A dictionary row with several glosses on one line, separated by " | " (Yomitan's Compact glossaries). */
-  compactGlossaries: boolean;
 }
 
 export const DEFAULT_ANKI: AnkiConfig = {
@@ -500,7 +499,6 @@ export const DEFAULT_ANKI: AnkiConfig = {
   fields: {},
   tags: ['firefly'],
   allowDuplicates: false,
-  compactGlossaries: false,
 };
 
 /** An add button is only shown once a deck, a note type and at least one field template are set. */

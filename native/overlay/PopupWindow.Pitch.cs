@@ -1,5 +1,5 @@
 // The headword's furigana (a reading over each kanji run) and its pitch accent line. The page popup draws the same
-// (src/web/text/entry.ts, pitch.ts); keep the two in step.
+// (src/shared/entry.ts, pitch.ts); keep the two in step.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

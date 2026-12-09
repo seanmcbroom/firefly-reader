@@ -55,7 +55,6 @@ export class AnkiSection {
   readonly #fields = $('#anki-fields');
   readonly #tags = $<HTMLInputElement>('#anki-tags');
   readonly #dupes = $<HTMLInputElement>('#anki-dupes');
-  readonly #compact = $<HTMLInputElement>('#anki-compact');
   readonly #backfillButton = $<HTMLButtonElement>('#anki-backfill');
   readonly #backfillBox = $('#anki-backfill-box');
   readonly #backfillText = $('#anki-backfill-text');
@@ -99,7 +98,6 @@ export class AnkiSection {
       fill(this.#model, status.models, saved.model, 'Choose a note type');
       this.#tags.value = saved.tags.join(', ');
       this.#dupes.checked = saved.allowDuplicates;
-      this.#compact.checked = saved.compactGlossaries;
       if (this.#model.value && status.connected)
         await this.#loadFields(this.#model.value, false);
       else this.#fields.replaceChildren();
@@ -181,7 +179,6 @@ export class AnkiSection {
         .map(t => t.trim())
         .filter(Boolean),
       allowDuplicates: this.#dupes.checked,
-      compactGlossaries: this.#compact.checked,
     };
     try {
       const out = await api<AnkiSettingsResponse>('/api/anki/settings', {
@@ -216,7 +213,8 @@ export class AnkiSection {
           (skipped
             ? `; ${skipped} are left alone (${p.notFound} not in your dictionaries, ${p.readingMismatch} with another reading, ${p.unreadable} with no expression).`
             : '.') +
-          `<br><span class="warn">This replaces what is in the glossary fields of those notes, including anything you edited there. ` +
+          `<br><span class="warn">This replaces what is in the glossary fields of those notes, including anything you edited there, ` +
+          `with {glossary} as the popup looks now. ` +
           `Close Anki's card browser and make a backup first (File > Export, or copy the collection).</span>`;
         this.#backfillGo.hidden = p.matched === 0;
         this.#backfillGo.textContent = `Replace ${p.matched} glossaries`;

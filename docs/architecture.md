@@ -78,9 +78,9 @@ Holding the key over a popup instead looks up the Japanese inside it, in a neste
 ### Adding a card to Anki
 
 The **+** on an entry sends the entry, the sentence it was read in and a screenshot (`POST /api/anki/add`, or the helper's
-`{type:"anki"}`). The server fills the note's field templates (`{expression}`, `{glossary}`, `{sentence}`…), stores the
-pictures through AnkiConnect, then adds the note ([anki.md](anki.md)). The **+** then becomes an arrow that shows the card in
-Anki's browser (`POST /api/anki/open`, the helper's `{type:"ankiOpen"}`).
+`{type:"anki"}`). The server fills the note's field templates (`{expression}`, `{glossary}` drawn as the popup draws it,
+`{sentence}`…), stores the pictures through AnkiConnect, then adds the note ([anki.md](anki.md)). The **+** then becomes an
+arrow that shows the card in Anki's browser (`POST /api/anki/open`, the helper's `{type:"ankiOpen"}`).
 
 ### Adding a dictionary
 
@@ -102,18 +102,19 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   ocr/               the engines (windows.ts, meiki.ts), OcrManager, images, routes
   dictionary/        zip reader, Yomitan format, cache build, lookup, deinflection, Jitendex parsing, merging, routes
   lookups/           the lookup history and its routes
-  anki/              AnkiConnect client, the Yomitan glossary, routes
+  anki/              AnkiConnect client, the popup-look and Yomitan glossaries, routes
   overlay/           the overlay helper: compiling, running, its messages, routes
-src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts
+src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts,
+                   entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards)
 src/web/           the page, compiled by tsc into dist/
   main.ts            builds and wires everything
   app/               page-level controllers: reader, sources, status bar, tabs, theme, window buttons, hotkeys
   capture/           the video, the text region, auto-read, the hoverable text over the video
-  text/              hoverable Japanese (jp-block), the popup, an entry's HTML, pitch accent
+  text/              hoverable Japanese (jp-block), the popup
   panes/             the Lines and Lookups tabs
   panels/            the sheets: dictionaries, hotkeys, credits, settings/ (one module per section)
   lib/               util (requests, chips, storage), tooltips
-static/            index.html, style.css, fonts, the icon
+static/            index.html, style.css, card.css (Anki cards' glossary), fonts, the icon
 native/overlay/    the Desktop mode helper (C# 5)
 native/launcher/   the tray launcher and app window (C# 5), the WebView2 SDK DLLs
 native/ocr.ps1     the Windows OCR worker (PowerShell 5.1)

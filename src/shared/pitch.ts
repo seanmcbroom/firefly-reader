@@ -1,7 +1,7 @@
 // Pitch accent: the reading split into morae, drawn with a red line over the high ones and a tick where the pitch drops (a flat
 // word has no tick). The native popup (PopupWindow.Pitch.cs) draws the same; keep the two in step.
-import type { DictPitch } from '../../shared/api.ts';
-import { escapeHtml } from '../../shared/html.ts';
+import type { DictPitch } from './api.ts';
+import { escapeHtml } from './html.ts';
 
 /** Kana that join the mora before them (ゃゅょ, small vowels) instead of counting as their own. */
 const SMALL = /[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/;

@@ -250,18 +250,8 @@ static partial class Program
         var lv = L(level);
         var v = lv.View;
         if (i < 0 || i >= v.Entries.Count) return;
-        var e = v.Entries[i];
-        var entry = new Dictionary<string, object>
-        {
-            { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") }, { "dict", Dict.Str(e, "dict") },
-            { "glosses", Dict.Arr(e, "glosses") ?? new object[0] },
-        };
-        object o;
-        if (e.TryGetValue("reasons", out o)) entry["reasons"] = o;
-        if (e.TryGetValue("sections", out o)) entry["sections"] = o; // merged dictionaries: the card keeps them apart
-        if (e.TryGetValue("src", out o)) entry["src"] = o; // where its rows are in the dictionaries: the card shows them as Yomitan does
-        if (e.TryGetValue("forms", out o)) entry["forms"] = o; // its spellings, for {kanji}
-        var card = new Dictionary<string, object> { { "entry", entry } };
+        // The whole entry as the popup has it (its senses, sections, forms, where its rows are): the card is drawn the same way.
+        var card = new Dictionary<string, object> { { "entry", v.Entries[i] } };
         if (v.Sentence.Length > 0) { card["sentence"] = v.Sentence; card["start"] = v.Start; card["len"] = v.Len; }
         if (lastShot != null && v.Shot) card["image"] = JpegBase64(lastShot, 1280, 82);
         popups.At(level).SetAddState(i, PopupWindow.Adding, null);

@@ -71,7 +71,7 @@
   --toast-bg: #1c1e21;
   --toast-fg: #ffffff;
   --shadow: 3px 3px 0 rgba(28, 30, 33, .14);
-  /* the rules and labels of a Jitendex sense's boxes (src/web/text/entry.ts; Palette.Box* in Theme.cs). Cocoa and Hanami
+  /* the rules and labels of a Jitendex sense's boxes (src/shared/entry.ts; Palette.Box* in Theme.cs). Cocoa and Hanami
      share these; only Dark has its own. */
   --box-info: #3f6a2b; /* Explanation, Literally */
   --box-note: #86560a; /* Note */

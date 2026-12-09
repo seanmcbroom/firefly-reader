@@ -45,9 +45,8 @@ describe('yomitanGlossary', () => {
     );
   });
 
-  it('writes several glosses as a list, or one line when compact', () => {
+  it('writes several glosses as a list', () => {
     assert.match(render([row(['a', 'b'])]), /<ul><li>a<\/li><li>b<\/li><\/ul>/);
-    assert.match(render([row(['a', 'b'])], { compact: true }), /a \| b/);
   });
 
   it('leaves the label out when brief', () => {

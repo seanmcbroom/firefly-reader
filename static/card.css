@@ -1,0 +1,104 @@
+/* An Anki card's {glossary}, {glossary-brief} and {glossary-first}: the page popup's entry styles (static/style.css, the
+   .popup rules) for the parts a card shows, under .firefly-entry. src/server/anki inlines this file into each card (Anki keeps
+   no stylesheet of ours). Colours are the Light theme's tokens, and Anki's night mode gets the Dark theme's: keep both sets
+   the same as style.css's. No pictures and no "?" tips on a card. */
+.firefly-entry {
+  --r: 2px;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --read: "Noto Serif JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  --tag-pos: #565656;
+  --tag-misc: #a52a2a;
+  --tag-field: #800080;
+  --tag-dialect: #008000;
+  --tag-kana: #dc143c;
+  --tag-old: #2c4fa8;
+  --on-tag: #fff;
+  --tag-wasei: #f0a020;
+  --on-tag-wasei: #1c1c1c;
+  --page: #ffffff;
+  --ink: #1c1e21;
+  --ink-2: #43474d;
+  --muted: #5b6068;
+  --line: #1c1e21;
+  --hair: #dcdfe4;
+  --red: #b3261e;
+  --hl-soft: rgba(251, 215, 91, .55);
+  --box-info: #3f6a2b;
+  --box-note: #86560a;
+  --box-origin: #7a3a78;
+  --box-see: #3f5794;
+  --box-antonym: #8a4420;
+  text-align: left; font-size: 15px; color: var(--ink-2);
+}
+.nightMode .firefly-entry, .night_mode .firefly-entry {
+  --page: #171514;
+  --ink: #ece6dd;
+  --ink-2: #c8c0b4;
+  --muted: #968d82;
+  --line: #6b645c;
+  --hair: #2a2623;
+  --red: #e0806f;
+  --hl-soft: rgba(214, 196, 143, .28);
+  --box-info: #9bc27a;
+  --box-note: #d9b25a;
+  --box-origin: #c99bd0;
+  --box-see: #8fa6e0;
+  --box-antonym: #e0a39a;
+}
+.firefly-entry .dict { margin: 8px 0 0; font: 11px/1.4 var(--ui); color: var(--muted); }
+.firefly-entry .dict:first-child { margin-top: 0; }
+.firefly-entry ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-family: var(--read); line-height: 1.55; }
+.firefly-entry .sense { display: grid; grid-template-columns: 22px 1fr; margin-top: 3px; }
+.firefly-entry .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 3px; }
+.firefly-entry .sense .tags { grid-column: 1 / -1; }
+.firefly-entry .group { margin-top: 7px; }
+.firefly-entry .group:first-child { margin-top: 2px; }
+.firefly-entry .only { font: 500 12.5px/1.3 var(--read); color: var(--red); }
+.firefly-entry .sense .n { color: var(--muted); }
+.firefly-entry .sense .body { min-width: 0; }
+.firefly-entry .sense .gloss { white-space: pre-wrap; }
+.firefly-entry .blk { margin: 5px 0 2px; border: 1px solid var(--hair); border-left: 2px solid var(--box-info); }
+.firefly-entry .blk > summary { cursor: pointer; padding: 3px 8px; font: 500 12.5px/1.5 var(--ui); color: var(--box-info); }
+.firefly-entry .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.firefly-entry .blk-body p { margin: 3px 0; white-space: pre-wrap; }
+.firefly-entry .gloss .tag { margin-right: 6px; vertical-align: 1px; }
+.firefly-entry .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.firefly-entry .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box); }
+.firefly-entry .x-note { --box: var(--box-note); }
+.firefly-entry .x-origin { --box: var(--box-origin); }
+.firefly-entry .x-see { --box: var(--box-see); }
+.firefly-entry .x-antonym { --box: var(--box-antonym); }
+.firefly-entry .ref { font: 600 15px/1.3 var(--read); color: var(--box); }
+.firefly-entry .ref rt { font: 500 9.5px/1.2 var(--read); }
+.firefly-entry .xg { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.firefly-entry .tag.k-wasei { margin-left: 6px; background: var(--tag-wasei); color: var(--on-tag-wasei); }
+.firefly-entry .x-example { --box: var(--line); }
+.firefly-entry .ex-ja { font: 500 15px/1.9 var(--read); color: var(--ink); }
+.firefly-entry .ex-ja rt { font: 500 9.5px/1.2 var(--read); color: var(--muted); }
+.firefly-entry .kw { background: linear-gradient(transparent 60%, var(--hl-soft) 60%); }
+.firefly-entry .ex-en { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.firefly-entry a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.firefly-entry .ex-en a { margin-left: 4px; font-size: 10.5px; }
+.firefly-entry .forms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--hair); }
+.firefly-entry .flist { font: 500 14px/1.5 var(--read); color: var(--ink-2); }
+.firefly-entry .flist .sep { color: var(--muted); }
+.firefly-entry .fwrap { flex: 1 1 100%; overflow-x: auto; }
+.firefly-entry .ftable { border-collapse: collapse; font-family: var(--read); }
+.firefly-entry .ftable :is(th, td) { padding: 2px 7px; border: 1px solid var(--hair); text-align: center; font-weight: 500; }
+.firefly-entry .ftable tr:first-child th { font-size: 15px; color: var(--ink); }
+.firefly-entry .ftable .fr { text-align: left; font-size: 13px; color: var(--ink-2); }
+.firefly-entry .ftable .fs { font: 11px/1.4 var(--read); color: var(--muted); }
+.firefly-entry .fm { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r); font: 700 11px/1 var(--read); color: var(--on-tag); vertical-align: middle; }
+.firefly-entry .fm.m-pri { background: var(--tag-dialect); }
+.firefly-entry .fm.m-irr { background: var(--tag-kana); }
+.firefly-entry .fm.m-rare { background: var(--tag-field); }
+.firefly-entry .fm.m-out, .firefly-entry .fm.m-old { background: var(--tag-old); }
+.firefly-entry .fm.m-valid { background: var(--ink); color: var(--page); }
+.firefly-entry .tag {
+  padding: 0 5px; border-radius: var(--r);
+  font-family: var(--ui); font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--on-tag); background: var(--tag-pos);
+}
+.firefly-entry .tag.k-misc { background: var(--tag-misc); }
+.firefly-entry .tag.k-field { background: var(--tag-field); }
+.firefly-entry .tag.k-dialect { background: var(--tag-dialect); }
+.firefly-entry .tag.k-kana { background: var(--tag-kana); }

@@ -22,7 +22,7 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 | `readHeight` | `120` | `POST /api/overlay/settings` | the helper: on the desktop (never in a game), the height of the strip read through the cursor, and with vertical text on the width of a column read too (0 = the whole screen; at most 2000) |
 | `desktopKey` | `"off"` | `POST /api/overlay/settings` | the helper: `off`, `shift`, `ctrl` |
 | `desktopKeyIgnore` | `[]` | `POST /api/overlay/settings` | the helper: programs (lower case, `.exe`) where the desktop key does nothing |
-| `dictionary` | see below | `POST /api/dicts/settings` | lookups (`popupEntries`), both popups |
+| `dictionary` | see below | `POST /api/dicts/settings` | lookups (`popupEntries`), both popups, Anki's `{glossary}` |
 | `dicts` | `[]` | `POST /api/dicts/order` (and adding or removing one) | `Dictionary`: order and on/off |
 | `anki` | see below | `POST /api/anki/settings` | `Anki`; the page and the helper show **+** once it is configured |
 
@@ -53,7 +53,8 @@ config is loaded.
 | `entries` | `10` | 1–10 | words listed at most |
 
 Parts that are off are left out of the lookup answer (`trimForDisplay`), and a change sends a `dict-settings` event so the
-page drops its cached lookups.
+page drops its cached lookups. Anki's `{glossary}` follows the same settings
+([anki.md](anki.md#the-popups-glossary-popupglossary)).
 
 ### `dicts`
 
@@ -69,7 +70,6 @@ dictionary that is off isn't loaded at all.
 | `fields` | `{}` | note field → template (`"{expression}"`, `"{glossary}"`…; [anki.md](anki.md)) |
 | `tags` | `["firefly"]` | tags on every card; the backfill only touches notes with all of them |
 | `allowDuplicates` | `false` | add a word that is already in the deck |
-| `compactGlossaries` | `false` | `{glossary…}`: a row's several glosses on one line, separated by ` \| ` ([anki.md](anki.md#the-yomitan-glossary-glossaryts)) |
 
 Anki counts as configured (`ankiConfigured`) once a deck, a note type and at least one field template are set.
 

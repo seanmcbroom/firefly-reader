@@ -1,8 +1,8 @@
 # Anki cards
 
 `src/server/anki/`. Firefly adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
-add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, so cards
-made by either look alike. Nothing runs until a popup opens (the duplicate check) or its Anki button is clicked; every call to
+add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, with the
+same field markers. Nothing runs until a popup opens (the duplicate check) or its Anki button is clicked; every call to
 AnkiConnect times out after 8 s.
 
 ## Settings (`config.json` `anki`)
@@ -17,17 +17,17 @@ set; only then do the popups show **+** (the page learns it from `/api/status` a
 
 1. A popup opens: it asks which of its words can be added (`POST /api/anki/check`, the helper's `ankiCheck` →
    AnkiConnect `canAddNotes` with the deck as duplicate scope). Words already in the deck show the open arrow (below).
-2. **+** sends `AnkiCardRequest`: the entry, the sentence it was read in with where the word is (`start`, `len`), and a
-   screenshot (base64 JPEG):
+2. **+** sends `AnkiCardRequest`: the entry as the popup has it (senses, sections, forms, where its rows are), the
+   sentence it was read in with where the word is (`start`, `len`), and a screenshot (base64 JPEG):
    - Page: the sentence is the text around the word in its block, cut after the nearest 。！？!? before it and at the first
      one after (stacked OCR lines count as one block). The screenshot is the frame that was read, only for a word on the
      text over the video (not for older lines in the Lines pane).
    - Helper: the same cut over the OCR'd text (`Sentence.Cut`); the screenshot is the screen captured when the key was
      pressed.
    - From a nested popup: the popup's text around the word, and no screenshot. From a cross-reference: neither.
-3. `Anki.add` fills each field's template, stores the pictures first (`storeMediaFile`: the glossary's, and the screenshot
-   only if a field uses `{screenshot}`), then `addNote`. Errors answer 502 with AnkiConnect's message. The answer is the
-   new note's id (`AnkiAddResponse`, the helper's `ankiResult`), and the **+** becomes the open arrow.
+3. `Anki.add` fills each field's template, stores the pictures first (`storeMediaFile`: `{glossary-yomitan}`'s, and the
+   screenshot only if a field uses `{screenshot}`), then `addNote`. Errors answer 502 with AnkiConnect's message. The
+   answer is the new note's id (`AnkiAddResponse`, the helper's `ankiResult`), and the **+** becomes the open arrow.
 
 ## Opening a card
 
@@ -49,8 +49,8 @@ Windows lets only the program in front bring another window forward, so the clic
 ## Templates and tokens
 
 A template is text with `{tokens}`, Yomitan's names. **A token is worked out only if a template uses it** (`renderTemplate`
-caches each), so `canAdd` and a card without `{glossary}` never read a zip. An unknown token is left as typed, so a typo
-shows on the card.
+caches each), so `canAdd` and a card without `{glossary-yomitan}` never read a zip. An unknown token is left as typed, so a
+typo shows on the card.
 
 | Token | Value |
 | --- | --- |
@@ -59,9 +59,10 @@ shows on the card.
 | `{furigana}` | the headword with `<ruby>` over each kanji run (`src/shared/furigana.ts`) |
 | `{furigana-plain}` | Anki's plain furigana: `食[た]べる`, `お 勧[すす]め` |
 | `{kanji}` | the kanji spelling (the headword, or the first kanji spelling in its forms) |
-| `{glossary}` | the dictionary's own formatting, as Yomitan writes it (below) |
-| `{glossary-brief}` | the same without the "(tags, dictionary)" line before each row |
-| `{glossary-first}` | only the first dictionary's rows |
+| `{glossary}` | the entry as the popup draws it, following its settings (below) |
+| `{glossary-brief}` | the same without the dictionary's name |
+| `{glossary-first}` | only the first dictionary's part (of an entry merged from several) |
+| `{glossary-yomitan}` | the dictionary's own formatting, as Yomitan writes it (below) |
 | `{sentence}` | the sentence with the word in `<b>` |
 | `{sentence-plain}` | the sentence without markup |
 | `{screenshot}` | `<img>` of the screenshot (`firefly_<random>.jpg` in Anki's media) |
@@ -69,9 +70,23 @@ shows on the card.
 
 Everything is HTML-escaped.
 
+## The popup's glossary (`popupGlossary`)
+
+`{glossary}`, `{glossary-brief}` and `{glossary-first}` draw the card's entry with the page popup's renderer
+(`src/shared/entry.ts`, `card: true`), so a card looks like the popup:
+
+- It follows Settings > Dictionary popup (`config.dictionary`): example sentences and forms only when the popup shows them
+  (`trimForDisplay`, applied again to the entry the card was sent). Like the popup, a sense's glosses are joined with `; `
+  and each sense starts its own numbered line.
+- Each dictionary's part under its name (`<div class="dict">`), not for `-brief`.
+- For a card, cross-references are plain words (no buttons) and pictures are left out (their URLs are Firefly's).
+- Wrapped in `<div class="firefly-entry">` with `static/card.css` inlined as a `<style>` (read once, comments dropped):
+  the popup's entry rules with the Light theme's colours, and the Dark theme's under Anki's `.nightMode`.
+- Nothing to show (no glosses, senses or blocks): empty, so the backfill skips the note.
+
 ## The Yomitan glossary (`glossary.ts`)
 
-`{glossary}` re-renders the entry's **original rows** from the dictionary zip, not the popup's version:
+`{glossary-yomitan}` re-renders the entry's **original rows** from the dictionary zip, not the popup's version:
 
 - The cache keeps only where each row is (`k`: bank and row number; `DictEntry.src` carries them as opaque refs).
   `Dictionary.originals(refs, term)` (`original.ts`) opens the zip, inflates the one term bank, parses the one row.
@@ -84,9 +99,6 @@ Everything is HTML-escaped.
   already stored is reused rather than duplicated.
 - When the rows can't be read back (the zip was removed, an old ref), it falls back to the plain numbered glosses, tags in
   italics, wrapped the same way.
-- **Compact glossary** (Settings > Anki, `compactGlossaries`), Yomitan's Compact glossaries: a row with several glosses
-  puts them on one line separated by ` | ` instead of a `<ul>` (the fallback, its glosses instead of an `<ol>`). A row
-  that is one structured gloss (Jitendex, 研究社, 三省堂) is unchanged. Also used by the backfill.
 
 ## Glossary backfill
 
@@ -98,8 +110,8 @@ Settings > Anki can rebuild the glossary fields of cards made earlier (with an o
 - Notes are matched by the fields whose template is exactly `{expression}` and `{reading}`: the word must be in a loaded
   dictionary (`lookupExact`) with that reading. The preview counts notes, matched, not found, reading mismatch, unreadable,
   and says why nothing can run (no note type, no tag, no glossary field, no expression or reading field).
-- A run replaces **every** field whose template uses a `{glossary…}` token, and nothing else. A note whose new glossary would
-  be empty is **skipped, never blanked**.
+- A run replaces **every** field whose template uses a `{glossary…}` token, and nothing else: `{glossary}` comes out in the
+  popup's look with today's popup settings. A note whose new glossary would be empty is **skipped, never blanked**.
 - The page shows the counts and a data-loss warning before it starts. Progress arrives as `anki-backfill` events every 5
   notes and at the end. One run at a time (409).
 

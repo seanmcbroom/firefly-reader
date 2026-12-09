@@ -1,7 +1,8 @@
-// HTML for one dictionary entry in the hover popup. A Jitendex entry (with `senses`) is drawn the way Jitendex lays itself out:
-// group chips, numbered senses with their own chips, boxes for explanations, notes, origin, cross-references and example
-// sentences, pictures, the forms table, and a link to its JMdict page. Other dictionaries keep their plain numbered glosses.
-// The native popup (native/overlay/PopupWindow.Senses.cs) draws the same parts; keep the two in step.
+// HTML for one dictionary entry in the page's hover popup, and for an Anki card's {glossary} (server/anki), so a card looks like
+// the popup. A Jitendex entry (with `senses`) is drawn the way Jitendex lays itself out: group chips, numbered senses with their
+// own chips, boxes for explanations, notes, origin, cross-references and example sentences, pictures, the forms table, and a
+// link to its JMdict page. Other dictionaries keep their plain numbered glosses. The native popup
+// (native/overlay/PopupWindow.Senses.cs) draws the same parts; keep the two in step.
 import type {
   DictBadge,
   DictBlock,
@@ -9,14 +10,21 @@ import type {
   DictExample,
   DictForms,
   DictRef,
+  DictSection,
   DictSense,
   DictTag,
   FormMark,
   RubyRun,
-} from '../../shared/api.ts';
-import { escapeHtml, rubyHtml } from '../../shared/html.ts';
-import { parseTag, splitTags } from '../../shared/tags.ts';
+} from './api.ts';
+import { escapeHtml, rubyHtml } from './html.ts';
 import { pitchHtml } from './pitch.ts';
+import { parseTag, splitTags } from './tags.ts';
+
+/** How an entry is drawn. */
+export interface EntryOptions {
+  /** For an Anki card: cross-references as plain text rather than buttons, no pictures (their URLs are Firefly's). */
+  card?: boolean;
+}
 
 /** The inside of a <ruby>: the word, with its reading as furigana when it differs from the word. */
 export function rubyTerm(term: string, reading: string): string {
@@ -53,12 +61,13 @@ function rubyRuns(runs: RubyRun[]): string {
 const link = (href: string, label: string, title?: string): string =>
   `<a href="${escapeHtml(href)}" target="_blank" rel="noopener"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</a>`;
 
-/** A cross-reference: a button that opens its target in the popup. */
-function ref(r: DictRef): string {
+/** A cross-reference: a button that opens its target in the popup (on a card, just the word). */
+function ref(r: DictRef, card: boolean): string {
   const label = r.kind === 'antonym' ? 'Antonym' : 'See also';
-  const target =
-    `<button class="ref" data-term="${escapeHtml(r.term)}" data-reading="${escapeHtml(r.reading ?? '')}" title="Look up ${escapeHtml(r.term)}">` +
-    `<ruby>${rubyTerm(r.term, r.reading ?? '')}</ruby></button>`;
+  const word = `<ruby>${rubyTerm(r.term, r.reading ?? '')}</ruby>`;
+  const target = card
+    ? `<span class="ref">${word}</span>`
+    : `<button class="ref" data-term="${escapeHtml(r.term)}" data-reading="${escapeHtml(r.reading ?? '')}" title="Look up ${escapeHtml(r.term)}">${word}</button>`;
   return `<div class="x x-${r.kind}"><span class="xl">${label}</span>${target}${r.gloss ? `<span class="xg">${escapeHtml(r.gloss)}</span>` : ''}</div>`;
 }
 
@@ -70,7 +79,7 @@ function example(ex: DictExample): string {
 }
 
 /** Everything under a sense's glosses, in Jitendex's order. */
-function extras(s: DictSense): string {
+function extras(s: DictSense, card: boolean): string {
   const box = (kind: string, label: string, body: string): string =>
     `<div class="x x-${kind}"><span class="xl">${label}</span>${body}</div>`;
   return [
@@ -85,9 +94,9 @@ function extras(s: DictSense): string {
         `${escapeHtml(o.text)}${o.wasei ? '<span class="tag k-wasei" title="Loanword coined in Japan">wasei</span>' : ''}`,
       ),
     ),
-    ...(s.refs ?? []).map(ref),
+    ...(s.refs ?? []).map(r => ref(r, card)),
     ...(s.examples ?? []).map(example),
-    ...(s.images ?? []).map(
+    ...(card ? [] : (s.images ?? [])).map(
       im =>
         `<figure class="x-pic"><img src="${escapeHtml(im.src)}" width="${im.w}" height="${im.h}" alt="" loading="lazy">` +
         `<figcaption>${im.href ? link(im.href, im.credit) : escapeHtml(im.credit)}</figcaption></figure>`,
@@ -95,7 +104,7 @@ function extras(s: DictSense): string {
   ].join('');
 }
 
-function richSense(s: DictSense, n: number): string {
+function richSense(s: DictSense, n: number, card: boolean): string {
   const group =
     s.group?.length || s.only
       ? `<div class="tags">${(s.group ?? []).map(chip).join('')}${s.only ? `<span class="only" title="valid only for these forms and/or readings">〔${escapeHtml(s.only)}〕</span>` : ''}</div>`
@@ -103,7 +112,7 @@ function richSense(s: DictSense, n: number): string {
   const own = (s.tags ?? []).map(chip).join('');
   return (
     `${group ? `<li class="group">${group}</li>` : ''}<li class="sense"><span class="n">${senseNumber(n)}</span>` +
-    `<div class="body"><span class="gloss">${own}${escapeHtml(s.glosses.join('; '))}</span>${extras(s)}</div></li>`
+    `<div class="body"><span class="gloss">${own}${escapeHtml(s.glosses.join('; '))}</span>${extras(s, card)}</div></li>`
   );
 }
 
@@ -147,10 +156,14 @@ function badge(b: DictBadge): string {
 const block = (b: DictBlock): string =>
   `<details class="blk"><summary>${escapeHtml(b.summary)}</summary><div class="blk-body">${b.lines.map(l => `<p>${escapeHtml(l)}</p>`).join('')}</div></details>`;
 
-/** The senses, drop-downs and forms of an entry. (The page shows each dictionary's entry on its own: only the native popup merges them into sections.) */
-function body(part: DictEntry): string {
+/** The senses, drop-downs and forms of an entry, or of one dictionary's section of a merged entry. */
+export function entryBody(
+  part: DictEntry | DictSection,
+  opts: EntryOptions = {},
+): string {
+  const card = opts.card ?? false;
   const senses = part.senses
-    ? part.senses.map((s, i) => richSense(s, i + 1))
+    ? part.senses.map((s, i) => richSense(s, i + 1, card))
     : part.glosses.map((g, i) => plainSense(g, i + 1));
   const blocks = (part.blocks ?? []).map(block).join('');
   return `<ol class="senses">${senses.join('')}</ol>${blocks}${part.forms ? forms(part.forms) : ''}`;
@@ -185,6 +198,6 @@ export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
       ${headword(en)}${pitchHtml(en.reading || en.term, en.pitch)}
       ${meta ? `<div class="meta">${meta}</div>` : ''}
       <div class="anki-err" hidden></div>
-      ${body(en)}${jmdict}
+      ${entryBody(en)}${jmdict}
     </div>`;
 }

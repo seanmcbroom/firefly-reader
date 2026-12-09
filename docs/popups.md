@@ -2,8 +2,9 @@
 
 There are two popups with the same job and the same look:
 
-- **The page's popup** (`src/web/text/popup.ts`, `entry.ts`, `pitch.ts`, styled in `static/style.css`) over text in the
-  page: the Lines tab and the hoverable copy over the capture card's video.
+- **The page's popup** (`src/web/text/popup.ts`, `src/shared/entry.ts`, `pitch.ts`, styled in `static/style.css`) over
+  text in the page: the Lines tab and the hoverable copy over the capture card's video. Anki cards' `{glossary}` is drawn by
+  the same `entry.ts` ([anki.md](anki.md#the-popups-glossary-popupglossary)).
 - **The native popup** (`native/overlay/PopupWindow*.cs`, `PopupStack.cs`) in Desktop mode, drawn with GDI+ into a
   per-pixel-alpha window over any program.
 

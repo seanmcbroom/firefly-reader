@@ -1,8 +1,11 @@
 // AnkiConnect client (https://foosoft.net/projects/anki-connect/): adds a looked-up word to Anki, Yomitan style.
 // Uses Node's built-in fetch to the AnkiConnect add-on on localhost; nothing runs unless the user clicks an add button (or
 // opens a card in Anki's browser).
-// Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…), and {glossary} is the
-// dictionary's own formatting read back from its zip (glossary.ts), so the cards match the ones Yomitan makes.
+// Field templates use Yomitan's names where there is one ({furigana}, {glossary-brief}…). {glossary} is the entry as the
+// popup draws it (src/shared/entry.ts, static/card.css), following the popup's settings; {glossary-yomitan} is the dictionary's
+// own formatting read back from its zip (glossary.ts), as Yomitan writes it.
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   errorMessage,
   type AnkiBackfillPreview,
@@ -13,7 +16,10 @@ import {
   type AnkiStatusResponse,
   type AnkiWord,
   type DictEntry,
+  type DictSection,
+  type DictSettings,
 } from '../../shared/api.ts';
+import { entryBody } from '../../shared/entry.ts';
 import {
   furiganaHtml,
   furiganaPlain,
@@ -23,6 +29,7 @@ import { escapeHtml } from '../../shared/html.ts';
 import { parseTag, splitTags } from '../../shared/tags.ts';
 import type { Config } from '../config.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
+import { trimForDisplay } from '../dictionary/jitendex.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
 import {
   wrapGlossary,
@@ -31,20 +38,68 @@ import {
 } from './glossary.ts';
 
 const API_VERSION = 6;
+/** The popup's look for a card's glossary: static/card.css (app/static in the release, beside app/src). */
+const CARD_CSS = path.join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  'static',
+  'card.css',
+);
 /** How long to wait for AnkiConnect before giving up (Anki may be busy syncing). */
 const ANKI_TIMEOUT_MS = 8000;
 
-/** The plain numbered glosses ("[noun, m:colloquial] pistol" -> <i>(noun, colloquial)</i> pistol): the glossary when the
- * dictionary's own rows can't be read back. `compact`: on one line, separated by " | ". */
-function plainList(glosses: string[], compact: boolean): string {
+/** The plain numbered glosses ("[noun, m:colloquial] pistol" -> <i>(noun, colloquial)</i> pistol): {glossary-yomitan} when the
+ * dictionary's own rows can't be read back. */
+function plainList(glosses: string[]): string {
   const items = glosses.map(g => {
     const { tags, text } = splitTags(g);
     const labels = tags.map(t => parseTag(t).label).join(', ');
     return `${labels ? `<i>(${escapeHtml(labels)})</i> ` : ''}${escapeHtml(text)}`;
   });
-  return compact
-    ? items.join(' | ')
-    : `<ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
+  return `<ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
+}
+
+let cardCss: string | null = null;
+/** static/card.css, the popup's look for a card's glossary, read once. */
+function cardStyle(): string {
+  cardCss ??= fs
+    .readFileSync(CARD_CSS, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s*\n\s*/g, ' ')
+    .trim();
+  return cardCss;
+}
+
+/**
+ * {glossary}, {glossary-brief} and {glossary-first}: the entry drawn as the popup draws it, following Settings > Dictionary
+ * popup (examples, forms). Each dictionary's part (a merged entry has several) under its name, except for `brief`;
+ * `first` keeps only the first. Empty when there is nothing to show.
+ */
+export function popupGlossary(
+  entry: DictEntry,
+  display: DictSettings,
+  which: 'all' | 'first' | 'brief',
+): string {
+  const [shown] = trimForDisplay([entry], display);
+  if (!shown) return '';
+  const parts: (DictEntry | DictSection)[] = shown.sections?.length
+    ? which === 'first'
+      ? shown.sections.slice(0, 1)
+      : shown.sections
+    : [shown];
+  const html = parts
+    .filter(p => p.glosses.length || p.senses?.length || p.blocks?.length)
+    .map(
+      p =>
+        `${which === 'brief' ? '' : `<div class="dict">${escapeHtml(p.dict)}</div>`}` +
+        entryBody(p, { card: true }),
+    )
+    .join('');
+  return html
+    ? `<div class="firefly-entry">${html}</div><style>${cardStyle()}</style>`
+    : '';
 }
 
 /** The headword's kanji spelling: the headword itself when it has kanji, else the first kanji spelling of its forms. */
@@ -62,47 +117,35 @@ type Tokens = Record<string, () => string>;
 
 /**
  * Values for the {tokens}. `shot` is the screenshot's name in Anki's media; `originals` reads the entry's rows back from the
- * dictionary zips (only called for a glossary token); pictures those rows show are collected in `media`. `compact`: the
- * glossary tokens put a row's several glosses on one line (Settings > Anki > Compact glossary).
+ * dictionary zips (only called for {glossary-yomitan}); pictures those rows show are collected in `media`. `display`: the
+ * popups' settings, which the glossary follows.
  */
 function tokens(
   card: AnkiCardRequest,
   shot: string | null,
   originals: () => OriginalRow[],
   media: GlossaryMedia,
-  compact: boolean,
+  display: DictSettings,
 ): Tokens {
   const { entry } = card;
   const s = card.sentence ?? '';
   const start = Math.max(0, Math.min(card.start ?? 0, s.length));
   const end = Math.max(start, Math.min(start + (card.len ?? 0), s.length));
-  // A merged entry keeps each dictionary's senses under its name, as in the popup.
-  const plain = (first: boolean): string => {
-    const sections =
+  // As Yomitan writes it: the dictionary's own rows, else the plain glosses (a merged entry's under each dictionary's name).
+  const yomitan = (): string => {
+    const rows = originals();
+    if (rows.length) return yomitanGlossary(rows, {}, media);
+    const list =
       entry.sections && entry.sections.length > 1
-        ? first
-          ? entry.sections.slice(0, 1)
-          : entry.sections
-        : null;
-    if (sections)
-      return sections
-        .map(
-          x =>
-            `<div><b>${escapeHtml(x.dict)}</b>${plainList(x.glosses, compact)}</div>`,
-        )
-        .join('');
-    return entry.glosses.length ? plainList(entry.glosses, compact) : '';
-  };
-  const glossary = (which: 'all' | 'first' | 'brief'): string => {
-    const all = originals();
-    const rows = which === 'first' ? all.filter(r => r.id === all[0]?.id) : all;
-    if (rows.length)
-      return yomitanGlossary(
-        rows,
-        { brief: which === 'brief', compact },
-        media,
-      );
-    const list = plain(which === 'first');
+        ? entry.sections
+            .map(
+              x =>
+                `<div><b>${escapeHtml(x.dict)}</b>${plainList(x.glosses)}</div>`,
+            )
+            .join('')
+        : entry.glosses.length
+          ? plainList(entry.glosses)
+          : '';
     return list ? wrapGlossary(list) : '';
   };
   return {
@@ -112,9 +155,10 @@ function tokens(
     'furigana-plain': () =>
       escapeHtml(furiganaPlain(entry.term, entry.reading)),
     kanji: () => escapeHtml(kanjiOf(entry)),
-    glossary: () => glossary('all'),
-    'glossary-brief': () => glossary('brief'),
-    'glossary-first': () => glossary('first'),
+    glossary: () => popupGlossary(entry, display, 'all'),
+    'glossary-brief': () => popupGlossary(entry, display, 'brief'),
+    'glossary-first': () => popupGlossary(entry, display, 'first'),
+    'glossary-yomitan': yomitan,
     sentence: () =>
       s
         ? `${escapeHtml(s.slice(0, start))}${end > start ? `<b>${escapeHtml(s.slice(start, end))}</b>` : ''}${escapeHtml(s.slice(end))}`
@@ -159,7 +203,7 @@ function fieldText(html: string | undefined): string {
 /** Escapes what Anki's search treats specially inside a quoted value. */
 const searchValue = (s: string): string => s.replace(/[\\"*_]/g, '\\$&');
 
-const GLOSSARY_TOKEN = /\{glossary(-brief|-first)?\}/;
+const GLOSSARY_TOKEN = /\{glossary(-brief|-first|-yomitan)?\}/;
 
 interface NoteInfo {
   noteId: number;
@@ -292,7 +336,7 @@ export class Anki {
         Array.isArray(entry.src) ? entry.src : [],
         entry.term,
       ));
-    const t = tokens(card, shot, originals, media, c.compactGlossaries);
+    const t = tokens(card, shot, originals, media, this.#app.dictionary);
     const done = new Map<string, string>();
     const fields: Record<string, string> = {};
     for (const [name, template] of Object.entries(c.fields))
