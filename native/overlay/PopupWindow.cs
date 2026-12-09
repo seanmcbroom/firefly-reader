@@ -3,8 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Drawing.Text;
 using System.IO;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
@@ -146,15 +144,15 @@ partial class PopupWindow : LayeredForm
             using (var tmp = new Bitmap(1, 1))
             using (var g = Graphics.FromImage(tmp)) size = LineSize(g, msg, font);
             int off = (int)(3 * k), w = (int)(size.Width + 32 * k) + off, h = (int)(size.Height + 16 * k) + off;
-            using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
-            using (var g = Gfx.Canvas(bmp))
+            using (var bmp = Gfx.TextCanvas(w, h, g =>
             {
                 var box = new RectangleF(0, 0, w - off, h - off);
                 Gfx.FillRounded(g, pal.Shadow, new RectangleF(off, off, box.Width, box.Height), 2 * k);
                 Gfx.FillRounded(g, pal.ToastBg, box, 2 * k);
                 Gfx.DrawRounded(g, pal.Line, new RectangleF(0.5f, 0.5f, box.Width - 1, box.Height - 1), 2 * k);
-                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 using (var fg = new SolidBrush(pal.ToastFg)) g.DrawString(msg, font, fg, 16 * k, 8 * k, sfLine);
+            }))
+            {
                 var scr = Screen.FromPoint(at).Bounds;
                 Present(bmp, Math.Max(scr.Left, Math.Min(at.X + 16, scr.Right - w)), Math.Min(at.Y + 24, scr.Bottom - h));
             }
@@ -307,8 +305,7 @@ partial class PopupWindow : LayeredForm
     void Compose()
     {
         int W = cardW + 2 * shadow, H = viewH + 2 * shadow;
-        using (var bmp = new Bitmap(W, H, PixelFormat.Format32bppPArgb))
-        using (var g = Gfx.Canvas(bmp))
+        using (var bmp = Gfx.TextCanvas(W, H, g =>
         {
             float off = 3 * u, rad = 2 * u;
             var card = new RectangleF(shadow, shadow, cardW, viewH);
@@ -330,14 +327,12 @@ partial class PopupWindow : LayeredForm
                 float ty = shadow + scrollY * (viewH - th - 8 * u) / (contentH - viewH) + 4 * u;
                 using (var b = new SolidBrush(pal.Thumb)) g.FillRectangle(b, shadow + cardW - 7 * u, ty, 3 * u, th);
             }
-            Present(bmp, cardOrigin.X - shadow, cardOrigin.Y - shadow);
-        }
+        })) Present(bmp, cardOrigin.X - shadow, cardOrigin.Y - shadow);
     }
 
     /// <summary>Lay the entries out top to bottom, drawing as it goes when asked. Returns the content height.</summary>
     int PaintContent(Graphics g, bool draw)
     {
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         float pad = 16 * u, inner = cardW - 2 * pad, y = pad - 7 * u;
         hits.Clear();
         blockSeq = 0;

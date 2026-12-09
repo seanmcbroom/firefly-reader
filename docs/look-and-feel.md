@@ -54,7 +54,8 @@ After touching any colour token, re-run a contrast audit for every theme: **AA**
   variable subset (weights 400–700), credited in the Credits sheet. **Segoe UI** (Windows' own) for the interface.
 - GDI+ can load neither woff2 nor variable fonts, so the native popup uses two static TTFs made from the woff2:
   `NotoSerifJP-Regular.ttf` and `NotoSerifJP-Bold.ttf`, by `python scripts/make-popup-fonts.py` (needs `fonttools` and
-  `brotli`). **Rerun it whenever the woff2 changes.** It instances the weights and rewrites the name tables so GDI+ sees one
+  `brotli`). **Rerun it whenever the woff2 changes.** Regular is instanced at 500 (the page's weight for readings and
+  examples; 400 reads too thin in GDI+) and Bold at 700; it drops the STAT table and rewrites the name tables so GDI+ sees one
   family. The popup falls back to Yu Mincho and Segoe UI when the files are missing.
 
 ## Name and mark

@@ -2,8 +2,11 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 static class Gfx
 {
@@ -46,6 +49,76 @@ static class Gfx
         using (var pen = new Pen(c, 1))
         using (var p = Rounded(r, rad)) g.DrawPath(pen, p);
     }
+
+    /// <summary>
+    /// How to draw text on an opaque card: ClearType when Windows uses it (greyscale GDI+ text reads thin at 96-144 DPI),
+    /// otherwise greyscale. Only for text over opaque pixels: ClearType over transparent ones leaves fringes.
+    /// </summary>
+    public static TextRenderingHint TextHint()
+    {
+        return SystemInformation.IsFontSmoothingEnabled && SystemInformation.FontSmoothingType == 2
+            ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAliasGridFit;
+    }
+
+    /// <summary>How much of GDI+ ClearType's colour fringing is kept, in percent (its weight is always kept).</summary>
+    const int ClearTypeColour = 25;
+
+    /// <summary>
+    /// A transparent w x h canvas with `paint` drawn on it, text in TextHint(). GDI+ ClearType has strong colour fringes, so
+    /// with ClearType it is painted twice, greyscale then ClearType (the last pass is the one whose layout state remains),
+    /// and only ClearType's colour is toned down: each pixel keeps ClearType's average darkening over the greyscale one and
+    /// ClearTypeColour percent of its colour. Pixels without text are the same in both passes and stay as they are. The
+    /// caller disposes the bitmap.
+    /// </summary>
+    public static Bitmap TextCanvas(int w, int h, Action<Graphics> paint)
+    {
+        var hint = TextHint();
+        var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+        if (hint != TextRenderingHint.ClearTypeGridFit)
+        {
+            using (var g = Canvas(bmp)) { g.TextRenderingHint = hint; paint(g); }
+            return bmp;
+        }
+        using (var grey = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
+        {
+            using (var g = Canvas(grey)) { g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; paint(g); }
+            using (var g = Canvas(bmp)) { g.TextRenderingHint = hint; paint(g); }
+            Soften(bmp, grey);
+        }
+        return bmp;
+    }
+
+    /// <summary>ct = grey + mean(d) + ClearTypeColour% of (d - mean(d)), d = ct - grey per channel (premultiplied BGRA).</summary>
+    static void Soften(Bitmap ct, Bitmap grey)
+    {
+        var r = new Rectangle(0, 0, ct.Width, ct.Height);
+        BitmapData dc = ct.LockBits(r, ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+        BitmapData dg = grey.LockBits(r, ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            int n = dc.Stride * ct.Height;
+            byte[] c = new byte[n], gr = new byte[n];
+            Marshal.Copy(dc.Scan0, c, 0, n);
+            Marshal.Copy(dg.Scan0, gr, 0, n);
+            for (int i = 0; i < n; i += 4)
+            {
+                int d0 = c[i] - gr[i], d1 = c[i + 1] - gr[i + 1], d2 = c[i + 2] - gr[i + 2];
+                if (d0 == 0 && d1 == 0 && d2 == 0) continue;
+                int mean = (d0 + d1 + d2) / 3, a = c[i + 3];
+                c[i] = Clamp(gr[i] + mean + (d0 - mean) * ClearTypeColour / 100, a);
+                c[i + 1] = Clamp(gr[i + 1] + mean + (d1 - mean) * ClearTypeColour / 100, a);
+                c[i + 2] = Clamp(gr[i + 2] + mean + (d2 - mean) * ClearTypeColour / 100, a);
+            }
+            Marshal.Copy(c, 0, dc.Scan0, n);
+        }
+        finally
+        {
+            ct.UnlockBits(dc);
+            grey.UnlockBits(dg);
+        }
+    }
+
+    static byte Clamp(int v, int max) { return (byte)(v < 0 ? 0 : v > max ? max : v); }
 
     static PrivateFontCollection privateFonts; // kept for the process lifetime: the families it hands out point into it
 

@@ -104,6 +104,11 @@ aren't copied. The page's popup is ordinary HTML.
 - `PopupWindow.Pitch.cs`: furigana runs and the pitch line.
 - Fonts: Noto Serif JP from `static/fonts/NotoSerifJP-Regular.ttf`/`-Bold.ttf` loaded privately (GDI+ can't read woff2),
   falling back to Yu Mincho and Segoe UI.
+- Text: ClearType (`Gfx.TextHint()`) whenever Windows uses it, greyscale otherwise; GDI+'s greyscale text reads thin on
+  1080p/1440p screens. GDI+ ClearType has strong colour fringes, so `Gfx.TextCanvas` paints the card (and the toast) twice,
+  greyscale then ClearType, and keeps ClearType's weight but only `ClearTypeColour` (25%) of its colour; this roughly
+  doubles a redraw (hover, scroll). Only on the opaque card and toast: ClearType over transparent pixels leaves fringes,
+  so the hover layer (`TextLayer.cs`) keeps greyscale.
 - Not drawn natively: furigana on example sentences, pictures.
 
 `FIREFLY_DEBUG_MAXH=<px>` forces a short popup so scrolling can be tried.

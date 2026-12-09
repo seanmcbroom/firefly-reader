@@ -1,6 +1,7 @@
 # Makes the static Noto Serif JP TTFs the Desktop popup draws with (GDI+ can load neither woff2 nor variable fonts).
 # Run by hand after changing static/fonts/NotoSerifJP-subset.woff2:  python scripts/make-popup-fonts.py   (needs fonttools + brotli)
-# Writes static/fonts/NotoSerifJP-Regular.ttf (wght 400) and NotoSerifJP-Bold.ttf (wght 700), one family for GDI+.
+# Writes static/fonts/NotoSerifJP-Regular.ttf (wght 500) and NotoSerifJP-Bold.ttf (wght 700), one family for GDI+. "Regular"
+# is the page's 500 (readings, examples): GDI+ draws a 400 serif too thin on 1080p/1440p screens.
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
@@ -9,9 +10,10 @@ from fontTools.varLib.instancer import instantiateVariableFont
 FONTS = Path(__file__).resolve().parent.parent / "static" / "fonts"
 FAMILY = "Noto Serif JP"
 
-for style, weight in (("Regular", 400), ("Bold", 700)):
+for style, weight in (("Regular", 500), ("Bold", 700)):
     font = instantiateVariableFont(TTFont(FONTS / "NotoSerifJP-subset.woff2"), {"wght": weight})
     font.flavor = None  # plain TTF
+    del font["STAT"]  # Windows names a family from it ("Noto Serif JP Medium" at 500), splitting Regular from Bold
     bold = style == "Bold"
     names = font["name"]
     for nid in (16, 17, 21, 22, 25):  # typographic / WWS names would split the family again
