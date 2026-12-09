@@ -45,16 +45,11 @@ export const ocrRoutes: Routes = {
       b.vertical === undefined
     )
       throw new HttpError(400, 'engine, device or vertical is required');
-    const engine =
-      b.engine === undefined
-        ? undefined
-        : oneOf('engine', OCR_ENGINES, b.engine);
-    const device =
-      b.device === undefined
-        ? undefined
-        : oneOf('device', OCR_DEVICES, b.device);
-    const vertical =
-      b.vertical === undefined ? undefined : bool('vertical', b.vertical);
+    const given = <T>(v: unknown, check: (v: unknown) => T): T | undefined =>
+      v === undefined ? undefined : check(v);
+    const engine = given(b.engine, v => oneOf('engine', OCR_ENGINES, v));
+    const device = given(b.device, v => oneOf('device', OCR_DEVICES, v));
+    const vertical = given(b.vertical, v => bool('vertical', v));
     // The device and vertical first, so that switching to MeikiOCR at the same time loads it once, as set.
     if (device) ocr.useDevice(device);
     if (vertical !== undefined) ocr.useVertical(vertical);

@@ -49,6 +49,6 @@ export function strList(name: string, v: unknown): string[] {
 }
 
 /** An id from the query string (a dictionary's zip name): its last path part, so it can't name a file outside its folder. */
-export function idParam(url: URL, name = 'id'): string {
-  return path.basename(url.searchParams.get(name) ?? '');
+export function idParam(url: URL): string {
+  return path.basename(url.searchParams.get('id') ?? '');
 }

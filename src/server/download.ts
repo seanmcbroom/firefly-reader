@@ -1,4 +1,4 @@
-// Downloading a big file (MeikiOCR models, a dictionary zip) with progress. Only ever started by the user.
+// Downloading a big file (a dictionary zip) with progress. Only ever started by the user.
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';

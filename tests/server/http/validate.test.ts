@@ -87,6 +87,5 @@ describe('idParam', () => {
   });
   it('is empty when missing and honours a custom name', () => {
     assert.equal(idParam(url('')), '');
-    assert.equal(idParam(url('dict=a.zip'), 'dict'), 'a.zip');
   });
 });

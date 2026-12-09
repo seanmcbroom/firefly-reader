@@ -26,7 +26,7 @@ export type TermRow = [
 ];
 
 /** A tag bank row: [name, category, order, notes, score]. */
-export type TagRow = [string, string, number, string, number];
+type TagRow = [string, string, number, string, number];
 
 /** index.json: the dictionary's name and revision, and (an updatable one) where newer revisions are announced. */
 export interface IndexJson {

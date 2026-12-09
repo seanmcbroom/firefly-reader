@@ -1,4 +1,4 @@
-// JSON files in the data folder (config.json, data/lookups.json) and the dictionary cache.
+// JSON files in the data folder (config.json, data/lookups.json).
 import fs from 'node:fs';
 import path from 'node:path';
 
