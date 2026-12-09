@@ -140,9 +140,7 @@ partial class PopupWindow : LayeredForm
         float k = Gfx.Ui();
         using (var font = new Font(UiFont, 13 * k, FontStyle.Regular, GraphicsUnit.Pixel))
         {
-            SizeF size;
-            using (var tmp = new Bitmap(1, 1))
-            using (var g = Graphics.FromImage(tmp)) size = LineSize(g, msg, font);
+            SizeF size = Gfx.Measure(g => LineSize(g, msg, font));
             int off = (int)(3 * k), w = (int)(size.Width + 32 * k) + off, h = (int)(size.Height + 16 * k) + off;
             using (var bmp = Gfx.TextCanvas(w, h, g =>
             {
@@ -230,11 +228,7 @@ partial class PopupWindow : LayeredForm
         Compose();
     }
 
-    int MeasureContent()
-    {
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp)) return PaintContent(g, false);
-    }
+    int MeasureContent() { return Gfx.Measure(g => PaintContent(g, false)); }
 
     /// <summary>The size of one unwrapped line of text.</summary>
     SizeF LineSize(Graphics g, string s, Font f) { return g.MeasureString(s, f, 100000, sfLine); }

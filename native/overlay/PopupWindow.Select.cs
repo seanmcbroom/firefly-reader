@@ -152,9 +152,7 @@ partial class PopupWindow
         }
         if (run < 0) return false;
         TextRun t = textRuns[run];
-        RectangleF[] cr;
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp)) cr = CharRects(g, t);
+        RectangleF[] cr = Chars(t);
         float bd = float.MaxValue;
         for (int i = 0; i < cr.Length; i++)
         {
@@ -302,12 +300,7 @@ partial class PopupWindow
         return false;
     }
 
-    RectangleF[] Chars(TextRun t)
-    {
-        if (t.Chars != null) return t.Chars;
-        using (var tmp = new Bitmap(1, 1))
-        using (var g = Graphics.FromImage(tmp)) return CharRects(g, t);
-    }
+    RectangleF[] Chars(TextRun t) { return t.Chars ?? Gfx.Measure(g => CharRects(g, t)); }
 
     /// <summary>
     /// The run that carries run r's text on: the next one in its font that starts right after it on the same line or at the start

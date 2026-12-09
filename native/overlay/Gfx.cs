@@ -60,6 +60,17 @@ static class Gfx
             ? TextRenderingHint.ClearTypeGridFit : TextRenderingHint.AntiAliasGridFit;
     }
 
+    /// <summary>`measure` run on a Graphics that lays text out as TextCanvas draws it (with TextHint()).</summary>
+    public static T Measure<T>(Func<Graphics, T> measure)
+    {
+        using (var bmp = new Bitmap(1, 1))
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.TextRenderingHint = TextHint();
+            return measure(g);
+        }
+    }
+
     /// <summary>How much of GDI+ ClearType's colour fringing is kept, in percent (its weight is always kept).</summary>
     const int ClearTypeColour = 25;
 

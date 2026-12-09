@@ -183,7 +183,7 @@ checks and `delegate` lambdas where the code already does.
 | `HotkeyWindow.cs` | the message-only window that receives `WM_HOTKEY` |
 | `RawInput.cs`, `RawMouse.cs`, `RawKeys.cs` | raw input |
 | `Theme.cs` | the popup palettes (mirror the CSS tokens; also compiled into the launcher) |
-| `Gfx.cs` | DPI scale, canvases, the ClearType text canvas (`TextCanvas`), private fonts and fallback |
+| `Gfx.cs` | DPI scale, canvases, the ClearType text canvas (`TextCanvas`) and measuring as it draws (`Measure`), private fonts and fallback |
 | `Dict.cs` | reading the server's JSON |
 | `Sentence.cs` | query length and the sentence cut (as the page's popup) |
 | `Native.cs` | Win32 imports and shared constants |
