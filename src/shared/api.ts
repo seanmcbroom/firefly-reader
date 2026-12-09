@@ -227,6 +227,9 @@ export interface DictPref {
   id: string;
   enabled: boolean;
 }
+export const isDictPref = (p: unknown): p is DictPref =>
+  typeof (p as DictPref | null)?.id === 'string' &&
+  typeof (p as DictPref).enabled === 'boolean';
 /** A dictionary being downloaded, or having its cache built from a freshly added zip. */
 export interface DictBuild {
   id: string;
@@ -288,6 +291,14 @@ export const DEFAULT_DICT_SETTINGS: DictSettings = {
   maxHeight: 60,
   entries: 10,
 };
+
+/** The popups' on/off settings. */
+export const DICT_SWITCHES = [
+  'examples',
+  'forms',
+  'furigana',
+  'pitch',
+] as const;
 
 /** The allowed range of each number setting of the popups (the page offers a few steps inside them). */
 export const DICT_NUMBER_RANGES = {

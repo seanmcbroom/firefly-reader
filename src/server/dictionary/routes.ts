@@ -5,12 +5,13 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
   DICT_NUMBER_RANGES,
+  DICT_SWITCHES,
   JITENDEX_ID,
   POPUP_WIDTHS,
   errorMessage,
+  isDictPref,
   type DictAddResponse,
   type DictOrderRequest,
-  type DictPref,
   type DictSettings,
   type DictUpdateResponse,
   type LookupResponse,
@@ -52,10 +53,6 @@ function zipFileName(raw: string): string {
     );
   return name;
 }
-
-const isPref = (p: unknown): p is DictPref =>
-  typeof (p as DictPref | null)?.id === 'string' &&
-  typeof (p as DictPref).enabled === 'boolean';
 
 /** A dictionary that is downloading or loading can't be changed until it is done. */
 function notBusy(dict: { isBuilding(id: string): boolean }, id: string): void {
@@ -124,7 +121,7 @@ export const dictionaryRoutes: Routes = {
   'POST /api/dicts/order': async ({ dict }, req, res) => {
     const b =
       await readJson<Partial<Record<keyof DictOrderRequest, unknown>>>(req);
-    if (!Array.isArray(b.dicts) || !b.dicts.every(isPref))
+    if (!Array.isArray(b.dicts) || !b.dicts.every(isDictPref))
       throw new HttpError(400, 'dicts must be a list of { id, enabled }');
     const prefs = b.dicts;
     const current = new Map(dict.items().map(d => [d.id, d.enabled]));
@@ -164,7 +161,7 @@ export const dictionaryRoutes: Routes = {
   ) => {
     const b = await readJson<Partial<Record<keyof DictSettings, unknown>>>(req);
     const next: DictSettings = { ...config.dictionary };
-    for (const key of ['examples', 'forms', 'furigana', 'pitch'] as const)
+    for (const key of DICT_SWITCHES)
       if (b[key] !== undefined) next[key] = bool(key, b[key]);
     for (const [key, [min, max]] of Object.entries(DICT_NUMBER_RANGES) as [
       keyof typeof DICT_NUMBER_RANGES,

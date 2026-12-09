@@ -58,6 +58,7 @@ describe('loadConfig', () => {
       theme: 'purple',
       readHeight: 1.5,
       desktopKeyIgnore: ['a', 1],
+      dicts: [{ id: 'a.zip' }],
       dictionary: { entries: 99, width: 'huge', forms: 'yes' },
     });
     const c = loadConfig(dir);
@@ -65,10 +66,11 @@ describe('loadConfig', () => {
     assert.equal(c.theme, 'auto');
     assert.equal(c.readHeight, 120);
     assert.deepEqual(c.desktopKeyIgnore, []);
+    assert.deepEqual(c.dicts, []);
     assert.equal(c.dictionary.entries, DEFAULT_DICT_SETTINGS.entries);
     assert.equal(c.dictionary.width, DEFAULT_DICT_SETTINGS.width);
     assert.equal(c.dictionary.forms, DEFAULT_DICT_SETTINGS.forms);
-    assert.equal(warnings().length, 7);
+    assert.equal(warnings().length, 8);
     assert.match(warnings()[0] ?? '', /\[config\] port = 70000 is not allowed/);
   });
 

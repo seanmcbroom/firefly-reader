@@ -7,6 +7,7 @@ import {
   DEFAULT_HOTKEYS,
   DESKTOP_KEYS,
   DICT_NUMBER_RANGES,
+  DICT_SWITCHES,
   FREE_CURSOR_MODES,
   OCR_DEVICES,
   OCR_ENGINES,
@@ -14,6 +15,7 @@ import {
   READ_HEIGHT_MAX,
   THEME_MODES,
   errorMessage,
+  isDictPref,
   type AnkiConfig,
   type DesktopKey,
   type DictPref,
@@ -128,11 +130,11 @@ function sanitize(c: Config): Config {
     Array.isArray(c.desktopKeyIgnore) &&
       c.desktopKeyIgnore.every(s => typeof s === 'string'),
   );
+  top('dicts', Array.isArray(c.dicts) && c.dicts.every(isDictPref));
   const d = c.dictionary;
   const popup = <K extends keyof DictSettings>(key: K, ok: boolean): void =>
     fix('dictionary.', d, DEFAULT_DICT_SETTINGS, key, ok);
-  for (const key of ['examples', 'forms', 'furigana', 'pitch'] as const)
-    popup(key, typeof d[key] === 'boolean');
+  for (const key of DICT_SWITCHES) popup(key, typeof d[key] === 'boolean');
   for (const [key, [min, max]] of Object.entries(DICT_NUMBER_RANGES))
     popup(
       key as keyof DictSettings,
