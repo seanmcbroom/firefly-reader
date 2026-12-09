@@ -13,27 +13,10 @@
 // desktop key is on. No low-level hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy
 // the cursor stuttered.
 //
-// Every .cs file here is compiled together into bin/overlay.exe (one class per file, plus small data types). Program is split
-// by concern: Program.cs (startup, protocol, hotkeys), Program.Hold.cs (reading, free cursor, describe), Program.Lookup.cs
-// (hover, lookups, popups, Anki, the lookup history), Program.Keys.cs (the desktop key). PopupWindow likewise: PopupWindow.cs
-// (layout, toast, Anki button), .Senses.cs (Jitendex's structure), .Pitch.cs, .Select.cs (selection, nested lookups).
+// Every .cs file here is compiled together into bin/overlay.exe; docs/desktop-mode.md lists what each holds.
 //
-// Protocol: one JSON object per line on stdin/stdout (src/server/overlay/overlay.ts is the other side).
-//   -> server: {type:"ocr",seq,frames:[{raw,x,y,w,h,keep?}]} (each raw: a temp file of w*h gray bytes, which the server reads
-//              and deletes; x,y: where it sits in the area read; keep:"rows|columns": only those lines of it count)
-//              {type:"ocrCancel",seq} (the key was released before that read's boxes came back)
-//              {type:"lookup",id,q} (the text from the hovered character on)
-//              {type:"lookup",id,q,exact:true,reading} (a click on a cross-reference: entries for exactly that word)
-//              {type:"seen",term,reading,gloss} (a popup stayed up: count a lookup) {type:"describe",jpeg} {type:"log",msg}
-//              {type:"ankiCheck",id,items:[{term,reading}]} {type:"anki",id,card:{entry,sentence,start,len,image}}
-//              {type:"ankiOpen",id,term,reading,noteId} (show the card in Anki's browser; noteId 0: the word's note in the deck)
-//   <- server: {type:"boxes",seq,lines:[{chars:[{c,x,y,w,h}],vertical?}]} (vertical: a column) {type:"lookupResult",id,length,entries:[…]}
-//              {type:"toast",msg} {type:"ankiChecked",id,canAdd:[bool]} {type:"ankiResult",id,ok,noteId?,error?} (noteId: a card added)
-//              settings, at start and when they change: {type:"hotkeys",hotkeys:{...}} (the helper uses describe and hold)
-//              {type:"theme",mode:"auto|light|cocoa|dark|hanami"} {type:"freeCursor",mode:"auto|always|off"}
-//              {type:"readArea",px,columns} (the desktop strip's size, 0 = the whole screen; columns: a column through the cursor too)
-//              {type:"popupStyle",size,width:"narrow|normal|wide",maxHeight} (size and maxHeight in percent; from the next lookup on)
-//              {type:"desktopKey",key:"off|shift|ctrl",ignore:["game.exe"]} {type:"ankiConfig",enabled}
+// Protocol: one JSON object per line on stdin/stdout, with src/server/overlay/overlay.ts. Every message is in the tables of
+// docs/desktop-mode.md ("The protocol"): change them with the code.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

@@ -60,8 +60,8 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 Numbers come from `JavaScriptSerializer` as int, long, decimal or double: read them with `Dict.Int`/`Dict.Bool`/`Dict.Str`
 (`Dict.cs`), never with casts.
 
-Adding a message: document it at the top of `Program.cs` and in this table, add a case to `Program.Handle` or a handler
-to `Overlay.#handlers`, and for a setting, an `OverlaySetting` with its `#setting` case.
+Adding a message: add it to these tables (the one description of the protocol; `Program.cs` points here), a case to
+`Program.Handle` or a handler to `Overlay.#handlers`, and for a setting, a name in `SETTINGS` with its `#setting` case.
 
 ## Hold to read
 

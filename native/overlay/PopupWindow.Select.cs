@@ -69,16 +69,12 @@ partial class PopupWindow
                     }
             }
         }
-        if (boxed) g.DrawString(s, f, b, r, sf);
-        else g.DrawString(s, f, b, r.X, r.Y, sf);
+        Action<Brush> draw = br => { if (boxed) g.DrawString(s, f, br, r, sf); else g.DrawString(s, f, br, r.X, r.Y, sf); };
+        draw(b);
         if (marked == null) return;
         GraphicsState st = g.Save();
         g.SetClip(marked, CombineMode.Intersect);
-        using (var on = new SolidBrush(pal.OnHl))
-        {
-            if (boxed) g.DrawString(s, f, on, r, sf);
-            else g.DrawString(s, f, on, r.X, r.Y, sf);
-        }
+        using (var on = new SolidBrush(pal.OnHl)) draw(on);
         g.Restore(st);
         marked.Dispose();
     }

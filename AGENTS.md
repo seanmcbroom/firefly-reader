@@ -52,7 +52,7 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 - **C# 5 only** in `native/` (Windows' .NET Framework `csc.exe`): no string interpolation, `?.` or expression-bodied members.
   The helper uses no low-level hooks; it polls only while a key is held.
 - **Both popups stay in step**: `entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔ `PopupWindow.Pitch.cs`, CSS tokens ↔
-  `Theme.cs`. The helper's protocol is documented at the top of `Program.cs` and in docs/desktop-mode.md.
+  `Theme.cs`. The helper's protocol is documented once, in docs/desktop-mode.md (`Program.cs` points there).
 - **Colours and radii are tokens**, never hard-coded. The dark set exists twice in `style.css` (explicit and Auto); keep both
   and `Theme.cs` identical, and re-run a contrast audit (AA text, 3:1 borders) after touching colours.
 - The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` and

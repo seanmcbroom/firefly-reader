@@ -97,15 +97,18 @@ class TextLayer : LayeredForm
     public void Clear()
     {
         Flat.Clear();
-        ResetHover();
-        mouse.WatchMoves(false);
-        HideWindow();
+        HideLayer();
     }
 
     /// <summary>The key was released: hide the layer but keep the boxes for the next hold.</summary>
     public void Conceal()
     {
         Held = false;
+        HideLayer();
+    }
+
+    void HideLayer()
+    {
         ResetHover();
         mouse.WatchMoves(false);
         HideWindow();

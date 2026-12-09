@@ -16,8 +16,7 @@ static partial class Program
         int lineNo = 0;
         foreach (Dictionary<string, object> line in (object[])m["lines"])
         {
-            object v;
-            bool vertical = line.TryGetValue("vertical", out v) && v is bool && (bool)v; // a column, read top to bottom
+            bool vertical = Dict.Bool(line, "vertical"); // a column, read top to bottom
             foreach (Dictionary<string, object> c in (object[])line["chars"])
             {
                 boxes.Add(new Box
