@@ -27,13 +27,12 @@ import {
 import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 
-/** The models' files in the model folder. */
-export const MEIKI_MODELS = {
-  detect: { file: 'detect.onnx' },
-  recognize: { file: 'recognize.onnx' },
-  /** Needed only with vertical text on. */
-  recognizeVertical: { file: 'recognize-vertical.onnx' },
-} as const;
+/** The model files in the model folder: detector, recognizer, and the vertical recognizer with vertical text on. */
+const modelFiles = (vertical: boolean): string[] => [
+  'detect.onnx',
+  'recognize.onnx',
+  ...(vertical ? ['recognize-vertical.onnx'] : []),
+];
 
 // The slice of onnxruntime-node's API this file uses (typed locally: it is imported by name, at run time, only when needed).
 interface OrtTensor {
@@ -57,8 +56,6 @@ interface OrtModule {
   ) => unknown;
 }
 
-const DET_W = 960,
-  DET_H = 544; // the detector's warm-up input (#warm); reads use segInputSize
 const REC_W = 960,
   REC_H = 32,
   REC_THRESHOLD = 0.1; // recognizer input and the confidence to keep a character
@@ -71,10 +68,6 @@ const VREC_W = 32,
   VREC_OVERLAP = 64;
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
-// A detected line mostly (this fraction of its area) inside a larger one about as thick (within this factor) is the same line
-// found twice; a much thicker one is a bad box spanning several lines, so the line inside it stays
-const DUPLICATE_INSIDE = 0.8,
-  DUPLICATE_THICKNESS = 1.5;
 // The segmentation detector (detect.onnx's one output is a map of text "kernels": each line shrunk by SEG_SHRINK of its
 // thickness per side) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
 // SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the
@@ -94,8 +87,6 @@ const SEG_MAX_SIDE = 1600,
   // SEG_MERGE_GAP of the thicker one's height apart
   SEG_MERGE_OVERLAP = 0.6,
   SEG_MERGE_GAP = 0.5;
-// The vertical model reads the detector's columns as they are. recognize-vertical.json beside it can say otherwise:
-// {"segCrop": [x1, x2]} moves a column's x1 and x2 by these fractions of its width before it is read (readSegCrop).
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
@@ -124,8 +115,6 @@ const GPU_STALL_MS = 15_000,
 interface Sessions {
   ort: OrtModule;
   det: OrtSession;
-  /** How the detector's columns are cropped for the vertical recognizer (readSegCrop). */
-  vrecSegCrop: readonly [number, number];
   rec: OrtSession;
   /** The vertical recognizer, loaded only with vertical text on. */
   recV: OrtSession | null;
@@ -134,27 +123,7 @@ interface Sessions {
 
 class GpuStall extends Error {}
 
-type Models = Pick<Sessions, 'det' | 'vrecSegCrop' | 'rec' | 'recV'>;
-
-/** The vertical model's column crop from recognize-vertical.json beside it ({"segCrop": [x1, x2]}), else none. */
-function readSegCrop(dir: string): readonly [number, number] {
-  try {
-    const crop: unknown = (
-      JSON.parse(
-        fs.readFileSync(path.join(dir, 'recognize-vertical.json'), 'utf8'),
-      ) as { segCrop?: unknown }
-    ).segCrop;
-    if (
-      Array.isArray(crop) &&
-      crop.length === 2 &&
-      crop.every(v => typeof v === 'number' && Number.isFinite(v))
-    )
-      return [crop[0] as number, crop[1] as number];
-  } catch {
-    // no file or not JSON: no crop
-  }
-  return [0, 0];
-}
+type Models = Pick<Sessions, 'det' | 'rec' | 'recV'>;
 
 /** Load the models with these session options. If one fails, the others are released (on the GPU each holds hundreds of MB). */
 async function createSessions(
@@ -163,25 +132,17 @@ async function createSessions(
   options: Record<string, unknown>,
   vertical: boolean,
 ): Promise<Models> {
-  const files = [
-    MEIKI_MODELS.detect.file,
-    MEIKI_MODELS.recognize.file,
-    ...(vertical ? [MEIKI_MODELS.recognizeVertical.file] : []),
-  ];
   const loaded = await Promise.allSettled(
-    files.map(f => ort.InferenceSession.create(path.join(dir, f), options)),
+    modelFiles(vertical).map(f =>
+      ort.InferenceSession.create(path.join(dir, f), options),
+    ),
   );
   const failed = loaded.find(s => s.status === 'rejected');
   if (!failed) {
     const [det, rec, recV] = loaded.map(
       s => (s as PromiseFulfilledResult<OrtSession>).value,
     );
-    return {
-      det: det!,
-      vrecSegCrop: readSegCrop(dir),
-      rec: rec!,
-      recV: recV ?? null,
-    };
+    return { det: det!, rec: rec!, recV: recV ?? null };
   }
   for (const s of loaded)
     if (s.status === 'fulfilled') void s.value.release().catch(() => undefined);
@@ -282,14 +243,12 @@ interface Rect {
   h: number;
 }
 
-/** Where a resample goes: an `outW` x `outH` image starting at `base` in `out` (one image of a batch), at `x`, `y` in it. */
+/** Where a resample goes: the top left of an `outW` x `outH` image starting at `base` in `out` (one image of a batch). */
 interface Target {
   out: Float32Array;
   outW: number;
   outH: number;
   base?: number;
-  x?: number;
-  y?: number;
   /** The size the source rectangle is scaled to. */
   w: number;
   h: number;
@@ -302,7 +261,7 @@ interface Target {
 function resizeInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, height: sh, data, channels: n } = img;
   const { x: rx, y: ry, w: rw, h: rh } = src;
-  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
+  const { out, outW, outH, base = 0, w: dw, h: dh } = to;
   const plane = outW * outH;
   for (let y = 0; y < dh; y++) {
     const fy = Math.min(sh - 1, Math.max(0, ry + ((y + 0.5) * rh) / dh - 0.5));
@@ -321,7 +280,7 @@ function resizeInto(img: Raster, src: Rect, to: Target): void {
         i01 = (y0 * sw + x1) * n,
         i10 = (y1 * sw + x0) * n,
         i11 = (y1 * sw + x1) * n;
-      const o = base + (y + oy) * outW + x + ox;
+      const o = base + y * outW + x;
       if (n === 1) {
         const top = (data[i00] ?? 0) * (1 - wx) + (data[i01] ?? 0) * wx;
         const bottom = (data[i10] ?? 0) * (1 - wx) + (data[i11] ?? 0) * wx;
@@ -362,7 +321,7 @@ function cubicWeights(t: number): [number, number, number, number] {
 function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, data, channels: n } = img;
   const { x: rx, y: ry, w: rw, h: rh } = src;
-  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
+  const { out, outW, outH, base = 0, w: dw, h: dh } = to;
   const plane = outW * outH,
     nc = n === 1 ? 1 : 3;
   // The 4 source indices (inside the rectangle) and weights of each output column or row.
@@ -418,7 +377,7 @@ function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
       w2 = yw[t + 2] ?? 0,
       w3 = yw[t + 3] ?? 0;
     for (let x = 0; x < dw; x++) {
-      const o = base + (y + oy) * outW + x + ox;
+      const o = base + y * outW + x;
       for (let c = 0; c < nc; c++) {
         const v =
           (mid[(r0 + x) * nc + c] ?? 0) * w0 +
@@ -441,7 +400,7 @@ function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
 function resizeAreaInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, data, channels: n } = img;
   const { x: rx, y: ry, w: rw, h: rh } = src;
-  const { out, outW, outH, base = 0, x: ox = 0, y: oy = 0, w: dw, h: dh } = to;
+  const { out, outW, outH, base = 0, w: dw, h: dh } = to;
   const plane = outW * outH,
     nc = n === 1 ? 1 : 3;
   // the source cells each output column or row covers, and their shares
@@ -472,7 +431,7 @@ function resizeAreaInto(img: Raster, src: Rect, to: Target): void {
         }
     }
     for (let x = 0; x < dw; x++) {
-      const o = base + (y + oy) * outW + x + ox;
+      const o = base + y * outW + x;
       for (let c = 0; c < nc; c++) {
         const q = (row[x * nc + c] ?? 0) / 255;
         if (nc === 1) out[o] = out[o + plane] = out[o + 2 * plane] = q;
@@ -490,6 +449,15 @@ interface ReadChar {
   conf: number;
 }
 
+/** One read in progress: its lines, and the characters found on each so far. */
+interface Read {
+  s: Sessions;
+  img: Raster;
+  lines: LineBox[];
+  found: ReadChar[][];
+  signal: AbortSignal | undefined;
+}
+
 export class MeikiOcr implements OcrEngine {
   ready = false;
   error: string | null = 'Not started';
@@ -499,16 +467,18 @@ export class MeikiOcr implements OcrEngine {
   gpuFallback: string | null = null;
 
   /** Where the models are: models/meiki-desktop/. */
-  readonly modelDir: string;
+  readonly #modelDir: string;
   #device: OcrDevice;
   #vertical: boolean;
   #sessions: Promise<Sessions> | null = null;
   #queue: Promise<unknown> = Promise.resolve(); // one read at a time; warm-up and releasing models queue here too
   /** The runtime failed to load: the next read tries again (start), instead of failing until a restart. */
   #retryLoad = false;
+  /** The detector's input, kept between reads of the same size (it is all overwritten each time). */
+  #detInput = new Float32Array(0);
 
   constructor(modelDir: string, device: OcrDevice = 'cpu', vertical = false) {
-    this.modelDir = modelDir;
+    this.#modelDir = modelDir;
     this.#device = device;
     this.#vertical = vertical;
   }
@@ -521,12 +491,9 @@ export class MeikiOcr implements OcrEngine {
   }
   /** Are the models it needs there? (The vertical one only with vertical text on.) */
   get installed(): boolean {
-    const needed = [
-      MEIKI_MODELS.detect,
-      MEIKI_MODELS.recognize,
-      ...(this.#vertical ? [MEIKI_MODELS.recognizeVertical] : []),
-    ];
-    return needed.every(m => fs.existsSync(path.join(this.modelDir, m.file)));
+    return modelFiles(this.#vertical).every(f =>
+      fs.existsSync(path.join(this.#modelDir, f)),
+    );
   }
 
   /** Run on the CPU or the GPU from now on. `active` (MeikiOCR is the engine in use) moves the models there now. */
@@ -569,40 +536,32 @@ export class MeikiOcr implements OcrEngine {
     this.#queue = this.#queue.then(() => this.#warm(sessions)); // reads queued after it wait for it
   }
 
-  /** The first inference is slow (one-time setup; shader compiles on the GPU). Do it at load time, so the first read is as fast as the rest. */
+  /**
+   * The first inference is slow (one-time setup; shader compiles on the GPU, for each input size). Do it at load time, at the
+   * sizes a 1080p screen and full recognizer batches use, so the first read is as fast as the rest.
+   */
   async #warm(sessions: Promise<Sessions>): Promise<void> {
     let s: Sessions | undefined;
     try {
       s = await sessions;
-      await this.#run(
-        s,
-        s.det,
-        new Float32Array(3 * DET_H * DET_W),
-        DET_W,
-        DET_H,
-        1,
-        GPU_WARM_STALL_MS,
-      );
-      const n = REC_BATCH[s.device]; // a full batch: on the GPU each new batch size compiles its own shaders
-      await this.#run(
-        s,
-        s.rec,
-        new Float32Array(n * 3 * REC_H * REC_W),
-        REC_W,
-        REC_H,
-        n,
-        GPU_WARM_STALL_MS,
-      );
-      if (s.recV)
-        await this.#run(
-          s,
-          s.recV,
-          new Float32Array(n * 3 * VREC_H * VREC_W),
-          VREC_W,
-          VREC_H,
-          n,
-          GPU_WARM_STALL_MS,
-        );
+      const n = REC_BATCH[s.device];
+      const [dw, dh] = segInputSize(1920, 1080);
+      const runs: [OrtSession | null, number, number, number][] = [
+        [s.det, dw, dh, 1],
+        [s.rec, REC_W, REC_H, n],
+        [s.recV, VREC_W, VREC_H, n],
+      ];
+      for (const [session, w, h, count] of runs)
+        if (session)
+          await this.#run(
+            s,
+            session,
+            new Float32Array(count * 3 * w * h),
+            w,
+            h,
+            count,
+            GPU_WARM_STALL_MS,
+          );
       if (this.#sessions !== sessions) return; // replaced meanwhile
       this.#set(true, null);
       console.log(
@@ -632,7 +591,7 @@ export class MeikiOcr implements OcrEngine {
       throw e;
     }
     const vertical = this.#vertical;
-    const dir = this.modelDir;
+    const dir = this.#modelDir;
     if (device === 'gpu') {
       try {
         return {
@@ -712,13 +671,7 @@ export class MeikiOcr implements OcrEngine {
       const e0 = Date.now();
       const detected = await this.#detect(s, img);
       const lines = s.recV ? layoutLines(detected) : detected;
-      // columns are read where the vertical recognizer reads best, when its recognize-vertical.json says so
-      const crop = s.vrecSegCrop;
-      const reading =
-        crop[0] || crop[1]
-          ? lines.map(l => (l.vertical ? vrecCropBox(l, crop) : l))
-          : lines;
-      const found = await this.#readLines(s, img, reading, signal);
+      const found = await this.#readLines(s, img, lines, signal);
       if (!found) return { error: CANCELLED };
       const result: OcrLine[] = [];
       lines.forEach((l, li) => {
@@ -754,11 +707,13 @@ export class MeikiOcr implements OcrEngine {
   /**
    * The text lines on the image, in image pixels: the screen scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE
    * (`segInputSize`), the detector's text map turned into lines (`linesFromTextMap`), pieces of a line rejoined
-   * (`mergeRowFragments`), duplicates dropped, top to bottom.
+   * (`mergeRowFragments`), top to bottom.
    */
   async #detect(s: Sessions, img: Raster): Promise<LineBox[]> {
     const [w, h] = segInputSize(img.width, img.height);
-    const input = new Float32Array(3 * w * h);
+    if (this.#detInput.length !== 3 * w * h)
+      this.#detInput = new Float32Array(3 * w * h);
+    const input = this.#detInput;
     const full = { x: 0, y: 0, w: img.width, h: img.height };
     const target = { out: input, outW: w, outH: h, w, h };
     if (w < img.width) resizeAreaInto(img, full, target);
@@ -776,9 +731,7 @@ export class MeikiOcr implements OcrEngine {
       img.width,
       img.height,
     );
-    return dropDuplicateLines(mergeRowFragments(lines)).sort(
-      (a, b) => a.y1 - b.y1 || a.x1 - b.x1,
-    );
+    return mergeRowFragments(lines).sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1);
   }
 
   /**
@@ -792,50 +745,31 @@ export class MeikiOcr implements OcrEngine {
     lines: LineBox[],
     signal?: AbortSignal,
   ): Promise<ReadChar[][] | null> {
-    const found: ReadChar[][] = lines.map(() => []);
+    const read: Read = { s, img, lines, found: lines.map(() => []), signal };
     const rows = lines.flatMap((l, li) =>
       l.vertical ? [] : planPieces(l, li),
     );
     const columns = lines.flatMap((l, li) =>
       l.vertical ? planVerticalPieces(l, li) : [],
     );
-    const read = (
-      session: OrtSession,
-      w: number,
-      h: number,
-      pieces: Piece[],
-      vertical: boolean,
-    ): Promise<boolean> =>
-      this.#readPieces(
-        s,
-        session,
-        w,
-        h,
-        img,
-        lines,
-        pieces,
-        vertical,
-        found,
-        signal,
-      );
-    if (!(await read(s.rec, REC_W, REC_H, rows, false))) return null;
-    if (s.recV && !(await read(s.recV, VREC_W, VREC_H, columns, true)))
+    if (!(await this.#readPieces(read, s.rec, REC_W, REC_H, rows, false)))
       return null;
-    return found;
+    if (
+      s.recV &&
+      !(await this.#readPieces(read, s.recV, VREC_W, VREC_H, columns, true))
+    )
+      return null;
+    return read.found;
   }
 
   /** Run `pieces` through one recognizer (w x h input) in batches, adding what it reads to `found`. False: stopped by `signal`. */
   async #readPieces(
-    s: Sessions,
+    { s, img, lines, found, signal }: Read,
     session: OrtSession,
     w: number,
     h: number,
-    img: Raster,
-    lines: LineBox[],
     pieces: Piece[],
     vertical: boolean,
-    found: ReadChar[][],
-    signal?: AbortSignal,
   ): Promise<boolean> {
     const size = 3 * h * w,
       perRun = REC_BATCH[s.device];
@@ -897,7 +831,7 @@ export class MeikiOcr implements OcrEngine {
  * The segmentation detector's input size for a w x h image: scaled to at most SEG_MAX_SIDE, or enlarged to SEG_MIN_SIDE when its
  * long side is shorter (lab, real screenshots: desktop line error rate 0.356 -> 0.288), sides rounded to multiples of 32.
  */
-export function segInputSize(w: number, h: number): [number, number] {
+function segInputSize(w: number, h: number): [number, number] {
   const long = Math.max(w, h),
     s =
       long < SEG_MIN_SIDE
@@ -915,7 +849,11 @@ export function segInputSize(w: number, h: number): [number, number] {
  * they touch (`splitBands`); each piece that again passes both is a line's kernel, grown back on every side by its thickness x
  * SEG_SHRINK / (1 - 2 x SEG_SHRINK), then scaled to image pixels (`sx`, `sy` per cell) and clamped.
  */
-export function linesFromTextMap(
+// linesFromTextMap's region labels and fill stack, kept between reads (they run one at a time)
+let labels = new Int32Array(0),
+  stack = new Int32Array(0);
+
+function linesFromTextMap(
   map: ArrayLike<number | bigint>,
   mw: number,
   mh: number,
@@ -923,11 +861,14 @@ export function linesFromTextMap(
   sy: number,
   width: number,
   height: number,
-): ScoredLine[] {
-  const label = new Int32Array(mw * mh),
+): LineBox[] {
+  if (labels.length < mw * mh) {
+    labels = new Int32Array(mw * mh);
     stack = new Int32Array(mw * mh);
+  } else labels.fill(0, 0, mw * mh);
+  const label = labels;
   const on = (i: number): boolean => Number(map[i]) > SEG_BIN;
-  const lines: ScoredLine[] = [];
+  const lines: LineBox[] = [];
   let k = 0;
   for (let start = 0; start < mw * mh; start++) {
     if (label[start] || !on(start)) continue;
@@ -951,17 +892,16 @@ export function linesFromTextMap(
       x2 = Math.max(x2, x);
       y1 = Math.min(y1, y);
       y2 = Math.max(y2, y);
-      const next = [
-        x > 0 ? i - 1 : -1,
-        x < mw - 1 ? i + 1 : -1,
-        y > 0 ? i - mw : -1,
-        y < mh - 1 ? i + mw : -1,
-      ];
-      for (const j of next)
-        if (j >= 0 && !label[j] && on(j)) {
+      const visit = (j: number): void => {
+        if (!label[j] && on(j)) {
           label[j] = k;
           stack[top++] = j;
         }
+      };
+      if (x > 0) visit(i - 1);
+      if (x < mw - 1) visit(i + 1);
+      if (y > 0) visit(i - mw);
+      if (y < mh - 1) visit(i + mw);
     }
     if (area < SEG_MIN_AREA || sum / area < SEG_THRESHOLD) continue;
     const w = x2 + 1 - x1,
@@ -989,7 +929,6 @@ export function linesFromTextMap(
         y1: Math.max(0, Math.floor((y1 + r0 - d) * sy)),
         x2: Math.min(width, Math.ceil((x1 + c1 + d) * sx)),
         y2: Math.min(height, Math.ceil((y1 + r1 + d) * sy)),
-        conf: psum / cells,
       };
       if (line.x2 > line.x1 && line.y2 > line.y1) lines.push(line);
     }
@@ -1066,9 +1005,9 @@ function splitBands(
 /**
  * The lines with the pieces of one line joined back: faint or dithered glyphs leave holes in the map. Two rows (w >= h) that
  * share at least SEG_MERGE_OVERLAP of the thinner one's height and lie at most SEG_MERGE_GAP of the thicker one's height apart
- * become one line, and two columns likewise along their length; the joined line's confidence is the area-weighted mean.
+ * become one line, and two columns likewise along their length.
  */
-export function mergeRowFragments(lines: ScoredLine[]): ScoredLine[] {
+function mergeRowFragments(lines: LineBox[]): LineBox[] {
   const out = lines.map(l => ({ ...l }));
   for (let merged = true; merged;) {
     merged = false;
@@ -1093,14 +1032,11 @@ export function mergeRowFragments(lines: ScoredLine[]): ScoredLine[] {
           space > SEG_MERGE_GAP * Math.max(thickA, thickB)
         )
           continue;
-        const areaA = (a.x2 - a.x1) * (a.y2 - a.y1),
-          areaB = (b.x2 - b.x1) * (b.y2 - b.y1);
         out[i] = {
           x1: Math.min(a.x1, b.x1),
           y1: Math.min(a.y1, b.y1),
           x2: Math.max(a.x2, b.x2),
           y2: Math.max(a.y2, b.y2),
-          conf: (a.conf * areaA + b.conf * areaB) / Math.max(1, areaA + areaB),
         };
         out.splice(j, 1);
         merged = true;
@@ -1108,17 +1044,6 @@ export function mergeRowFragments(lines: ScoredLine[]): ScoredLine[] {
       }
   }
   return out;
-}
-
-/** The strip of a detected column that the vertical recognizer reads (x1, x2 moved by crop x width). */
-export function vrecCropBox(
-  l: LineBox,
-  crop: readonly [number, number],
-): LineBox {
-  const w = l.x2 - l.x1,
-    x1 = Math.max(0, Math.round(l.x1 + crop[0] * w)),
-    x2 = Math.round(l.x2 + crop[1] * w);
-  return x2 > x1 ? { ...l, x1, x2 } : l;
 }
 
 /**
@@ -1170,7 +1095,7 @@ function planPieces(l: LineBox, line: number): Piece[] {
  * Cut a column into the pieces the vertical recognizer reads: scaled to 32 wide, whole if it is then at most VREC_SEGMENT high, else in
  * segments of VREC_SEGMENT overlapping by VREC_OVERLAP (in the scaled size), the last one ending at the column's bottom.
  */
-export function planVerticalPieces(l: LineBox, line: number): Piece[] {
+function planVerticalPieces(l: LineBox, line: number): Piece[] {
   const w = l.x2 - l.x1,
     h = l.y2 - l.y1,
     scale = VREC_W / w;
@@ -1206,37 +1131,6 @@ export function planVerticalPieces(l: LineBox, line: number): Piece[] {
   return out;
 }
 
-type ScoredLine = LineBox & { conf: number };
-
-/**
- * The detected lines without the ones found twice: the detector sometimes returns a line again, as a near copy or as a piece of
- * it. Largest (then most confident) first, a line mostly inside one already kept and about as thick is dropped.
- */
-export function dropDuplicateLines(lines: ScoredLine[]): LineBox[] {
-  const area = (l: LineBox): number =>
-    Math.max(0, l.x2 - l.x1) * Math.max(0, l.y2 - l.y1);
-  const thickness = (l: LineBox): number =>
-    Math.max(1, Math.min(l.x2 - l.x1, l.y2 - l.y1));
-  const kept: LineBox[] = [];
-  for (const l of [...lines].sort(
-    (a, b) => area(b) - area(a) || b.conf - a.conf,
-  )) {
-    const inside = (k: LineBox): boolean => {
-      const w = Math.min(l.x2, k.x2) - Math.max(l.x1, k.x1),
-        h = Math.min(l.y2, k.y2) - Math.max(l.y1, k.y1);
-      return (
-        w > 0 &&
-        h > 0 &&
-        (w * h) / area(l) > DUPLICATE_INSIDE &&
-        thickness(k) < DUPLICATE_THICKNESS * thickness(l)
-      );
-    };
-    if (!kept.some(inside))
-      kept.push({ x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 });
-  }
-  return kept;
-}
-
 /** A box this close to square (1 or 2 characters) could be a row or a column: its neighbours decide. */
 const NEAR_SQUARE = 1.5;
 
@@ -1244,7 +1138,7 @@ const NEAR_SQUARE = 1.5;
  * The detected lines as rows and columns, in reading order (with vertical text on). A line taller than it is wide is a column;
  * a nearly square one takes the shape of the closest clearly shaped line of about the same text size, or is a row.
  */
-export function layoutLines(lines: LineBox[]): LineBox[] {
+function layoutLines(lines: LineBox[]): LineBox[] {
   const shape = lines.map(l => {
     const w = l.x2 - l.x1,
       h = l.y2 - l.y1;
@@ -1283,7 +1177,7 @@ export function layoutLines(lines: LineBox[]): LineBox[] {
  * Reading order: rows top to bottom (then left to right, as without vertical text); columns side by side (overlapping in y, at
  * most 1.5 column widths apart) form a block read right to left, placed by its top-left corner among the rows.
  */
-export function orderLines(lines: LineBox[]): LineBox[] {
+function orderLines(lines: LineBox[]): LineBox[] {
   const cols = lines.filter(l => l.vertical);
   const block = cols.map((_, i) => i);
   const find = (i: number): number =>
