@@ -52,9 +52,10 @@ sealed class AppWindow : Form
         Text = "Firefly Reader";
         Icon = icon;
         BackColor = PageColor(data);
-        MinimumSize = new Size(720, 480);
+        float scale = SystemScale();
+        MinimumSize = new Size((int)(720 * scale), (int)(480 * scale));
         StartPosition = FormStartPosition.Manual;
-        RestoreState();
+        RestoreState(scale);
 
         view = new WebView2
         {
@@ -243,11 +244,27 @@ sealed class AppWindow : Form
         base.OnFormClosing(e);
     }
 
+    /// <summary>The system's display scale (1 at 96 DPI): the launcher is system DPI aware, so sizes are in device pixels.</summary>
+    static float SystemScale()
+    {
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) return g.DpiX / 96f;
+    }
+
+    /// <summary>The first window: nearly square and about a quarter of the work area, a companion beside the game; but at
+    /// least 960 x 760 at 96 DPI (narrower, the capture card's controls wrap) and at most the work area less a margin.</summary>
+    static Size FirstSize(Rectangle area, float scale)
+    {
+        double quarter = (double)area.Width * area.Height / 4;
+        int w = Math.Max((int)Math.Sqrt(quarter * 1.1), (int)(960 * scale));
+        int h = Math.Max((int)Math.Sqrt(quarter / 1.1), (int)(760 * scale));
+        return new Size(Math.Min(w, area.Width - 80), Math.Min(h, area.Height - 80));
+    }
+
     // window.txt: "x y width height maximized", the normal (restored) bounds
-    void RestoreState()
+    void RestoreState(float scale)
     {
         Rectangle area = Screen.PrimaryScreen.WorkingArea;
-        Size = new Size(Math.Min(1400, area.Width - 80), Math.Min(900, area.Height - 80));
+        Size = FirstSize(area, scale);
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         try
         {

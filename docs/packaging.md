@@ -47,6 +47,9 @@ Edge `--app` window instead, and without Edge the default browser.
   new window go to the default browser. Camera and microphone are allowed for the app's own origin (capture cards) and the
   choice is saved in the profile, `<data>\webview`.
 - **Fullscreen** (the page's video): the window covers its monitor without a frame, then returns to how it was.
+- **First size**: nearly square, about a quarter of the primary screen's work area (a companion beside the game), but at
+  least 960 × 760 at 96 DPI, where the capture card's controls still fit on one line; the launcher is system DPI aware, so
+  this and the minimum size (720 × 480) are scaled by the display scale.
 - **Remembered**: size, position and maximized state in `<data>\window.txt` (`x y width height maximized`); a position that
   is no longer on any screen falls back to centred.
 - **First colour**: the window opens in the page colour of the saved theme (`Theme.Current().Page` from
