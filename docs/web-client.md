@@ -26,13 +26,26 @@ A new feature gets its own module in the right folder and a few lines of wiring 
 | --- | --- |
 | `app/` | page-level controllers: `reader.ts` (read the region, auto-read), `sources.ts` (the source picker: Desktop or a capture card), `status.ts` (the status chips; `refresh()` asks `/api/status`), `tabs.ts` (Lines and Lookups), `theme.ts` (the theme button), `window.ts` (the app window's caption buttons), `hotkeys.ts` |
 | `capture/` | `capture.ts` (the `<video>` source, frame grabs, `jpegBase64`), `region.ts` (the text region drawn on a canvas, one per source), `auto-ocr.ts` (reads when the region's text has changed and settled, on video frames only), `video-text.ts` (the invisible hoverable copy of the text over the video) |
-| `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels; an entry's HTML is `src/shared/entry.ts` and `pitch.ts`, shared with Anki cards) |
-| `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events) |
+| `text/` | `jp-block.ts` (hoverable text: one `<span>` per character), `popup.ts` (the dictionary popup and its nested levels; an entry's HTML is `src/shared/entry.ts` and `pitch.ts`, shared with Anki cards), `anki.ts` (an entry's add-to-Anki button: its states and calls, for the popup and the word page) |
+| `panes/` | the side pane: `lines.ts` (Lines), `lookups.ts` (Lookups: the history, kept current by `lookup` events; one word is selected), `word.ts` (Desktop mode's word page: the selected word in full) |
 | `panels/` | the sheets: `dicts.ts` (Dictionaries), `keys.ts` (Hotkeys), `about.ts` (Credits), `settings/` (one module per section), `sheets.ts` |
 | `lib/` | `util.ts` (`$`, `api`, `store`, `flash`/`flashError`, `closestTo` for delegated clicks, `setChip`/`setNote`, `placeholder`), `tip.ts` (the `?` tooltips) |
 
 The shared helpers `escapeHtml`/`rubyHtml` (`src/shared/html.ts`), tag parsing (`src/shared/tags.ts`) and furigana
 (`src/shared/furigana.ts`) come from `src/shared/`.
+
+## The two layouts
+
+- **Capture card**: the video (`#stage`) with its dock on the left, the side pane (Lines | Lookups) on the right.
+- **Desktop mode** (`body.desktop-mode`, set by `Sources`): there is no video, so the stage is a slim strip saying how to read,
+  with the source picker at its right end, across the top. Below it, an open notebook: the Lookups list on the left page, and on the
+  right the word page (`#word`, `panes/word.ts`), the selected word in full, drawn by `entryHtml` as the popup draws it,
+  with its **+** for Anki (a card without a sentence or picture: the word was read on the desktop). The newest lookup is
+  selected until you click another word; a new lookup selects itself. Its entries come from `GET /api/lookup?exact=1`, and
+  only in Desktop mode. The search box in the list's heading (`#word-search`) looks up what you type instead
+  (`GET /api/lookup?q=`, as hovering does: the longest word at its start, inflections undone; not counted in the history);
+  emptying it, or clicking a word in the list, goes back to the selected word. CSS dissolves `#left` (`display: contents`) so the strip and the word page sit in `#layout`'s grid
+  beside `#right`.
 
 ## Talking to the server
 

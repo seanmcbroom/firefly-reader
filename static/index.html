@@ -67,8 +67,9 @@
           <div id="video-text"></div>
           <div id="stage-hint">Drag on the video to mark where the text appears</div>
           <div id="desktop-hint">
-            <h3>Desktop mode reads your whole screen</h3>
-            <p>Hold <kbd data-key="hold"></kbd> and point at a word to look it up.</p>
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M8 20h8M12 16v4"/></svg>
+            <h3>Desktop mode</h3>
+            <p>Hold <kbd data-key="hold"></kbd> and point at a word anywhere on screen to look it up.</p>
           </div>
         </div>
 
@@ -87,6 +88,8 @@
           </button>
         </div>
       </div>
+      <!-- Desktop mode: the word chosen in Lookups, in full (src/web/panes/word.ts); styled as a popup's content -->
+      <section id="word" class="popup" aria-label="Word" aria-live="polite"></section>
     </section>
 
     <aside id="right">
@@ -96,6 +99,8 @@
             <button id="tab-lines" class="tab on" role="tab" aria-selected="true" data-tab="lines">Lines</button>
             <button class="tab" role="tab" aria-selected="false" data-tab="lookups">Lookups <span id="lookup-count" class="count" hidden></span></button>
           </div>
+          <!-- Desktop mode: look a word up in the dictionary; the word page shows it (src/web/panes/word.ts) -->
+          <input id="word-search" type="search" placeholder="Search the dictionary" aria-label="Search the dictionary" spellcheck="false" autocomplete="off" lang="ja">
           <button id="btn-clear-history" class="btn ghost small">Clear</button>
         </header>
         <div id="history"></div>

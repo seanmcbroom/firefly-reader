@@ -20,6 +20,7 @@ import { SettingsPanel } from './panels/settings/index.ts';
 import { closeSheets } from './panels/sheets.ts';
 import { History } from './panes/lines.ts';
 import { LookupList } from './panes/lookups.ts';
+import { WordPage } from './panes/word.ts';
 import { DictionaryPopup } from './text/popup.ts';
 
 const video = $<HTMLVideoElement>('#video');
@@ -37,6 +38,7 @@ const keybinds = new Keybinds();
 const dicts = new DictPanel();
 const videoText = new VideoTextLayer($('#video-text'));
 const lookups = new LookupList();
+const word = new WordPage($('#word'), $<HTMLInputElement>('#word-search'));
 const settings = new SettingsPanel();
 const status = new StatusBar($('#status'));
 const tabs = new Tabs(lookups);
@@ -63,16 +65,20 @@ new ThemeSwitch($('#btn-theme'), $('#theme-icon'), $('#theme-label'));
 new AboutPanel();
 windowButtons($('#caption'));
 popup.yieldFocus = yieldFocus; // a card opened in Anki: its browser may come in front of the app window
+word.yieldFocus = yieldFocus;
 initTips();
 
 // What follows the server's status: lookups need a dictionary, the + needs Anki set up.
 status.onStatus = s => {
   popup.enabled = s.dict.loaded;
   popup.ankiEnabled = s.anki.configured;
+  word.anki = s.anki.configured;
   dicts.set(s.dict);
   dicts.promptIfEmpty();
 };
 lookups.onCount = n => tabs.setCount(n);
+lookups.onSelect = item => word.show(item);
+lookups.onPick = () => word.clearSearch();
 
 // What happens outside the page: settings changed in another window, a word counted through the overlay helper,
 // a dictionary build's progress, the text reader starting.
@@ -84,6 +90,7 @@ function onServerEvent(ev: ServerEvent): void {
       return;
     case 'anki':
       popup.ankiEnabled = ev.configured;
+      word.anki = ev.configured;
       return;
     case 'anki-backfill':
       settings.apply(ev);
@@ -92,6 +99,7 @@ function onServerEvent(ev: ServerEvent): void {
       settings.apply(ev);
       popup.setStyle(ev);
       popup.clearCache(); // cached lookups have the old parts
+      word.clearCache();
       return;
     case 'ocr':
       settings.apply(ev);
@@ -102,6 +110,7 @@ function onServerEvent(ev: ServerEvent): void {
       if (ev.error) flash(`Dictionary: ${ev.error}`, true);
       if (!ev.building.length) {
         popup.clearCache(); // settled: lookups may now find other entries
+        word.clearCache();
         void status.refresh();
       }
       return;

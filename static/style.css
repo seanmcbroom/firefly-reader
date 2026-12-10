@@ -17,7 +17,7 @@
   --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --read: "Noto Serif JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
   --ar: 1.7778; /* video aspect ratio, set from the page once the capture card reports its size */
-  --chrome: 148px; /* app bar + dock + gaps; what the video must leave room for */
+  --chrome: 184px; /* app bar + the deck's top offset + dock + gaps; what the video must leave room for */
   /* gloss tag chips: Jitendex's own colours, one per kind of tag, the same in every theme (src/shared/tags.ts;
      the native popup's Palette.Tag* match) */
   --tag-pos: #565656;
@@ -290,7 +290,8 @@ select:hover { background: var(--hover); }
 #right { flex: 0 0 clamp(320px, 31vw, 460px); min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 
 /* the video, the notice above it and the dock below it share one width, so they read as a single unit */
-#deck { display: flex; flex-direction: column; gap: 12px; width: min(100%, calc((100vh - var(--chrome)) * var(--ar))); margin: 0 auto; }
+/* it starts as low as the side pane's box (below the pane's 30px tabs and their 6px gap), so the two boxes line up */
+#deck { display: flex; flex-direction: column; gap: 12px; width: min(100%, calc((100vh - var(--chrome)) * var(--ar))); margin: 36px auto 0; }
 #stage { position: relative; width: 100%; aspect-ratio: var(--ar); background: var(--stage); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 #video, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #video { object-fit: fill; }
@@ -311,15 +312,69 @@ select:hover { background: var(--hover); }
 #dict-banner .icon { color: var(--red); }
 #dict-banner span { flex: 1 1 auto; }
 
-/* Desktop mode: the page shows how to use the hotkeys instead of a video (always a dark surface, so light text) */
-#desktop-hint { display: none; position: absolute; inset: 0; padding: 24px; color: var(--on-stage); }
-#desktop-hint h3 { margin: 0 0 14px; font: 700 22px/1.2 var(--display); color: var(--on-stage-strong); }
-#desktop-hint p { margin: 0; color: var(--on-stage-2); line-height: 2.1; }
+/* Desktop mode: in place of a video, a strip saying how to read (always a dark surface, so light text) */
+#desktop-hint { display: none; position: absolute; inset: 0; align-items: center; gap: 12px; padding: 0 18px; color: var(--on-stage); white-space: nowrap; overflow: hidden; }
+#desktop-hint .icon { width: 20px; height: 20px; color: var(--vt-hl); }
+#desktop-hint h3 { flex: none; margin: 0 4px 0 0; font: 700 16px/1 var(--display); color: var(--on-stage-strong); }
+#desktop-hint p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--on-stage-2); }
 #desktop-hint kbd { background: transparent; border-color: var(--stage-rule); color: var(--on-stage); }
-#desktop-hint > * { max-width: 460px; }
-body.desktop-mode #desktop-hint { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
-body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text { display: none; }
+body.desktop-mode #desktop-hint { display: flex; }
+body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text, body.desktop-mode #video { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
+
+/* ---------- Desktop mode: a notebook spread ----------
+   The strip (#deck: the stage as a strip, the source picker at its right end) runs across the top; below it the Lookups list and the
+   word page (#word, panes/word.ts) face each other as the two pages of an open notebook, with a fold between them. #left is
+   dissolved so the strip and the word page sit in #layout's grid beside the side pane (#right). */
+#word { display: none; }
+body.desktop-mode #layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); row-gap: 16px; column-gap: 0; }
+body.desktop-mode #left { display: contents; }
+body.desktop-mode #deck { grid-column: 1 / -1; grid-row: 1; width: auto; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* the banner keeps its own margin */
+body.desktop-mode #dict-banner { grid-row: 1; margin-bottom: 12px; }
+body.desktop-mode #stage { grid-row: 2; grid-column: 1; aspect-ratio: auto; height: 56px; }
+/* the source picker sits inside the strip, at its right end, styled for its dark surface */
+body.desktop-mode #desktop-hint { padding-right: 270px; } /* the picker's room: its 240px and the gaps either side */
+body.desktop-mode #dock { grid-row: 2; grid-column: 1; justify-self: end; align-self: center; position: relative; margin-right: 12px; }
+body.desktop-mode #dock .grow { display: none; }
+body.desktop-mode #source { flex-basis: 240px; background: transparent; border-color: var(--stage-rule); color: var(--on-stage); }
+body.desktop-mode #source:hover { border-color: var(--on-stage); }
+body.desktop-mode #source:focus-visible { outline-color: var(--on-stage); }
+body.desktop-mode #source option { background: var(--page); color: var(--ink); }
+body.desktop-mode #right { grid-column: 1; grid-row: 2; }
+/* the left page: the list's heading inside its sheet */
+body.desktop-mode #lines-pane { border: 1px solid var(--line); border-right: 0; border-radius: var(--r) 0 0 var(--r); background: var(--page); overflow: hidden; }
+body.desktop-mode #lines-pane > header { min-height: 54px; margin: 0; padding: 0 20px; gap: 12px; }
+/* the dictionary search, at the right of the list's heading */
+#word-search { display: none; }
+body.desktop-mode #word-search {
+  display: block; flex: 0 1 240px; min-width: 120px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--page); color: var(--ink); font: 14px var(--ui);
+}
+#word-search::placeholder { color: var(--muted); }
+body.desktop-mode #lookups { border: 0; border-top: 1px solid var(--hair); border-radius: 0; }
+body.desktop-mode .listbar { padding: 8px 20px; }
+body.desktop-mode .lookup { padding: 10px 20px; }
+/* the row picked: under the highlighter's edge (the word is a button stretched over its row) */
+.lk-pick { text-align: left; cursor: default; }
+body.desktop-mode .lk-pick { cursor: pointer; }
+body.desktop-mode .lk-pick::after { content: ""; position: absolute; inset: 0; }
+body.desktop-mode .lk-pick:focus-visible { outline: none; }
+body.desktop-mode .lookup:has(.lk-pick:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+body.desktop-mode .lk-side { position: relative; z-index: 1; } /* the remove button stays above the stretched word */
+body.desktop-mode .lookup:hover { background: var(--hover); }
+body.desktop-mode .lookup.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--hl); }
+body.desktop-mode .searching .lookup.on:not(:hover) { background: none; box-shadow: none; } /* the word page shows a search */
+/* the right page: the fold down its left edge, then the word as the popup draws it, larger */
+body.desktop-mode #word {
+  display: block; grid-column: 2; grid-row: 2; position: static; z-index: auto; width: auto; max-width: none; max-height: none;
+  min-height: 0; overflow-y: auto; padding: 18px 28px 18px 42px; border: 1px solid var(--line); border-left: 0; border-radius: 0 var(--r) var(--r) 0;
+  box-shadow: none; font-size: 14px;
+  background: linear-gradient(to right, var(--hair) 1px, var(--hover) 1px, var(--hover) 11px, var(--hair) 11px, var(--hair) 12px, transparent 12px) var(--page);
+}
+#word .term { font-size: 36px; }
+#word .term rt { font-size: 15px; }
+#word ol { font-size: 15px; }
+#word > .placeholder { padding: 0; }
 
 /* Hoverable OCR text over the capture-card video: invisible, only the lookup highlight shows. */
 #video-text { position: absolute; inset: 0; pointer-events: none; }
@@ -642,8 +697,13 @@ body.desktop-mode #tab-lines { display: none; }
   body { height: auto; min-height: 100%; }
   #layout { flex-direction: column; }
   #right { flex: none; height: 70vh; }
-  #deck { width: 100%; }
+  #deck { width: 100%; margin-top: 0; } /* stacked: nothing beside it to line up with */
   #left { overflow: visible; }
+  /* Desktop mode stacked: the strip, the list, then the word page, each a whole sheet */
+  body.desktop-mode #layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  body.desktop-mode #right, body.desktop-mode #word { grid-column: 1; grid-row: auto; }
+  body.desktop-mode #lines-pane { border-right: 1px solid var(--line); border-radius: var(--r); }
+  body.desktop-mode #word { border-left: 1px solid var(--line); border-radius: var(--r); padding-left: 28px; background: var(--page); }
 }
 @media (prefers-reduced-motion: reduce) {
   .line:first-child { animation: none; }

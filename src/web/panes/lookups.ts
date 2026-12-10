@@ -1,4 +1,6 @@
 // The Lookups tab: every word you have looked up, with how many times. Loaded once, then kept current by server events.
+// One word is selected (the newest, until you click another; a new lookup selects itself): Desktop mode shows it in full on
+// the word page beside the list (panes/word.ts).
 import {
   type LookupItem,
   type LookupsResponse,
@@ -30,6 +32,10 @@ function ago(t: number): string {
 export class LookupList {
   /** Called when the number of distinct words changes (for the tab badge). */
   onCount: ((n: number) => void) | null = null;
+  /** Called with the selected word after each redraw (null: the history is empty). */
+  onSelect: ((item: LookupItem | null) => void) | null = null;
+  /** Called when a word in the list is clicked (before onSelect). */
+  onPick: (() => void) | null = null;
 
   readonly #pane = $('#lookups');
   readonly #list = $('#lookup-list');
@@ -37,6 +43,8 @@ export class LookupList {
   readonly #clear = $('#btn-clear-lookups');
   readonly #items = new Map<string, LookupItem>();
   #sort: Sort = 'recent';
+  /** The selected word's key; null, or a word no longer listed: the newest word. */
+  #selected: string | null = null;
   #confirming = 0;
 
   constructor() {
@@ -48,7 +56,16 @@ export class LookupList {
     });
     this.#list.addEventListener('click', e => {
       const key = closestTo(e, '[data-remove]')?.dataset.remove;
-      if (key) void this.#remove(key);
+      if (key) {
+        void this.#remove(key);
+        return;
+      }
+      const pick = closestTo(e, '[data-pick]')?.dataset.pick;
+      if (pick) {
+        this.#selected = pick;
+        this.onPick?.();
+        this.#render();
+      }
     });
     this.#clear.addEventListener('click', () => this.#clearAll());
     this.#render();
@@ -69,8 +86,10 @@ export class LookupList {
   apply(
     ev: Extract<ServerEvent, { type: 'lookup' | 'lookups-removed' }>,
   ): void {
-    if (ev.type === 'lookup') this.#items.set(ev.item.key, ev.item);
-    else if (ev.key) this.#items.delete(ev.key);
+    if (ev.type === 'lookup') {
+      this.#items.set(ev.item.key, ev.item);
+      this.#selected = ev.item.key;
+    } else if (ev.key) this.#items.delete(ev.key);
     else this.#items.clear();
     // Hidden (the Lines tab), only the count changes: the list is drawn when the tab is shown (refresh).
     if (this.#pane.hidden) this.onCount?.(this.#items.size);
@@ -123,12 +142,19 @@ export class LookupList {
     this.#sortBar
       .querySelectorAll<HTMLElement>('[data-sort]')
       .forEach(b => b.classList.toggle('on', b.dataset.sort === this.#sort));
+    const selected =
+      this.#items.get(this.#selected ?? '') ??
+      [...this.#items.values()].reduce<LookupItem | null>(
+        (newest, it) => (!newest || it.last > newest.last ? it : newest),
+        null,
+      );
+    // The word is a button (it selects the row; .lk-pick stretches it over the row), so the list works from the keyboard.
     this.#list.innerHTML = rows.length
       ? rows
           .map(
             r => `
-        <div class="lookup">
-          <div><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></div>
+        <div class="lookup${r === selected ? ' on' : ''}">
+          <div><button class="lk-pick" data-pick="${escapeHtml(r.key)}" aria-pressed="${r === selected}"><ruby class="lk-term">${rubyTerm(r.term, r.reading)}</ruby></button></div>
           <div class="lk-side">
             <button class="lk-x" data-remove="${escapeHtml(r.key)}" title="Remove from history" aria-label="Remove ${escapeHtml(r.term)}">✕</button>
             ${lookupCount(r.count)}
@@ -140,5 +166,6 @@ export class LookupList {
           .join('')
       : '<p class="placeholder">Words you look up are listed here, with how often.</p>';
     this.onCount?.(this.#items.size);
+    this.onSelect?.(selected);
   }
 }
