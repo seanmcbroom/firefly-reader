@@ -119,7 +119,8 @@ Settings > Anki can rebuild the glossary fields of cards made earlier (with an o
 - The preview counts notes, matched, not found, reading mismatch, ambiguous, unreadable, and says why nothing can run (no
   note type, no tag, no glossary field, no expression or reading field).
 - A run replaces **every** field whose template uses a `{glossary…}` token, and nothing else: `{glossary}` comes out in the
-  popup's look with today's popup settings. A note whose new glossary would be empty is **skipped, never blanked**.
+  popup's look with today's popup settings, every dictionary that has the word in its own section, merged as the native
+  popup merges them (`mergeByHeadword`). A note whose new glossary would be empty is **skipped, never blanked**.
 - The page shows the counts and a data-loss warning before it starts. Progress arrives as `anki-backfill` events every 5
   notes and at the end. One run at a time (409).
 

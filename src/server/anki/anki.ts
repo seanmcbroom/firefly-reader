@@ -30,6 +30,7 @@ import { parseTag, splitTags } from '../../shared/tags.ts';
 import type { Config } from '../config.ts';
 import type { Dictionary } from '../dictionary/dictionary.ts';
 import { trimForDisplay } from '../dictionary/jitendex.ts';
+import { mergeByHeadword } from '../dictionary/merge.ts';
 import type { OriginalRow } from '../dictionary/original.ts';
 import {
   wrapGlossary,
@@ -490,31 +491,35 @@ export class Anki {
           preview.notFound++;
           continue;
         }
-        // A reading-less dictionary entry (or note) stands for the headword itself.
-        const same = spelled.filter(
+        // The word as the native popup shows it: one entry with a section per dictionary, a reading-less dictionary's folded
+        // in. A reading-less entry (or note) stands for the headword itself.
+        const entry = mergeByHeadword(spelled).find(
           e => (e.reading || e.term) === (reading || term),
         );
-        const first = same[0];
-        if (!first) {
+        if (!entry) {
           preview.readingMismatch++;
           continue;
         }
-        const src = same.flatMap(e => e.src ?? []);
-        jobs.push({
-          noteId: n.noteId,
-          entry: { ...first, ...(src.length ? { src } : {}) },
-        });
+        jobs.push({ noteId: n.noteId, entry });
         preview.matched++;
       }
     }
     return { preview, jobs };
   }
 
-  /** The dictionary entries spelled `term`. */
+  /**
+   * The dictionary entries spelled `term`, read `reading` when any are, and those of dictionaries that give no reading (研究社),
+   * which lookupExact leaves out once some are read that way (asked without the reading, it could cut the one read that way
+   * off: it keeps 10 per dictionary).
+   */
   #spelled(term: string, reading: string): DictEntry[] {
-    return this.#dict
-      .lookupExact(term, reading)
-      .entries.filter(e => e.term === term);
+    const spelled = (r?: string): DictEntry[] =>
+      this.#dict.lookupExact(term, r).entries.filter(e => e.term === term);
+    const own = spelled(reading || undefined);
+    const bare = own.some(e => !e.reading)
+      ? []
+      : spelled().filter(e => !e.reading);
+    return [...own, ...bare];
   }
 
   /**

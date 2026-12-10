@@ -417,6 +417,34 @@ describe('Anki backfill', () => {
     assert.match(updates[0]?.note.fields.Meaning ?? '', /to eat/);
   });
 
+  it('gives a card every dictionary, as the native popup merges them', async t => {
+    const { fake, anki } = await setup(
+      t,
+      { ...handlers, findNotes: () => [1], notesInfo: () => [NOTES[0]] },
+      { fields: FIELDS },
+      stubDict(
+        [],
+        [
+          EAT,
+          { ...EAT, dict: 'Beta', glosses: ['to consume'], src: ['2:0:b.zip'] },
+          // no reading (研究社): the same word, folded in
+          { ...EAT, reading: '', dict: 'Gamma', glosses: ['eat'], src: [] },
+        ],
+      ),
+    );
+    await anki.backfill(() => {});
+    const meaning =
+      (
+        fake.calls('updateNoteFields')[0] as {
+          note: { fields: Record<string, string> };
+        }
+      ).note.fields.Meaning ?? '';
+    assert.deepEqual(
+      [...meaning.matchAll(/<div class="dict">([^<]*)<\/div>/g)].map(m => m[1]),
+      ['Alpha', 'Beta', 'Gamma'],
+    );
+  });
+
   describe('a kana-only expression', () => {
     const word = (term: string, gloss: string): DictEntry => ({
       term,
