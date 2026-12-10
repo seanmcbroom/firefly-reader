@@ -4,13 +4,7 @@
 // Japanese inside a popup opens another popup on top for the word there (as many levels deep as you like). A click inside a
 // popup closes the ones above it; a click outside closes all. The native popup does the same (docs/popups.md).
 import {
-  errorMessage,
-  type AnkiAddResponse,
   type AnkiCardRequest,
-  type AnkiCheckRequest,
-  type AnkiCheckResponse,
-  type AnkiOpenRequest,
-  type AnkiOpenResponse,
   type DictEntry,
   type DictSettings,
   type LookupRecordRequest,
@@ -20,6 +14,7 @@ import {
 import { entryHtml } from '../../shared/entry.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { api } from '../lib/util.ts';
+import { addCard, entryOf, markExisting, openCard } from './anki.ts';
 import { blockChars } from './jp-block.ts';
 
 /** A character a lookup can start at: kana, kanji, halfwidth katakana, 々 and 〆. */
@@ -27,17 +22,6 @@ const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆]/;
 const MAX_QUERY = 16;
 /** Lookups remembered, so hovering back over a word answers at once. */
 const CACHE_MAX = 500;
-/** The arrow on the Anki button once the word is in the deck: a click shows its card in Anki (PopupWindow.DrawAddButton
- * draws the same lines). */
-const OPEN_ICON =
-  '<svg viewBox="-6 -6 12 12" width="12" height="12" aria-hidden="true"><path d="M-3.85 3.85 3.85-3.85M-.55-3.85h4.4v4.4"/></svg>';
-/** The Anki button in each state: its content and tooltip. */
-const ANKI_BUTTON = {
-  add: ['+', 'Add to Anki'],
-  busy: ['…', 'Add to Anki'],
-  added: [OPEN_ICON, 'Open in Anki'],
-  error: ['✕', 'Could not add'],
-} as const;
 /** The popup's width (Settings > Dictionary popup), before its text size scales it. */
 const POPUP_WIDTH: Record<PopupWidth, string> = {
   narrow: '370px',
@@ -490,33 +474,14 @@ export class DictionaryPopup {
   async #markExisting(layer: Layer, entries: DictEntry[]): Promise<void> {
     if (!this.ankiEnabled) return;
     const shown = layer.shown;
-    try {
-      const out = await api<AnkiCheckResponse>('/api/anki/check', {
-        json: {
-          entries: entries.map(e => ({ term: e.term, reading: e.reading })),
-        } satisfies AnkiCheckRequest,
-      });
-      if (shown !== layer.shown) return;
-      out.canAdd.forEach((can, n) => {
-        if (!can)
-          setButton(
-            layer.el.querySelector<HTMLButtonElement>(
-              `.entry[data-i="${n}"] .anki-add`,
-            ),
-            'added',
-          );
-      });
-    } catch {
-      /* Anki closed: leave the buttons as they are */
-    }
+    await markExisting(layer.el, entries, () => shown === layer.shown);
   }
 
   async #addToAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
-    const found = entryOf(layer, btn);
+    const found = entryOf(layer.view.entries, btn);
     if (!found) return;
     const { entry, err } = found;
     const ctx = layer.view.context;
-    setButton(btn, 'busy');
     // The whole entry as the popup has it: the card's glossary is drawn the same way.
     const card: AnkiCardRequest = {
       entry,
@@ -526,74 +491,18 @@ export class DictionaryPopup {
     };
     const image = ctx?.block && this.screenshot?.(ctx.block);
     if (image) card.image = image;
-    try {
-      const { noteId } = await api<AnkiAddResponse>('/api/anki/add', {
-        json: card,
-      });
-      btn.dataset.note = String(noteId);
-      setButton(btn, 'added');
-    } catch (e) {
-      setButton(btn, 'error');
-      showError(err, e);
-    }
+    await addCard(btn, card, err);
   }
 
-  /** Shows the entry's card in Anki's browser: the note just added from this button, else the word's note in the deck. */
   async #openInAnki(layer: Layer, btn: HTMLButtonElement): Promise<void> {
-    const found = entryOf(layer, btn);
-    if (!found) return;
-    const { entry, err } = found;
-    const noteId = Number(btn.dataset.note);
-    this.yieldFocus?.();
-    try {
-      await api<AnkiOpenResponse>('/api/anki/open', {
-        json: {
-          term: entry.term,
-          reading: entry.reading,
-          ...(noteId > 0 ? { noteId } : {}),
-        } satisfies AnkiOpenRequest,
-      });
-    } catch (e) {
-      showError(err, e);
-    }
+    const found = entryOf(layer.view.entries, btn);
+    if (found) await openCard(btn, found.entry, found.err, this.yieldFocus);
   }
 
   #clearHighlight(): void {
     this.#highlighted.forEach(s => s.classList.remove('hl'));
     this.#highlighted = [];
   }
-}
-
-/** The entry an Anki button belongs to, and its error line (hidden again: a new try starts). */
-function entryOf(
-  layer: Layer,
-  btn: HTMLButtonElement,
-): { entry: DictEntry; err: HTMLElement | null } | null {
-  const el = btn.closest<HTMLElement>('.entry');
-  const entry = layer.view.entries[Number(el?.dataset.i)];
-  if (!entry || !el) return null;
-  const err = el.querySelector<HTMLElement>('.anki-err');
-  if (err) err.hidden = true;
-  return { entry, err };
-}
-
-function setButton(
-  btn: HTMLButtonElement | null,
-  state: keyof typeof ANKI_BUTTON,
-): void {
-  if (!btn) return;
-  const [content, title] = ANKI_BUTTON[state];
-  btn.dataset.state = state;
-  btn.innerHTML = content;
-  btn.title = title;
-  btn.setAttribute('aria-label', title);
-}
-
-/** An Anki call's failure, on the line under the entry's headword. */
-function showError(err: HTMLElement | null, e: unknown): void {
-  if (!err) return;
-  err.textContent = `Anki: ${errorMessage(e)}`;
-  err.hidden = false;
 }
 
 /** The Japanese character under (x, y), as its text node and index, if the point is on it (not merely nearest to it). */
