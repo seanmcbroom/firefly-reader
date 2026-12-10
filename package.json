@@ -1,6 +1,6 @@
 {
   "name": "firefly-reader",
-  "version": "0.5.25",
+  "version": "0.5.28",
   "description": "Lightweight OCR, popup dictionary and Anki mining for reading Japanese anywhere on your screen",
   "private": true,
   "type": "module",
