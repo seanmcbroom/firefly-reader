@@ -44,7 +44,9 @@ The shared helpers `escapeHtml`/`rubyHtml` (`src/shared/html.ts`), tag parsing (
   selected until you click another word; a new lookup selects itself. Its entries come from `GET /api/lookup?exact=1`, and
   only in Desktop mode. The search box in the list's heading (`#word-search`) looks up what you type instead
   (`GET /api/lookup?q=`, as hovering does: the longest word at its start, inflections undone; not counted in the history);
-  emptying it, or clicking a word in the list, goes back to the selected word. CSS dissolves `#left` (`display: contents`) so the strip and the word page sit in `#layout`'s grid
+  emptying it, or clicking a word in the list, goes back to the selected word. With a kanji dictionary loaded, a headword's
+  kanji open its kanji view (`GET /api/kanji`, drawn by `kanjiHtml`) with a back row to the word, as the popup does, and a
+  search for a kanji that starts no word shows its kanji view. CSS dissolves `#left` (`display: contents`) so the strip and the word page sit in `#layout`'s grid
   beside `#right`.
 
 ## Talking to the server
