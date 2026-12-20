@@ -47,6 +47,7 @@ config is loaded.
 | `forms` | `true` | bool | show the forms table |
 | `furigana` | `true` | bool | readings over each kanji of the headword instead of above the whole word |
 | `pitch` | `true` | bool | pitch accent from installed pitch dictionaries |
+| `frequency` | `true` | bool | frequency tags from installed frequency dictionaries (words are sorted by frequency either way) |
 | `textSize` | `100` | 50–200 | percent; scales the whole popup |
 | `width` | `"normal"` | `narrow`, `normal`, `wide` | 0.8×, 1×, 1.3× |
 | `maxHeight` | `60` | 20–95 | percent of the screen (or window) before it scrolls |

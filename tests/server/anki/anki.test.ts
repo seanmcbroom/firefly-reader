@@ -36,6 +36,7 @@ function stubDict(
 ): Dictionary {
   return {
     originals: () => rows,
+    frequencies: () => [],
     lookupExact: (term: string): LookupResponse => {
       const all = entries.filter(e => e.term === term || e.reading === term);
       const spelled = all.filter(e => e.term === term);
@@ -181,6 +182,47 @@ describe('Anki.add', () => {
     const [stored] = fake.calls('storeMediaFile');
     assert.match(String(stored?.filename), /^firefly_\w+\.jpg$/);
     assert.equal(stored?.data, 'aGVsbG8=');
+  });
+
+  it('fills the frequency fields from the dictionary, not the entry', async t => {
+    const asked: string[] = [];
+    const dict = {
+      ...stubDict(),
+      frequencies: (term: string, reading: string) => {
+        asked.push(`${term}|${reading}`);
+        return [
+          {
+            dict: 'Jiten',
+            values: [
+              { value: 189, text: '189' },
+              { value: 13884, text: '13884㋕' },
+            ],
+          },
+        ];
+      },
+    } as unknown as Dictionary;
+    const { fake, anki } = await setup(
+      t,
+      { addNote: () => 1 },
+      {
+        fields: {
+          Rank: '{frequency-harmonic-rank}',
+          All: '{frequencies}',
+          Again: '{frequencies}',
+        },
+      },
+      dict,
+    );
+    await anki.add({ entry: EAT }); // EAT carries no freq: the dictionary is asked, once
+    const note = fake.calls('addNote')[0]?.note as {
+      fields: Record<string, string>;
+    };
+    assert.deepEqual(note.fields, {
+      Rank: '189',
+      All: 'Jiten: 189, Jiten: 13884㋕',
+      Again: 'Jiten: 189, Jiten: 13884㋕',
+    });
+    assert.deepEqual(asked, ['食べる|たべる']);
   });
 
   it("uses the dictionary's own rows for {glossary-yomitan} and stores their pictures", async t => {

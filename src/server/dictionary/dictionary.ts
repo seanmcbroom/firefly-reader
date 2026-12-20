@@ -15,18 +15,24 @@ import {
   errorMessage,
   type DictBuild,
   type DictEntry,
+  type DictFreq,
   type DictInfo,
   type DictPitch,
   type DictPref,
   type DictsResponse,
+  type KanjiEntry,
+  type KanjiStat,
   type LookupResponse,
 } from '../../shared/api.ts';
 import { distributeFurigana, hasKanji } from '../../shared/furigana.ts';
 import { downloadFile } from '../download.ts';
 import {
   CACHE_VERSION,
+  compareTerms,
   type BuildResult,
   type CachedEntry,
+  type CachedKanji,
+  type FreqRow,
   type PitchTable,
 } from './build.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
@@ -60,6 +66,10 @@ interface Source {
   meta: BuildResult;
   /** Pitch accent rows, when the dictionary has them (see PitchTable). */
   pitch: PitchTable | null;
+  /** Frequency rows, when it has them: freq.txt, searched through freq.idx (see build.ts writeFreq). */
+  freq: { fd: number; offsets: Uint32Array; count: number } | null;
+  /** A kanji dictionary's characters: kanji.jsonl and character -> [offset, length]. */
+  kanji: { fd: number; index: Record<string, [number, number]> } | null;
   /** Its place among the loaded dictionaries (0 = first): lookups list its entries before those of the ones below it. */
   rank: number;
 }
@@ -264,6 +274,8 @@ export class Dictionary {
         pitch: meta.pitchCount
           ? readCacheJson<PitchTable>(path.join(cacheDir, 'pitch.json'))
           : null,
+        freq: meta.freqCount ? openFreq(cacheDir) : null,
+        kanji: meta.kanjiCount ? openKanji(cacheDir) : null,
         rank: 0,
       };
       d.info = infoOf(meta);
@@ -397,6 +409,8 @@ export class Dictionary {
   /** Close its entries file and let its index be collected; its panel line stays. */
   #unload(d: Installed): void {
     if (d.source) fs.closeSync(d.source.fd);
+    if (d.source?.freq) fs.closeSync(d.source.freq.fd);
+    if (d.source?.kanji) fs.closeSync(d.source.kanji.fd);
     d.source = null;
   }
 
@@ -440,9 +454,89 @@ export class Dictionary {
         );
         add(this.#suruNoun(cand.text, cand.mask, cand.reasons), MAX_ENTRIES);
       }
-      if (entries.length) return { matched: key, length: len, entries };
+      if (entries.length)
+        return {
+          matched: key,
+          length: len,
+          entries: this.#byFrequency(entries),
+        };
     }
+    const first = [...text][0] ?? '';
+    const kanji = first ? this.kanji(first) : [];
+    if (kanji.length) return { matched: first, length: 1, entries: [], kanji };
     return { matched: '', length: 0, entries: [] };
+  }
+
+  /** Whether a kanji dictionary is loaded (the popups then let a headword's kanji be clicked). */
+  get hasKanji(): boolean {
+    return this.#loaded.some(s => s.kanji);
+  }
+
+  /** The character in every loaded kanji dictionary, in dictionary order. */
+  kanji(c: string): KanjiEntry[] {
+    const out: KanjiEntry[] = [];
+    for (const src of this.#loaded) {
+      const k = src.kanji;
+      if (!k || !Object.hasOwn(k.index, c)) continue;
+      const [at, len] = k.index[c] ?? [0, 0];
+      const buf = Buffer.allocUnsafe(len);
+      fs.readSync(k.fd, buf, 0, len, at);
+      out.push(toKanji(JSON.parse(buf.toString('utf8')) as CachedKanji, src));
+    }
+    return out;
+  }
+
+  /**
+   * Yomitan's order once the match is chosen: fewer inflections undone first, then the more frequent word (by the first
+   * frequency dictionary in your order), then as found (dictionary order, then the dictionary's score). Words the frequency
+   * dictionary doesn't have come after those it has.
+   */
+  #byFrequency(entries: DictEntry[]): DictEntry[] {
+    const primary = this.#loaded.find(s => s.freq);
+    const key = (e: DictEntry): number => {
+      const f = primary && e.freq?.find(x => x.dict === primary.title);
+      if (!f?.values.length) return Infinity;
+      const values = f.values.map(v => v.value);
+      return f.occurrence ? -Math.max(...values) : Math.min(...values);
+    };
+    return entries
+      .map((e, i) => ({ e, i, r: e.reasons?.length ?? 0, k: key(e) }))
+      .sort((a, b) => a.r - b.r || a.k - b.k || a.i - b.i)
+      .map(x => x.e);
+  }
+
+  /** How frequent a word is, from every loaded frequency dictionary (Anki's {frequency-harmonic-rank} and {frequencies}). */
+  frequencies(term: string, reading: string): DictFreq[] {
+    return this.#freqOf({ t: term, r: reading, s: 0 });
+  }
+
+  /**
+   * The frequency rows of an entry's spelling that fit its reading: those for that reading and those that name none. An entry
+   * without a reading (研究社) takes the rows when they all have one reading, else only those that name none.
+   */
+  #freqOf(e: CachedEntry): DictFreq[] {
+    const out: DictFreq[] = [];
+    for (const src of this.#loaded) {
+      if (!src.freq) continue;
+      const rows = freqRows(src.freq, e.t);
+      if (!rows.length) continue;
+      const readings = new Set(rows.map(([r]) => r).filter(Boolean));
+      const fit = rows.filter(([r]) =>
+        e.r ? !r || r === e.r : !r || readings.size === 1,
+      );
+      if (!fit.length) continue;
+      out.push({
+        dict: src.title,
+        values: fit.map(([, value, text]) => ({
+          value,
+          text: text ?? String(value),
+        })),
+        ...(src.meta.freqMode === 'occurrence'
+          ? { occurrence: true as const }
+          : {}),
+      });
+    }
+    return out;
   }
 
   /**
@@ -456,7 +550,11 @@ export class Dictionary {
     const base = spelled.length ? spelled : all;
     const read = reading ? base.filter(e => e.reading === reading) : [];
     const entries = capPerDict(read.length ? read : base, MAX_ENTRIES);
-    return { matched: term, length: term.length, entries };
+    return {
+      matched: term,
+      length: term.length,
+      entries: this.#byFrequency(entries),
+    };
   }
 
   /** 勉強する is not an entry, but 勉強 is: a する-verb candidate whose noun is in the dictionary explains 勉強しました. */
@@ -530,7 +628,7 @@ export class Dictionary {
     const seen = new Set<string>();
     const out: DictEntry[] = [];
     for (const f of found) {
-      const entry = toEntry(f, reasons, this.#pitchOf(f.e));
+      const entry = toEntry(f, reasons, this.#pitchOf(f.e), this.#freqOf(f.e));
       const id = entryId(entry);
       if (seen.has(id)) continue;
       seen.add(id);
@@ -545,6 +643,7 @@ function toEntry(
   { e, src, via }: Found,
   reasons: string[],
   pitch: DictPitch[],
+  freq: DictFreq[],
 ): DictEntry {
   const { meta } = src;
   const media = (file: string): string =>
@@ -571,6 +670,7 @@ function toEntry(
     ...(badges.length ? { badges } : {}),
     ...(e.r && hasKanji(e.t) ? { furigana: distributeFurigana(e.t, e.r) } : {}),
     ...(pitch.length ? { pitch } : {}),
+    ...(freq.length ? { freq } : {}),
     ...(via ? { via: { form: via.t, tags: via.b ?? [] } } : {}),
     ...(e.k ? { src: [makeRef(e.k[0], e.k[1], src.id)] } : {}),
   };
@@ -612,11 +712,111 @@ function capPerDict(
   });
 }
 
+/** Kanji statistics shown first, in this order (the rest follow in the tag bank's order). */
+const FIRST_STATS = ['strokes', 'grade', 'jlpt', 'freq'];
+
+/** Where Yomitan puts a kanji number, by its tag bank category. */
+const STAT_GROUP: Record<string, keyof KanjiEntry['stats']> = {
+  misc: 'statistics',
+  class: 'classifications',
+  code: 'codepoints',
+  index: 'indices',
+};
+
+/** A kanji dictionary's line as the popups get it: tags described and numbers grouped and named from its tag bank. */
+function toKanji(k: CachedKanji, src: Source): KanjiEntry {
+  const { badges } = src.meta;
+  const stats: KanjiEntry['stats'] = {
+    statistics: [],
+    classifications: [],
+    codepoints: [],
+    indices: [],
+  };
+  const order = Object.keys(badges);
+  const rank = (name: string): number => {
+    const first = FIRST_STATS.indexOf(name);
+    if (first >= 0) return first - FIRST_STATS.length;
+    const i = order.indexOf(name);
+    return i < 0 ? order.length : i;
+  };
+  for (const name of Object.keys(k.s).sort((a, b) => rank(a) - rank(b))) {
+    const info = Object.hasOwn(badges, name) ? badges[name] : undefined;
+    const stat: KanjiStat = {
+      label: info?.notes ?? name,
+      value: k.s[name] ?? '',
+    };
+    stats[STAT_GROUP[info?.cat ?? ''] ?? 'statistics'].push(stat);
+  }
+  return {
+    char: k.c,
+    dict: src.title,
+    onyomi: k.o,
+    kunyomi: k.k,
+    tags: k.t.map(label => {
+      const info = Object.hasOwn(badges, label) ? badges[label] : undefined;
+      return {
+        label,
+        cat: info?.cat ?? '',
+        ...(info?.notes ? { title: info.notes } : {}),
+      };
+    }),
+    meanings: k.m,
+    stats,
+  };
+}
+
+/** freq.txt and freq.idx of a cache (see build.ts writeFreq). */
+function openFreq(cacheDir: string): Source['freq'] {
+  const idx = fs.readFileSync(path.join(cacheDir, 'freq.idx'));
+  // A copy, so the numbers are aligned whatever Buffer pool the file landed in.
+  const offsets = new Uint32Array(
+    idx.buffer.slice(idx.byteOffset, idx.byteOffset + idx.length),
+  );
+  return {
+    fd: fs.openSync(path.join(cacheDir, 'freq.txt'), 'r'),
+    offsets,
+    count: offsets.length - 1,
+  };
+}
+
+function openKanji(cacheDir: string): Source['kanji'] {
+  const index = readCacheJson<Record<string, [number, number]>>(
+    path.join(cacheDir, 'kanji.json'),
+  );
+  return index
+    ? { fd: fs.openSync(path.join(cacheDir, 'kanji.jsonl'), 'r'), index }
+    : null;
+}
+
+/** A term's frequency rows: a binary search of freq.txt, reading one line per step. */
+function freqRows(f: NonNullable<Source['freq']>, term: string): FreqRow[] {
+  let lo = 0,
+    hi = f.count - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const at = f.offsets[mid] ?? 0;
+    const len = (f.offsets[mid + 1] ?? at) - at - 1;
+    const buf = Buffer.allocUnsafe(len);
+    fs.readSync(f.fd, buf, 0, len, at);
+    const line = buf.toString('utf8');
+    const tab = line.indexOf('\t');
+    const c = compareTerms(line.slice(0, tab), term);
+    if (c === 0) return JSON.parse(line.slice(tab + 1)) as FreqRow[];
+    if (c < 0) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return [];
+}
+
 /** What the Dictionaries panel shows of a dictionary, from its build's details. */
 function infoOf(meta: BuildResult): Info {
   return {
     title: meta.title,
-    entries: meta.count + meta.pitchCount,
+    entries:
+      meta.count +
+      meta.pitchCount +
+      (meta.freqCount ?? 0) +
+      (meta.kanjiCount ?? 0),
     updatable: Boolean(meta.indexUrl),
     ...(meta.revision ? { revision: meta.revision } : {}),
     ...(meta.attribution ? { attribution: meta.attribution } : {}),

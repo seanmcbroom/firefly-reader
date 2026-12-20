@@ -168,6 +168,7 @@ static partial class Program
         w.OnOpen = delegate (int i) { OpenInAnki(k, i); };
         w.OnRef = delegate (string term, string reading) { OnRef(k, term, reading); };
         w.OnBack = delegate { OnBack(k); };
+        w.OnKanji = delegate (string c) { OnKanji(k, c); };
         w.Scanning = delegate { return layer.Held || popupScan; };
         w.OnScan = OnScan;
         w.SetStyle(styleSize, styleWidth, styleMaxHeight);

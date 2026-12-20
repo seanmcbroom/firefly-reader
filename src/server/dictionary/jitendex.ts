@@ -414,14 +414,21 @@ export function trimForDisplay(
   entries: DictEntry[],
   show: DictSettings,
 ): DictEntry[] {
-  if (show.examples && show.forms && show.furigana && show.pitch)
+  if (
+    show.examples &&
+    show.forms &&
+    show.furigana &&
+    show.pitch &&
+    show.frequency
+  )
     return entries;
   const strip = (e: DictEntry): DictEntry => {
-    const { furigana, pitch, ...rest } = e;
+    const { furigana, pitch, freq, ...rest } = e;
     return {
       ...rest,
       ...(furigana && show.furigana ? { furigana } : {}),
       ...(pitch && show.pitch ? { pitch } : {}),
+      ...(freq && show.frequency ? { freq } : {}),
     };
   };
   const senses = (sn: DictSense[] | undefined): DictSense[] | undefined =>

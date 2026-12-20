@@ -113,18 +113,22 @@ static partial class Program
         int id = Dict.Int(m["id"]);
         if (id != lookupId) return; // the mouse moved on
         var entries = new List<Dictionary<string, object>>(Dict.Objects(m, "entries"));
-        if (id == scanId) { OnScanResult(entries, Dict.Int(m["length"])); return; }
+        // No word there, but its first character is in a kanji dictionary: its kanji view (as Yomitan falls back to kanji).
+        var kanji = new List<Dictionary<string, object>>(Dict.Objects(m, "kanji"));
+        bool links = Dict.Bool(m, "kanjiLinks");
+        if (id == scanId) { OnScanResult(entries, kanji, links, Dict.Int(m["length"])); return; }
         if (id == refId)
         {
-            // A cross-reference's target: shown in place of that popup's entries, which the back row returns to.
+            // A cross-reference's target, or a headword's kanji: shown in place of that popup's entries, which the back row
+            // returns to.
             var lv = L(refLevel);
-            if (entries.Count == 0 || !popups.At(refLevel).Showing) return;
+            if ((entries.Count == 0 && kanji.Count == 0) || !popups.At(refLevel).Showing) return;
             lv.Back.Add(lv.View);
-            ShowView(refLevel, new PopupView { Entries = entries, Sentence = "", Shot = false });
+            ShowView(refLevel, new PopupView { Entries = entries, Kanji = entries.Count == 0 ? kanji : null, Links = links, Sentence = "", Shot = false });
             return;
         }
         if (layer.Hover < 0) return; // moved off the text
-        if (entries.Count == 0) { layer.Redraw(); return; } // not a word: leave the current popup alone
+        if (entries.Count == 0 && kanji.Count == 0) { layer.Redraw(); return; } // not a word: leave the current popup alone
         layer.HoverLen = Dict.Int(m["length"]);
         layer.Redraw();
         var b = layer.Flat[layer.Hover];
@@ -132,7 +136,8 @@ static partial class Program
         L(0).Back.Clear();
         int len = Dict.Int(m["length"]), start;
         string sentence = SentenceAround(layer.Hover, len, out start);
-        ShowView(0, new PopupView { Entries = entries, Sentence = sentence, Start = start, Len = len, Shot = true });
+        ShowView(0, new PopupView { Entries = entries, Kanji = entries.Count == 0 ? kanji : null, Links = links, Sentence = sentence, Start = start, Len = len, Shot = true });
+        if (entries.Count == 0) return; // a kanji is not counted as a lookup
         seenEntry = entries[0]; // counts as a lookup if the popup stays up
         seenTimer.Stop(); seenTimer.Start();
     }
@@ -143,6 +148,10 @@ static partial class Program
     class PopupView
     {
         public List<Dictionary<string, object>> Entries = new List<Dictionary<string, object>>();
+        /// <summary>A kanji view: the character from each kanji dictionary (Entries is then empty); null for words.</summary>
+        public List<Dictionary<string, object>> Kanji;
+        /// <summary>The headwords' kanji are links (a kanji dictionary is loaded).</summary>
+        public bool Links;
         public string Sentence = "";
         public int Start, Len;
         public bool Shot;
@@ -162,18 +171,26 @@ static partial class Program
     static readonly List<Level> levels = new List<Level>();
     static Level L(int k) { while (levels.Count <= k) levels.Add(new Level()); return levels[k]; }
 
+    /// <summary>What a back row to `v` says: its word, or its kanji; null when it shows nothing.</summary>
+    static string ViewName(PopupView v)
+    {
+        if (v.Kanji != null && v.Kanji.Count > 0) return Dict.Str(v.Kanji[0], "char");
+        return v.Entries.Count > 0 ? Dict.Str(v.Entries[0], "term") : null;
+    }
+
     /// <summary>Show a view in the popup at `level`, by its word, with a back row when there is one to go back to, and check its words in Anki.</summary>
     static void ShowView(int level, PopupView v)
     {
         popups.HideAbove(level); // what was opened from the old view goes with it
         var lv = L(level);
         var w = popups.At(level);
-        w.BackTo = lv.Back.Count > 0 && lv.Back[lv.Back.Count - 1].Entries.Count > 0 ? Dict.Str(lv.Back[lv.Back.Count - 1].Entries[0], "term") : null;
-        w.ShowEntries(v.Entries, lv.Anchor, Screen.FromRectangle(lv.Anchor).Bounds); // every entry; long ones scroll
+        w.BackTo = lv.Back.Count > 0 ? ViewName(lv.Back[lv.Back.Count - 1]) : null;
+        w.KanjiLinks = v.Links;
+        w.ShowEntries(v.Entries, v.Kanji, lv.Anchor, Screen.FromRectangle(lv.Anchor).Bounds); // every entry; long ones scroll
         if (level > 0) popups.Link(level - 1);
         lv.View = v;
         lv.LookupId = lookupId;
-        if (ankiOn)
+        if (ankiOn && v.Entries.Count > 0)
         {
             var items = new List<object>();
             foreach (var e in v.Entries) items.Add(new Dictionary<string, object> { { "term", Dict.Str(e, "term") }, { "reading", Dict.Str(e, "reading") } });
@@ -200,15 +217,16 @@ static partial class Program
         Send("lookup", "id", lookupId, "q", query);
     }
 
-    static void OnScanResult(List<Dictionary<string, object>> entries, int len)
+    static void OnScanResult(List<Dictionary<string, object>> entries, List<Dictionary<string, object>> kanji, bool links, int len)
     {
         var parent = popups.At(scanParent);
-        if (entries.Count == 0 || !parent.Showing) return; // not a word: leave the popups alone
+        if ((entries.Count == 0 && kanji.Count == 0) || !parent.Showing) return; // not a word: leave the popups alone
         int k = scanParent + 1;
         L(k).Anchor = scanAnchor;
         L(k).Back.Clear();
-        ShowView(k, new PopupView { Entries = entries, Sentence = scanSentence, Start = scanStart, Len = Math.Min(len, Math.Max(0, scanSentence.Length - scanStart)), Shot = false });
+        ShowView(k, new PopupView { Entries = entries, Kanji = entries.Count == 0 ? kanji : null, Links = links, Sentence = scanSentence, Start = scanStart, Len = Math.Min(len, Math.Max(0, scanSentence.Length - scanStart)), Shot = false });
         parent.MarkScanned(len);
+        if (entries.Count == 0) return;
         seenEntry = entries[0]; // counts as a lookup if it stays up
         seenTimer.Stop(); seenTimer.Start();
     }
@@ -223,6 +241,15 @@ static partial class Program
         refId = ++lookupId;
         refLevel = level;
         Send("lookup", "id", lookupId, "q", term, "exact", true, "reading", reading);
+    }
+
+    /// <summary>A headword's kanji was clicked: look it up in the kanji dictionaries and show it like a cross-reference's target.</summary>
+    static void OnKanji(int level, string c)
+    {
+        StopSeen();
+        refId = ++lookupId;
+        refLevel = level;
+        Send("lookup", "id", lookupId, "q", c, "kanji", true);
     }
 
     static void OnBack(int level)

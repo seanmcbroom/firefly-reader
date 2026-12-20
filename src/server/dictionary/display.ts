@@ -20,7 +20,10 @@ export function popupEntries(
   settings: DictSettings,
   { q, exact, reading, merge }: PopupQuery,
 ): LookupResponse {
-  const found = exact ? dict.lookupExact(q, reading) : dict.lookup(q);
+  const lookedUp = exact ? dict.lookupExact(q, reading) : dict.lookup(q);
+  const found = dict.hasKanji
+    ? { ...lookedUp, kanjiLinks: true as const }
+    : lookedUp;
   if (!merge)
     return {
       ...found,

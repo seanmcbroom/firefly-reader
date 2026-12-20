@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Text;
 
 partial class PopupWindow
@@ -419,10 +420,13 @@ partial class PopupWindow
 
     // ---- the row under the headword: its tags and how it was reached ----
 
-    /// <summary>One item after the headword. Kind: 0 a tag (outlined), 1 a "★ common" tag (highlighter), 2 an italic note.</summary>
+    /// <summary>
+    /// One item after the headword. Kind: 0 a tag (outlined), 1 a "★ common" tag (highlighter), 2 an italic note, 3 a frequency
+    /// tag (the dictionary's name on green, `Label`, then its ranks: entry.ts freqTag).
+    /// </summary>
     class Piece
     {
-        public string Text;
+        public string Text, Label;
         public int Kind;
         public float W;
     }
@@ -435,6 +439,13 @@ partial class PopupWindow
             string label = Dict.Str(b, "label");
             if (label == "★") label = "★ common";
             list.Add(new Piece { Text = label, Kind = Dict.Str(b, "cat") == "popular" ? 1 : 0, W = TextW(g, label, fBadge) + 10 * u });
+        }
+        foreach (var f in Dict.Objects(en, "freq"))
+        {
+            var values = new List<string>();
+            foreach (var v in Dict.Objects(f, "values")) values.Add(Dict.Str(v, "text"));
+            string label = Dict.Str(f, "dict"), text = string.Join(", ", values.ToArray());
+            list.Add(new Piece { Text = text, Label = label, Kind = 3, W = TextW(g, label, fBadge) + 10 * u + TextW(g, text, fBadge) + 12 * u });
         }
         string how = Dict.Join(Dict.Arr(en, "reasons"), " ← ");
         if (how.Length > 0) list.Add(new Piece { Text = how, Kind = 2, W = TextW(g, how, fSmallItalic) });
@@ -449,7 +460,7 @@ partial class PopupWindow
         return list;
     }
 
-    float Gap(Piece a, Piece b) { return a.Kind <= 1 && b.Kind <= 1 ? 4 * u : 12 * u; }
+    float Gap(Piece a, Piece b) { return a.Kind != 2 && b.Kind != 2 ? 4 * u : 12 * u; }
 
     /// <summary>Draw the pieces from (x, y), wrapping to `left` below when one would pass `right`. Returns the y below them.</summary>
     float DrawPieces(Graphics g, List<Piece> list, float left, float right, float x, float y, bool draw)
@@ -464,7 +475,22 @@ partial class PopupWindow
                 if (cx > left && cx + p.W > right) { cx = left; y += lineH; }
                 if (draw)
                 {
-                    if (p.Kind <= 1)
+                    if (p.Kind == 3)
+                    {
+                        var r = new RectangleF(cx, y + 1 * u, p.W, 16 * u);
+                        float lw = TextW(g, p.Label, fBadge) + 10 * u;
+                        using (var path = Gfx.Rounded(r, 2 * u))
+                        {
+                            var clip = g.Clip;
+                            g.SetClip(path, CombineMode.Intersect);
+                            using (var green = new SolidBrush(Palette.TagFreq)) g.FillRectangle(green, r.X, r.Y, lw, r.Height);
+                            g.Clip = clip;
+                        }
+                        Gfx.DrawRounded(g, pal.Line, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 2 * u);
+                        using (var on = new SolidBrush(Palette.OnTag)) g.DrawString(p.Label, fBadge, on, cx + 5 * u, y + 2 * u, sfLine);
+                        using (var b = new SolidBrush(pal.Ink)) g.DrawString(p.Text, fBadge, b, cx + lw + 6 * u, y + 2 * u, sfLine);
+                    }
+                    else if (p.Kind <= 1)
                     {
                         var r = new RectangleF(cx, y + 1 * u, p.W, 16 * u);
                         if (p.Kind == 1) Gfx.FillRounded(g, pal.Hl, r, 2 * u);

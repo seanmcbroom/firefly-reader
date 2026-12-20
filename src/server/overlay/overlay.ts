@@ -301,9 +301,24 @@ export class Overlay {
     });
   }
 
-  /** A word under the cursor, or (`exact`) a click on a cross-reference in a popup. */
+  /**
+   * A word under the cursor, (`exact`) a click on a cross-reference in a popup, or (`kanji`) a click on a headword's kanji. A
+   * word that isn't there may answer with its first character's kanji instead (`kanji`, as on the page).
+   */
   #lookup(m: Msg): void {
     const { dict, config } = this.#deps;
+    if (m.kanji) {
+      const c = [...asText(m.q)][0] ?? '';
+      const kanji = c ? dict.kanji(c) : [];
+      this.#send({
+        type: 'lookupResult',
+        id: m.id,
+        length: kanji.length ? 1 : 0,
+        entries: [],
+        kanji,
+      });
+      return;
+    }
     const res = popupEntries(dict, config.dictionary, {
       q: asText(m.q),
       exact: Boolean(m.exact),
@@ -315,6 +330,8 @@ export class Overlay {
       id: m.id,
       length: res.length,
       entries: res.entries,
+      ...(res.kanji ? { kanji: res.kanji } : {}),
+      ...(res.kanjiLinks ? { kanjiLinks: true } : {}),
     });
   }
 

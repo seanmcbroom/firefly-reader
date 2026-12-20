@@ -87,7 +87,7 @@ Put a small hand-built Yomitan zip in the scratch `dict/`: `index.json`, a `term
 Jitendex-like structured one (`data-sc-content` names), a redirect (`[term, reasons]` gloss), a `<details>` block; a
 `term_meta_bank_1.json` with pitch rows; a `tag_bank_1.json`; a picture. Check `GET /api/lookup` (inflected text, `exact=1`,
 `r=`), the order and on/off routes, and delete the zip afterwards. A change to what the build writes needs a
-`CACHE_VERSION` bump ([dictionary.md](dictionary.md#cache_version-currently-10)).
+`CACHE_VERSION` bump ([dictionary.md](dictionary.md#cache_version-currently-11)).
 
 ## Anki
 

@@ -272,6 +272,8 @@ export interface DictSettings {
   furigana: boolean;
   /** Pitch accent from the installed pitch dictionaries. */
   pitch: boolean;
+  /** The frequency tags from the installed frequency dictionaries (words are sorted by frequency either way). */
+  frequency: boolean;
   textSize: number;
   width: PopupWidth;
   maxHeight: number;
@@ -283,6 +285,7 @@ export const DEFAULT_DICT_SETTINGS: DictSettings = {
   forms: true,
   furigana: true,
   pitch: true,
+  frequency: true,
   textSize: 100,
   width: 'normal',
   maxHeight: 60,
@@ -295,6 +298,7 @@ export const DICT_SWITCHES = [
   'forms',
   'furigana',
   'pitch',
+  'frequency',
 ] as const;
 
 /** The allowed range of each number setting of the popups (the page offers a few steps inside them). */
@@ -304,11 +308,59 @@ export const DICT_NUMBER_RANGES = {
   entries: [1, 10],
 } as const;
 
-/** GET /api/lookup?q=text: the longest word at the start of `q`, and the entries for it (`length` characters of `q`). */
+/**
+ * GET /api/lookup?q=text: the longest word at the start of `q`, and the entries for it (`length` characters of `q`). When no
+ * word starts there but a kanji dictionary has the first character, `kanji` holds it (`length` 1), as Yomitan falls back to
+ * its kanji. `kanjiLinks`: a kanji dictionary is loaded, so the headword's kanji can be clicked to show them.
+ */
 export interface LookupResponse {
   matched: string;
   length: number;
   entries: DictEntry[];
+  kanji?: KanjiEntry[];
+  kanjiLinks?: true;
+}
+
+/**
+ * One frequency dictionary's ranks for a word: every row it has for the word's spelling and reading (Jiten has two, the second
+ * for the word written in kana, "2571㋕"), with the dictionary's own text for each. `occurrence`: the values are counts, so
+ * higher is more frequent (most frequency dictionaries give ranks: 1 is the most frequent).
+ */
+export interface DictFreq {
+  dict: string;
+  values: { value: number; text: string }[];
+  occurrence?: true;
+}
+
+/** A kanji's statistic, classification, code or dictionary index: its name from the tag bank ("Stroke count") and value. */
+export interface KanjiStat {
+  label: string;
+  value: string;
+}
+
+/**
+ * A character from a kanji dictionary (KANJIDIC), laid out as Yomitan does: tags, meanings, on and kun readings, then its
+ * numbers grouped by their tag bank category (misc: statistics; class: classifications; code: codepoints; index: dictionary
+ * indices).
+ */
+export interface KanjiEntry {
+  char: string;
+  dict: string;
+  onyomi: string[];
+  kunyomi: string[];
+  tags: DictBadge[];
+  meanings: string[];
+  stats: {
+    statistics: KanjiStat[];
+    classifications: KanjiStat[];
+    codepoints: KanjiStat[];
+    indices: KanjiStat[];
+  };
+}
+
+/** GET /api/kanji?c=食: the character in every loaded kanji dictionary (none: not in any). */
+export interface KanjiResponse {
+  entries: KanjiEntry[];
 }
 
 /** One dictionary's pitch accent for a word: `positions` are mora numbers after which the pitch drops (0 = never). */
@@ -349,6 +401,8 @@ export interface DictEntry {
   furigana?: FuriganaSegment[];
   /** Pitch accent of the headword's reading: the downstep position (0 = flat) of each pattern, from the pitch dictionaries. */
   pitch?: DictPitch[];
+  /** How frequent the word is, from each loaded frequency dictionary that has it, in dictionary order. */
+  freq?: DictFreq[];
   /**
    * Where the entry's rows are in the dictionary zips (several for a merged entry), so an Anki card can show them as Yomitan
    * does. Opaque: made and read by the server's Dictionary.

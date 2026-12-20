@@ -23,6 +23,8 @@ class Palette
     public static readonly Color TagPos = Color.FromArgb(0x56, 0x56, 0x56), TagMisc = Color.FromArgb(0xa5, 0x2a, 0x2a),
         TagField = Color.FromArgb(0x80, 0x00, 0x80), TagDialect = Color.FromArgb(0x00, 0x80, 0x00),
         TagKana = Color.FromArgb(0xdc, 0x14, 0x3c), OnTag = Color.White;
+    /// <summary>A frequency dictionary's name on its tag (--tag-freq), white text (--on-tag).</summary>
+    public static readonly Color TagFreq = Color.FromArgb(0x2e, 0x6b, 0x3f);
     /// <summary>The forms table's outdated/old marks (--tag-old) and the "wasei" chip, dark text on orange (--tag-wasei, --on-tag-wasei).</summary>
     public static readonly Color TagOld = Color.FromArgb(0x2c, 0x4f, 0xa8), TagWasei = Color.FromArgb(0xf0, 0xa0, 0x20),
         OnTagWasei = Color.FromArgb(0x1c, 0x1c, 0x1c);

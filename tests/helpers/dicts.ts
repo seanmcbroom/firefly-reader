@@ -79,6 +79,58 @@ export const PITCH: ZipFiles = {
   ],
 };
 
+/** A frequency dictionary (Jiten style): ranks with and without a reading, and a kana-written rank ("㋕"). */
+export const FREQ: ZipFiles = {
+  'index.json': { title: 'Freq', frequencyMode: 'rank-based' },
+  'term_meta_bank_1.json': [
+    [
+      '下',
+      'freq',
+      { reading: 'しも', frequency: { value: 50, displayValue: '50' } },
+    ],
+    ['下', 'freq', { reading: 'した', frequency: 900 }],
+    [
+      '下',
+      'freq',
+      { reading: 'した', frequency: { value: 4000, displayValue: '4000㋕' } },
+    ],
+    ['食べる', 'freq', { reading: 'たべる', frequency: 189 }],
+    ['は', 'freq', 2],
+    ['猫', 'freq', '7k'],
+  ],
+};
+
+/** A kanji dictionary (KANJIDIC style): a tag bank naming the stats, two characters. */
+export const KANJI: ZipFiles = {
+  'index.json': { title: 'Kanji' },
+  'tag_bank_1.json': [
+    ['jouyou', 'frequent', -5, 'included in list of regular-use characters', 0],
+    ['freq', 'misc', 0, 'Frequency', 0],
+    ['strokes', 'misc', 0, 'Stroke count', 0],
+    ['skip', 'class', 0, 'SKIP code', 0],
+    ['ucs', 'code', 0, 'Unicode hex code', 0],
+    ['heisig', 'index', 0, 'Remembering The Kanji', 0],
+  ],
+  'kanji_bank_1.json': [
+    [
+      '食',
+      'ショク ジキ',
+      'く.う た.べる',
+      'jouyou',
+      ['eat', 'food'],
+      {
+        freq: '328',
+        strokes: '9',
+        skip: '2-2-7',
+        ucs: '98df',
+        heisig: '1472',
+        odd: 'x',
+      },
+    ],
+    ['蛍', 'ケイ', 'ほたる', '', ['firefly'], { strokes: '11' }],
+  ],
+};
+
 export function writeDict(dir: string, id: string, files: ZipFiles): string {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, id);

@@ -17,7 +17,9 @@ import { $, api, flash, flashError, setChip, setNote } from '../../lib/util.ts';
 function suggest(field: string): string {
   const n = field.toLowerCase();
   // Not filled yet (audio, pitch accent, a translation) or by another add-on (AnkiMorphs' am-score): left empty.
-  if (/translat|audio|sound|pitch|score|freq/.test(n)) return '';
+  if (/translat|audio|sound|pitch|score/.test(n)) return '';
+  if (/freq/.test(n))
+    return /s$/.test(n) ? '{frequencies}' : '{frequency-harmonic-rank}';
   if (/^(expression|word|vocab|front|term|japanese)$/.test(n))
     return '{expression}';
   if (/kanji/.test(n)) return '{kanji}';

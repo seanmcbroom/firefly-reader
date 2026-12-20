@@ -25,6 +25,7 @@
   --tag-field: #800080; /* purple */
   --tag-dialect: #008000; /* green */
   --tag-kana: #dc143c; /* crimson: "kana", usually written in kana (Jitendex's own red for special forms) */
+  --tag-freq: #2e6b3f; /* green: a frequency dictionary's name, on its tag (Yomitan's frequency tags) */
   --tag-old: #2c4fa8; /* blue: the forms table's outdated and old-kanji marks */
   --on-tag: #fff;
   --tag-wasei: #f0a020; /* Jitendex's orange "wasei" chip (a loanword coined in Japan), with dark text */
@@ -587,8 +588,31 @@ body.desktop-mode #tab-lines { display: none; }
   font: 600 11px/16px var(--ui); color: var(--ink-2); vertical-align: 4px; white-space: nowrap;
 }
 .popup .badge.pop { background: var(--hl); border-color: var(--hl); color: var(--on-hl); }
+/* a frequency dictionary's tag: its name on green, then its ranks */
+.popup .meta > :is(.badge, .freq) + .freq { margin-left: 4px; }
+.popup .freq { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font: 600 11px/16px var(--ui); vertical-align: 4px; white-space: nowrap; }
+.popup .freq .fd { padding: 0 5px; background: var(--tag-freq); color: var(--on-tag); }
+.popup .freq .fv { padding: 0 6px; color: var(--ink); }
 .popup .back { display: block; margin: -2px 0 8px; font: 600 12px/1.4 var(--ui); color: var(--ink-2); }
 .popup .back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* a headword's kanji, when a kanji dictionary is loaded: a click shows it (src/shared/kanji.ts linkKanji) */
+.popup .term .kj { cursor: pointer; text-decoration: underline dotted var(--muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.popup .term .kj:hover { color: var(--red); text-decoration-color: var(--red); }
+/* a kanji from a kanji dictionary (src/shared/kanji.ts): the character and its tags, then its sections stacked */
+.popup .kanji + .kanji { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.popup .khead { display: flex; align-items: center; gap: 12px; }
+.popup .kglyph { font: 700 64px/1.15 var(--read); color: var(--ink); }
+.popup .ktags { display: flex; flex-wrap: wrap; gap: 4px; }
+.popup .ktags .badge { vertical-align: 0; }
+.popup .ks { margin-top: 10px; }
+.popup .ks h4 { margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--hair); font: 700 11px/1.6 var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.popup .km { font: 14px/1.55 var(--read); color: var(--ink); }
+.popup .kr { font: 14px/1.6 var(--read); color: var(--ink); }
+.popup .kr .sep { color: var(--muted); }
+.popup .kstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; margin: 0; font: 12px/1.6 var(--ui); }
+.popup .kstats > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.popup .kstats dt { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.popup .kstats dd { margin: 0; color: var(--ink); white-space: nowrap; }
 .popup .dict { float: right; margin-left: 12px; font-family: var(--ui); font-size: 11px; color: var(--muted); }
 /* the entry itself (headword, reading, glosses) is in the reading face; labels, chips and counts stay in the UI face */
 .popup ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-family: var(--read); line-height: 1.55; }

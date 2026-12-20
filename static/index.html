@@ -232,12 +232,13 @@
           </select>
         </div>
         <div class="row top">
-          <span class="lbl">Show<button type="button" class="tip" aria-label="About these parts" data-tip="Parts of entries. Turn them off for a shorter popup. Anki cards follow these too. Pitch accent needs a pitch dictionary in Dictionaries.">?</button></span>
+          <span class="lbl">Show<button type="button" class="tip" aria-label="About these parts" data-tip="Parts of entries. Turn them off for a shorter popup. Anki cards follow these too. Pitch accent needs a pitch dictionary in Dictionaries, frequency a frequency dictionary. Words are sorted by frequency even with its tags hidden.">?</button></span>
           <div class="checks" role="group" aria-label="Show in the popup">
             <label class="check"><input type="checkbox" data-setting="examples" checked> Example sentences</label>
             <label class="check"><input type="checkbox" data-setting="forms" checked> Other spellings and readings</label>
             <label class="check"><input type="checkbox" data-setting="furigana" checked> Furigana over kanji</label>
             <label class="check"><input type="checkbox" data-setting="pitch" checked> Pitch accent</label>
+            <label class="check"><input type="checkbox" data-setting="frequency" checked> Frequency</label>
           </div>
         </div>
       </div>
@@ -270,6 +271,8 @@
           <option value="{sentence-plain}" label="The sentence"></option>
           <option value="{screenshot}" label="A screenshot"></option>
           <option value="{dictionary}" label="Dictionary name"></option>
+          <option value="{frequency-harmonic-rank}" label="One frequency rank, to sort cards by; empty when unranked"></option>
+          <option value="{frequencies}" label="Every frequency rank, as Jiten: 189, Jiten: 13884㋕"></option>
         </datalist>
       </div>
       <div class="formfoot">

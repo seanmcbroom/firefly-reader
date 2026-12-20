@@ -1,5 +1,6 @@
 // Converts a Yomitan zip into the on-disk cache: entries.jsonl (one cleaned entry per line, CachedEntry), index.json (term or
-// reading -> offsets in entries.jsonl), pitch.json and media/; Dictionary.add writes meta.json from what this returns. The
+// reading -> offsets in entries.jsonl), pitch.json, freq.txt and freq.idx (frequency rows, sorted by term), kanji.jsonl and
+// kanji.json (a kanji dictionary's characters), and media/; Dictionary.add writes meta.json from what this returns. The
 // format is described in docs/dictionary.md. Big dictionaries take a while, so the server runs this file as a worker thread
 // (see Dictionary.add) to keep lookups and SSE responsive during a build.
 import fs from 'node:fs';
@@ -82,10 +83,29 @@ const SKIP_CONTENT = new Set([
   'lang-source',
 ]);
 /** Bump it whenever the cache format changes: every cache is then rebuilt. Its history is in docs/dictionary.md. */
-export const CACHE_VERSION = 10;
+export const CACHE_VERSION = 11;
 
 /** Pitch accent rows of a dictionary (pitch.json): term -> [reading, downstep positions] for each reading. */
 export type PitchTable = Record<string, [string, number[]][]>;
+
+/**
+ * One frequency row of a term, as freq.txt keeps it: [reading ('' when the row names none: every reading), value, the
+ * dictionary's own text for it when that is not just the number (Jiten's "2571㋕": the rank written in kana)].
+ */
+export type FreqRow = [string, number, string?];
+
+/**
+ * A kanji dictionary's character (one line of kanji.jsonl): on and kun readings, tags (from its tag bank: "jouyou"), meanings,
+ * and statistics by tag name ("strokes": "9", "skip": "1-3-6"), as Yomitan's kanji_bank rows give them.
+ */
+export interface CachedKanji {
+  c: string;
+  o: string[];
+  k: string[];
+  t: string[];
+  m: string[];
+  s: Record<string, string>;
+}
 
 /** Plain text of structured content from a dictionary without Jitendex's structure. */
 function flattenContent(node: ContentNode | undefined): string {
@@ -168,6 +188,11 @@ export interface BuildResult {
   count: number;
   /** Pitch accent rows (a pitch dictionary has these and no entries). */
   pitchCount: number;
+  /** Frequency rows (freq.txt), and whether their values are ranks or counts (index.json frequencyMode). */
+  freqCount?: number;
+  freqMode?: 'rank' | 'occurrence';
+  /** Characters of a kanji dictionary (kanji.jsonl). */
+  kanjiCount?: number;
   revision?: string;
   attribution?: string;
   indexUrl?: string;
@@ -179,13 +204,35 @@ export interface BuildResult {
 const trimmed = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() ? v.trim() : undefined;
 
-/** The pitch accent rows of a zip's term_meta banks: [term, "pitch", { reading, pitches: [{ position }] }]. */
-function readPitch(zip: ZipArchive): {
-  table: PitchTable;
-  count: number;
+/** A frequency's value and its own text: a number, a string ("12k" counts as 12), or { value, displayValue }. */
+function freqValue(f: unknown): [number, string?] | null {
+  if (typeof f === 'number') return Number.isFinite(f) ? [f] : null;
+  if (typeof f === 'string') {
+    const n = parseFloat(f);
+    return Number.isFinite(n) ? [n, f] : null;
+  }
+  const o = f as { value?: unknown; displayValue?: unknown } | null;
+  if (!o || typeof o.value !== 'number' || !Number.isFinite(o.value))
+    return null;
+  return typeof o.displayValue === 'string'
+    ? [o.value, o.displayValue]
+    : [o.value];
+}
+
+/**
+ * The rows of a zip's term_meta banks: pitch accent ([term, "pitch", { reading, pitches: [{ position }] }]) and frequency
+ * ([term, "freq", value] or [term, "freq", { reading, frequency: value }]).
+ */
+function readMeta(zip: ZipArchive): {
+  pitch: PitchTable;
+  pitchCount: number;
+  freq: Map<string, FreqRow[]>;
+  freqCount: number;
 } {
-  const table = Object.create(null) as PitchTable;
-  let count = 0;
+  const pitch = Object.create(null) as PitchTable;
+  const freq = new Map<string, FreqRow[]>();
+  let pitchCount = 0,
+    freqCount = 0;
   for (const name of bankNames(zip, 'term_meta')) {
     let rows: unknown;
     try {
@@ -195,20 +242,112 @@ function readPitch(zip: ZipArchive): {
     }
     if (!Array.isArray(rows)) continue;
     for (const row of rows as unknown[]) {
-      if (!Array.isArray(row) || row[1] !== 'pitch') continue;
-      const [term, , data] = row as [unknown, unknown, unknown];
+      if (!Array.isArray(row) || typeof row[0] !== 'string') continue;
+      const [term, kind, data] = row as [string, unknown, unknown];
+      if (kind === 'freq') {
+        const d = data as { reading?: unknown; frequency?: unknown } | null;
+        const withReading =
+          d !== null && typeof d === 'object' && typeof d.reading === 'string';
+        const v = freqValue(withReading ? d.frequency : data);
+        if (!v) continue;
+        const [value, text] = v;
+        const out: FreqRow = [withReading ? String(d.reading) : '', value];
+        if (text !== undefined && text !== String(value)) out.push(text);
+        const list = freq.get(term);
+        if (list) list.push(out);
+        else freq.set(term, [out]);
+        freqCount++;
+        continue;
+      }
+      if (kind !== 'pitch') continue;
       const d = data as { reading?: unknown; pitches?: unknown } | null;
-      if (typeof term !== 'string' || !d || !Array.isArray(d.pitches)) continue;
+      if (!d || !Array.isArray(d.pitches)) continue;
       const positions = (d.pitches as { position?: unknown }[])
         .map(p => p.position)
         .filter((n): n is number => typeof n === 'number');
       if (!positions.length) continue;
       const reading = typeof d.reading === 'string' ? d.reading : term;
-      (table[term] ??= []).push([reading, positions]);
-      count++;
+      (pitch[term] ??= []).push([reading, positions]);
+      pitchCount++;
     }
   }
-  return { table, count };
+  return { pitch, pitchCount, freq, freqCount };
+}
+
+/** Terms compare as JavaScript strings do (UTF-16 code units): the order freq.txt is sorted in and searched by. */
+export const compareTerms = (a: string, b: string): number =>
+  a < b ? -1 : a > b ? 1 : 0;
+
+/**
+ * Write the frequency rows, one term a line ("term<TAB>[rows]") sorted by term, to freq.txt, and where each line starts (and
+ * where the file ends) to freq.idx as 32-bit numbers, so a lookup can binary search the file without loading it.
+ */
+function writeFreq(cacheDir: string, freq: Map<string, FreqRow[]>): void {
+  const terms = [...freq.keys()].sort(compareTerms);
+  const offsets = new Uint32Array(terms.length + 1);
+  const parts: Buffer[] = [];
+  let at = 0;
+  for (const [i, term] of terms.entries()) {
+    offsets[i] = at;
+    const line = Buffer.from(`${term}\t${JSON.stringify(freq.get(term))}\n`);
+    parts.push(line);
+    at += line.length;
+  }
+  offsets[terms.length] = at;
+  fs.writeFileSync(path.join(cacheDir, 'freq.txt'), Buffer.concat(parts));
+  fs.writeFileSync(path.join(cacheDir, 'freq.idx'), offsets);
+}
+
+const strings = (v: unknown): string[] =>
+  typeof v === 'string' ? v.split(' ').filter(Boolean) : [];
+
+/**
+ * A kanji dictionary's kanji_bank rows: [character, onyomi, kunyomi, tags, meanings, stats] (format 3; format 1 lists the
+ * meanings from the fifth item on, with no stats), written to kanji.jsonl with kanji.json (character -> [offset, length]).
+ */
+function writeKanji(zip: ZipArchive, cacheDir: string): number {
+  const index = Object.create(null) as Record<string, [number, number]>;
+  const parts: Buffer[] = [];
+  let at = 0;
+  for (const name of bankNames(zip, 'kanji')) {
+    let rows: unknown;
+    try {
+      rows = readZipJson(zip, name);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows as unknown[]) {
+      if (!Array.isArray(row) || typeof row[0] !== 'string' || !row[0])
+        continue;
+      const [c, on, kun, tags, meanings, stats] = row as unknown[];
+      const s = Object.create(null) as Record<string, string>;
+      if (stats && typeof stats === 'object' && !Array.isArray(stats))
+        for (const [k, v] of Object.entries(stats))
+          if (typeof v === 'string' || typeof v === 'number') s[k] = String(v);
+      const kanji: CachedKanji = {
+        c: String(c),
+        o: strings(on),
+        k: strings(kun),
+        t: strings(tags),
+        m: (Array.isArray(meanings) ? meanings : row.slice(4)).filter(
+          (m): m is string => typeof m === 'string' && m !== '',
+        ),
+        s,
+      };
+      if (Object.hasOwn(index, kanji.c)) continue; // the first row of a character wins
+      const line = Buffer.from(JSON.stringify(kanji) + '\n');
+      index[kanji.c] = [at, line.length - 1];
+      parts.push(line);
+      at += line.length;
+    }
+  }
+  const count = Object.keys(index).length;
+  if (count) {
+    fs.writeFileSync(path.join(cacheDir, 'kanji.jsonl'), Buffer.concat(parts));
+    fs.writeFileSync(path.join(cacheDir, 'kanji.json'), JSON.stringify(index));
+  }
+  return count;
 }
 
 /** Convert a Yomitan zip into the cache in `cacheDir`. The zip is read into memory whole; the term banks are parsed one at a time. */
@@ -317,17 +456,26 @@ function buildCache(
     onProgress?.(Math.round(((bi + 1) / banks.length) * 100));
   }
   fs.closeSync(fd);
-  const pitch = readPitch(zip);
-  result.pitchCount = pitch.count;
-  if (!result.count && !pitch.count)
+  const meta = readMeta(zip);
+  result.pitchCount = meta.pitchCount;
+  if (meta.freqCount) {
+    writeFreq(cacheDir, meta.freq);
+    result.freqCount = meta.freqCount;
+    result.freqMode =
+      info.frequencyMode === 'occurrence-based' ? 'occurrence' : 'rank';
+  }
+  meta.freq.clear();
+  const kanjiCount = writeKanji(zip, cacheDir);
+  if (kanjiCount) result.kanjiCount = kanjiCount;
+  if (!result.count && !meta.pitchCount && !meta.freqCount && !kanjiCount)
     throw new Error(
       'no dictionary entries found; is this a Yomitan dictionary zip?',
     );
   fs.writeFileSync(path.join(cacheDir, 'index.json'), JSON.stringify(index));
-  if (pitch.count)
+  if (meta.pitchCount)
     fs.writeFileSync(
       path.join(cacheDir, 'pitch.json'),
-      JSON.stringify(pitch.table),
+      JSON.stringify(meta.pitch),
     );
   if (ctx.images.size) {
     // Pictures the entries show (Jitendex has a few, as AVIF), served by GET /api/dicts/media.

@@ -36,12 +36,14 @@ export interface IndexJson {
   isUpdatable?: boolean;
   indexUrl?: string;
   downloadUrl?: string;
+  /** A frequency dictionary's: rank-based (1 is the most frequent) or occurrence-based (a count: higher is more frequent). */
+  frequencyMode?: string;
 }
 
 /** The zip's banks of one kind (term_bank_1.json, term_bank_2.json…), in the zip's order. */
 export function bankNames(
   zip: ZipArchive,
-  kind: 'term' | 'term_meta' | 'tag',
+  kind: 'term' | 'term_meta' | 'tag' | 'kanji',
 ): string[] {
   const name = new RegExp(`^${kind}_bank_\\d+\\.json$`);
   return zip.names.filter(n => name.test(n));

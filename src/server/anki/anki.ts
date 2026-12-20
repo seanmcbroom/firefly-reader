@@ -16,6 +16,7 @@ import {
   type AnkiStatusResponse,
   type AnkiWord,
   type DictEntry,
+  type DictFreq,
   type DictSection,
   type DictSettings,
 } from '../../shared/api.ts';
@@ -113,6 +114,28 @@ function kanjiOf(entry: DictEntry): string {
   return spellings.find(k => k !== '∅' && hasKanji(k)) ?? '';
 }
 
+/**
+ * {frequency-harmonic-rank}: Yomitan's one number for a word, to sort cards by. Each rank-based dictionary's best (lowest)
+ * rank, then their harmonic mean, rounded down. Empty when no frequency dictionary ranks the word.
+ */
+export function harmonicRank(freq: DictFreq[]): string {
+  const ranks = freq
+    .filter(f => !f.occurrence && f.values.length)
+    .map(f => Math.min(...f.values.map(v => v.value)))
+    .filter(r => r > 0);
+  if (!ranks.length) return '';
+  return String(
+    Math.floor(ranks.length / ranks.reduce((sum, r) => sum + 1 / r, 0)),
+  );
+}
+
+/** {frequencies}: every value of every frequency dictionary, as "Jiten: 189, Jiten: 13884㋕". */
+export function frequencyList(freq: DictFreq[]): string {
+  return freq
+    .flatMap(f => f.values.map(v => `${f.dict}: ${v.text}`))
+    .join(', ');
+}
+
 /** The tokens a field template can use; each is only worked out if a template uses it. */
 type Tokens = Record<string, () => string>;
 
@@ -127,8 +150,11 @@ function tokens(
   originals: () => OriginalRow[],
   media: GlossaryMedia,
   display: DictSettings,
+  freq: () => DictFreq[],
 ): Tokens {
   const { entry } = card;
+  let ranks: DictFreq[] | undefined;
+  const frequencies = (): DictFreq[] => (ranks ??= freq());
   const s = card.sentence ?? '';
   const start = Math.max(0, Math.min(card.start ?? 0, s.length));
   const end = Math.max(start, Math.min(start + (card.len ?? 0), s.length));
@@ -167,6 +193,8 @@ function tokens(
     'sentence-plain': () => escapeHtml(s),
     screenshot: () => (shot ? `<img src="${escapeHtml(shot)}">` : ''),
     dictionary: () => escapeHtml(entry.dict),
+    'frequency-harmonic-rank': () => harmonicRank(frequencies()),
+    frequencies: () => escapeHtml(frequencyList(frequencies())),
   };
 }
 
@@ -342,7 +370,10 @@ export class Anki {
         Array.isArray(entry.src) ? entry.src : [],
         entry.term,
       ));
-    const t = tokens(card, shot, originals, media, this.#app.dictionary);
+    // From the dictionaries, not the entry: the popup may hide its frequency tags (Settings), and the backfill has no popup.
+    const t = tokens(card, shot, originals, media, this.#app.dictionary, () =>
+      this.#dict.frequencies(entry.term, entry.reading),
+    );
     const done = new Map<string, string>();
     const fields: Record<string, string> = {};
     for (const [name, template] of Object.entries(c.fields))

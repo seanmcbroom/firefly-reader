@@ -53,6 +53,9 @@ about 500 MB of JSON) so lookups and events keep flowing during a build.
 | `index.json` | `{ term or reading: [offset, length, offset, length, …] }` into `entries.jsonl` |
 | `meta.json` | `stamp`, plus the `BuildResult`: title, count, `pitchCount`, revision, attribution, `indexUrl`/`downloadUrl`, `badges` (the tag bank), `tags` (Jitendex's sense tags) |
 | `pitch.json` | `{ term: [[reading, [downstep positions]], …] }`, only for a dictionary with pitch rows |
+| `freq.txt` | a frequency dictionary's rows, one term a line, sorted by term (JavaScript string order): `term<TAB>[[reading or "", value, its own text if not just the number], …]` |
+| `freq.idx` | where each line of `freq.txt` starts, and where the file ends, as 32-bit numbers |
+| `kanji.jsonl`, `kanji.json` | a kanji dictionary's characters (`CachedKanji`: on, kun, tags, meanings, stats), and character → `[offset, length]` |
 | `media/` | the pictures entries show (Jitendex's are AVIF), served by `GET /api/dicts/media` |
 
 The cache is rebuilt when `meta.json`'s `stamp` (`CACHE_VERSION:mtime:size` of the zip) doesn't match: a new zip, a replaced
@@ -72,7 +75,7 @@ one, or a new cache version. A failed build deletes the half-built folder.
 | `k` | `[bank number, row]` of the original row in the zip (Anki reads it back) |
 | `d` | drop-downs (`<details>`) of a dictionary without Jitendex's structure |
 
-### `CACHE_VERSION` (currently 10)
+### `CACHE_VERSION` (currently 11)
 
 **Bump it in `build.ts` whenever the cache format or what a build extracts changes**: every installed dictionary is then
 rebuilt once at the next start. History (from 4; earlier versions weren't recorded):
@@ -86,6 +89,7 @@ rebuilt once at the next start. History (from 4; earlier versions weren't record
 | 8 | original row positions (`k`) |
 | 9 | pitch accent banks (`pitch.json`) |
 | 10 | drop-downs (`d`) |
+| 11 | frequency rows (`freq.txt`, `freq.idx`), kanji dictionaries (`kanji.jsonl`, `kanji.json`) |
 
 ## Jitendex's structure (`jitendex.ts`)
 
@@ -103,6 +107,31 @@ flattens it to text lines instead, lifting `<details>` into drop-downs (`d`, sho
 - **`trimForDisplay`** removes what Settings > Dictionary popup turns off (examples, forms, furigana, pitch) from a lookup's
   answer; a `dict-settings` event tells the page to drop its cached lookups.
 
+## Frequency dictionaries
+
+`term_meta` rows `[term, "freq", value]` or `[term, "freq", { reading, frequency: value }]`, where a value is a number, a
+string (its number counts: "12k" is 12) or `{ value, displayValue }`. `index.json` `frequencyMode` says whether values are
+ranks (1 is the most frequent; the default) or counts (`occurrence-based`: higher is more frequent). Jiten is 58 MB of JSON
+with two ranks for most words, the second for the word written in kana ("2571㋕").
+
+- **Kept on disk**: only `freq.idx` is read into memory (4 bytes a term, about 3 MB for Jiten); each lookup binary searches
+  `freq.txt`, reading one line per step.
+- **Matching** (`#freqOf`): the rows of the entry's spelling for its reading, plus rows that name no reading. An entry without
+  a reading (研究社) takes the rows when they all share one reading, else only those that name none. Each entry gets `freq`, a
+  `DictFreq` per frequency dictionary that has it.
+- **Order** (`#byFrequency`, Yomitan's): once the longest match is chosen, fewer inflections undone first, then the more
+  frequent word by the **first** frequency dictionary in your order (its lowest rank, or highest count), then as found
+  (dictionary order, then score). Words it doesn't have go after those it has. Applied before the popups' `entries` cap.
+- **Anki**: `Dictionary.frequencies(term, reading)` gives the same for a card ([anki.md](anki.md)).
+
+## Kanji dictionaries
+
+`kanji_bank_N.json` rows `[character, onyomi, kunyomi, tags, meanings, stats]` (KANJIDIC). `Dictionary.kanji(c)` gives a
+`KanjiEntry` per loaded kanji dictionary that has the character: its tags and numbers named from the tag bank, the numbers
+grouped by the tag's category as Yomitan does (`misc` statistics, `class` classifications, `code` codepoints, `index`
+dictionary indices; stroke count, grade, JLPT and frequency first). `lookup` falls back to it when no word starts at the text
+but its first character is a kanji (`length` 1, `kanji`). The kanji's own `kanji_meta` frequencies are not read.
+
 ## Lookups
 
 `Dictionary.lookup(text)` (from `GET /api/lookup?q=` and the helper's `lookup`): the text from the hovered character on.
@@ -114,7 +143,8 @@ flattens it to text lines instead, lifting `<details>` into drop-downs (`d`, sho
    する verb (勉強しました → 勉強), not for all-hiragana nouns. Up to 10 per dictionary in all.
 4. The first prefix that finds anything wins: `{ matched, length, entries }`.
 
-- **Order**: dictionary order (the panel's), then the dictionary's own score (scores of different dictionaries can't be
+- **Order**: by frequency when a frequency dictionary is loaded ([above](#frequency-dictionaries)); otherwise, and among
+  words it ranks alike, dictionary order (the panel's), then the dictionary's own score (scores of different dictionaries can't be
   compared). Caps count **per dictionary**, so the first dictionary can't crowd out the others. Duplicates (same term,
   reading and glosses) are dropped, and so is an entry without a reading that repeats one of the same dictionary and
   spelling with a reading word for word (`dropReadinglessCopies`: 研究社 GG5 has about 125,000 such rows, which showed a word

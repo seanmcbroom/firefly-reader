@@ -67,6 +67,11 @@ typo shows on the card.
 | `{sentence-plain}` | the sentence without markup |
 | `{screenshot}` | `<img>` of the screenshot (`firefly_<random>.jpg` in Anki's media) |
 | `{dictionary}` | the dictionary's name (names, for a merged entry) |
+| `{frequency-harmonic-rank}` | Yomitan's one number to sort cards by: the harmonic mean of each rank-based frequency dictionary's best rank for the word, rounded down; empty when none ranks it (Yomitan writes 9999999) |
+| `{frequencies}` | every frequency value, as `Jiten: 189, Jiten: 13884㋕` |
+
+Both read the frequency dictionaries at add time (`Dictionary.frequencies`), not the popup's entry, so they are filled even
+with Settings > Dictionary popup's Frequency off, and by a backfill.
 
 Everything is HTML-escaped.
 

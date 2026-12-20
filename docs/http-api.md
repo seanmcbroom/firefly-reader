@@ -63,7 +63,8 @@ started in the background; its progress comes as events.
 | `GET /api/dicts/media?id=&f=` | | the picture (cached a day) |
 | `GET /api/dicts/settings` | | `DictSettings` |
 | `POST /api/dicts/settings` | any of `DictSettings` | `DictSettings`; also a `dict-settings` event |
-| `GET /api/lookup?q=` | `q`: the text from the hovered character on; `exact=1&r=<reading>` for a cross-reference | `LookupResponse` |
+| `GET /api/lookup?q=` | `q`: the text from the hovered character on; `exact=1&r=<reading>` for a cross-reference | `LookupResponse` (`kanji` when no word matched but a kanji dictionary has the first character; `kanjiLinks` when one is loaded) |
+| `GET /api/kanji?c=` | `c`: one character (a click on a headword's kanji) | `KanjiResponse` (none: no kanji dictionary has it) |
 
 ### Lookup history (`lookups/routes.ts`)
 

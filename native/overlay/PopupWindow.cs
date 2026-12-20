@@ -84,6 +84,7 @@ partial class PopupWindow : LayeredForm
             if (h.Kind == HitAdd) { int state = AddState(h.Entry); if (state == CanAdd && OnAdd != null) OnAdd(h.Entry); else if (state == InAnki && OnOpen != null) OnOpen(h.Entry); }
             else if (h.Kind == HitRef && OnRef != null) OnRef(h.Term, h.Reading ?? "");
             else if (h.Kind == HitBack && OnBack != null) OnBack();
+            else if (h.Kind == HitKanji && OnKanji != null) OnKanji(h.Term);
             else if (h.Kind == HitToggle) { if (!openBlocks.Remove(h.Entry)) openBlocks.Add(h.Entry); Relayout(); }
         };
         MouseWheel += delegate (object s, MouseEventArgs e) { ScrollBy(-e.Delta / 120.0f * 48 * u); };
@@ -160,11 +161,15 @@ partial class PopupWindow : LayeredForm
     }
 
     // ---- lookup popup ----
-    public void ShowEntries(List<Dictionary<string, object>> list, Rectangle anchor, Rectangle screen)
+    public void ShowEntries(List<Dictionary<string, object>> list, Rectangle anchor, Rectangle screen) { ShowEntries(list, null, anchor, screen); }
+
+    /// <summary>Show words, or (`kanji` not null) a kanji view: the character from each kanji dictionary (PopupWindow.Kanji.cs).</summary>
+    public void ShowEntries(List<Dictionary<string, object>> list, List<Dictionary<string, object>> kanji, Rectangle anchor, Rectangle screen)
     {
         toastTimer.Stop();
         pal = Theme.Current();
-        entries = list;
+        entries = kanji != null ? new List<Dictionary<string, object>>() : list;
+        kanjiList = kanji;
         u = Gfx.Ui() * sizeK; // every size below goes through u, so the text size scales the whole popup
         shadow = (int)(8 * u);
         cardW = (int)Math.Min(screen.Width - 16, Math.Max(400, Math.Min(560, screen.Width / u * 0.28)) * u * widthK);
@@ -252,6 +257,7 @@ partial class PopupWindow : LayeredForm
         fHead = Read(15, FontStyle.Regular, JpFont);
         fMark = Make(MarkFont, 11, FontStyle.Bold);
         fBadge = Make(UiFont, 11, FontStyle.Bold);
+        MakeKanjiFonts();
     }
 
     Font Make(string family, float px, FontStyle style)
@@ -349,6 +355,7 @@ partial class PopupWindow : LayeredForm
                 hits.Add(new Hit { R = r, Kind = HitBack, Entry = -1 });
                 y += 26 * u;
             }
+            if (kanjiList != null) y = PaintKanji(g, y, pad, inner, draw) + 4 * u;
             for (int e = 0; e < entries.Count; e++)
             {
                 var en = entries[e];
@@ -388,6 +395,18 @@ partial class PopupWindow : LayeredForm
                     }
                     drawingHeadword = false;
                 }
+                // Its kanji as links to their kanji view, where each was drawn (DrawFurigana centres a run's text in its run).
+                if (runs != null)
+                {
+                    float rx = pad;
+                    foreach (string[] run in runs)
+                    {
+                        float w = RunWidth(g, run);
+                        KanjiHits(g, run[0], rx + (w - TextW(g, run[0], fTerm)) / 2, termY, termH, draw);
+                        rx += w;
+                    }
+                }
+                else KanjiHits(g, term, pad + (headW - termW) / 2, termY, termH, draw);
                 float right = cardW - pad;
                 if (AddEnabled)
                 {

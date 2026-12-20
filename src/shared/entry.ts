@@ -9,6 +9,7 @@ import type {
   DictEntry,
   DictExample,
   DictForms,
+  DictFreq,
   DictRef,
   DictSection,
   DictSense,
@@ -17,6 +18,7 @@ import type {
   RubyRun,
 } from './api.ts';
 import { escapeHtml, rubyHtml } from './html.ts';
+import { linkKanji } from './kanji.ts';
 import { pitchHtml } from './pitch.ts';
 import { parseTag, splitTags } from './tags.ts';
 
@@ -152,6 +154,12 @@ function badge(b: DictBadge): string {
   return `<span class="badge${b.cat === 'popular' ? ' pop' : ''}"${b.title ? ` title="${escapeHtml(b.title)}"` : ''}>${escapeHtml(label)}</span>`;
 }
 
+/** A frequency dictionary's tag, as Yomitan draws it: its name, then every value it gives for the word. */
+function freqTag(f: DictFreq): string {
+  const what = f.occurrence ? 'occurrences' : 'frequency rank';
+  return `<span class="freq" title="${escapeHtml(f.dict)} ${what}"><span class="fd">${escapeHtml(f.dict)}</span><span class="fv">${escapeHtml(f.values.map(v => v.text).join(', '))}</span></span>`;
+}
+
 /** A drop-down (Bunpro's grammar cards): closed until its title is clicked. */
 const block = (b: DictBlock): string =>
   `<details class="blk"><summary>${escapeHtml(b.summary)}</summary><div class="blk-body">${b.lines.map(l => `<p>${escapeHtml(l)}</p>`).join('')}</div></details>`;
@@ -169,18 +177,40 @@ export function entryBody(
   return `<ol class="senses">${senses.join('')}</ol>${blocks}${part.forms ? forms(part.forms) : ''}`;
 }
 
-/** The headword with its reading above it: over each kanji run when the server split it, else over the whole word. */
-function headword(en: DictEntry): string {
-  if (!en.furigana?.some(f => f.reading))
-    return `<ruby class="term">${rubyTerm(en.term, en.reading)}</ruby>`;
-  const parts = en.furigana.map(f => rubyHtml(f.text, f.reading));
+/**
+ * The headword with its reading above it: over each kanji run when the server split it, else over the whole word. With
+ * `kanji`, each kanji is a link to its kanji view.
+ */
+function headword(en: DictEntry, kanji: boolean): string {
+  const text = (s: string): string => (kanji ? linkKanji(s) : escapeHtml(s));
+  const ruby = (s: string, r?: string): string =>
+    r ? `<ruby>${text(s)}<rt>${escapeHtml(r)}</rt></ruby>` : text(s);
+  if (!en.furigana?.some(f => f.reading)) {
+    const rt =
+      en.reading && en.reading !== en.term
+        ? `<rt>${escapeHtml(en.reading)}</rt>`
+        : '';
+    return `<ruby class="term">${text(en.term)}${rt}</ruby>`;
+  }
+  const parts = en.furigana.map(f =>
+    kanji ? ruby(f.text, f.reading) : rubyHtml(f.text, f.reading),
+  );
   return `<span class="term">${parts.join('')}</span>`;
 }
 
-/** One entry of the popup. `n` is its place in the list (data-i, for the add-to-Anki button). */
-export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
+/**
+ * One entry of the popup. `n` is its place in the list (data-i, for the add-to-Anki button). `kanji`: a kanji dictionary is
+ * loaded, so the headword's kanji are links.
+ */
+export function entryHtml(
+  en: DictEntry,
+  n: number,
+  anki: boolean,
+  kanji = false,
+): string {
   const meta = [
     ...(en.badges ?? []).map(badge),
+    ...(en.freq ?? []).map(freqTag),
     en.reasons?.length
       ? `<span class="infl">${escapeHtml(en.reasons.join(' ← '))}</span>`
       : '',
@@ -195,7 +225,7 @@ export function entryHtml(en: DictEntry, n: number, anki: boolean): string {
     <div class="entry" data-i="${n}">
       ${anki ? '<button class="anki-add" data-state="add" title="Add to Anki" aria-label="Add to Anki">+</button>' : ''}
       <span class="dict">${escapeHtml(en.dict)}</span>
-      ${headword(en)}${pitchHtml(en.reading || en.term, en.pitch)}
+      ${headword(en, kanji)}${pitchHtml(en.reading || en.term, en.pitch)}
       ${meta ? `<div class="meta">${meta}</div>` : ''}
       <div class="anki-err" hidden></div>
       ${entryBody(en)}${jmdict}

@@ -33,6 +33,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"ocrCancel", seq}` | the key was released before that read's boxes came back | aborts the read (MeikiOCR stops between batches) |
 | `{type:"lookup", id, q}` | the text from the hovered character on | `lookupResult` |
 | `{type:"lookup", id, q, exact:true, reading}` | a cross-reference was clicked | `lookupResult` |
+| `{type:"lookup", id, q, kanji:true}` | a headword's kanji was clicked (`q` is the character) | `lookupResult` with `kanji` |
 | `{type:"seen", term, reading, gloss}` | a popup stayed up 700 ms | counts the lookup (`lookup` event to the page) |
 | `{type:"ankiCheck", id, items:[{term, reading}]}` | a popup opened with **+** buttons | `ankiChecked` |
 | `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` (the whole entry as the popup has it) | `ankiResult` with the new `noteId` |
@@ -44,7 +45,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | Message | Meaning |
 | --- | --- |
 | `{type:"boxes", seq, lines:[{chars:[{c,x,y,w,h}], vertical?}]}` | the characters read, in pixels of the area that was read, in reading order (`vertical: true`: a column, its characters top to bottom); dropped if `seq` isn't the latest read |
-| `{type:"lookupResult", id, length, entries}` | entries (merged by headword: `sections`), trimmed to the popup settings; dropped if `id` isn't the latest lookup |
+| `{type:"lookupResult", id, length, entries, kanji?, kanjiLinks?}` | entries (merged by headword: `sections`), trimmed to the popup settings; dropped if `id` isn't the latest lookup. `kanji` (entries empty): a kanji view, for a kanji click or when no word matched; `kanjiLinks`: a kanji dictionary is loaded |
 | `{type:"toast", msg}` | a short message by the cursor |
 | `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** becomes the open arrow) |
 | `{type:"ankiResult", id, ok, noteId?, error?}` | the card was added (`noteId`) or opened, or why not |

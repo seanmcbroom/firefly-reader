@@ -9,7 +9,7 @@ There are two popups with the same job and the same look:
   per-pixel-alpha window over any program.
 
 **Keep them in step.** Anything visible in both changes in both: `entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔
-`PopupWindow.Pitch.cs`, the CSS tokens ↔ `Theme.cs` ([look-and-feel.md](look-and-feel.md)). Each file's header names its
+`PopupWindow.Pitch.cs`, `kanji.ts` ↔ `PopupWindow.Kanji.cs`, the CSS tokens ↔ `Theme.cs` ([look-and-feel.md](look-and-feel.md)). Each file's header names its
 twin.
 
 ## What gets drawn
@@ -25,7 +25,11 @@ An entry, top to bottom:
   when Anki is configured the Anki button: **+** adds the card; once the word is in the deck, a green arrow opens its card
   in Anki ([anki.md](anki.md#opening-a-card)).
 - **Reasons** ("past ← polite") when the text was deinflected, and "from <form> · <tags>" when reached through a redirect.
-- **Badges**: the headword's tags (★ common, priority form, rarely used form…).
+- **Badges**: the headword's tags (★ common, priority form, rarely used form…), then a **frequency tag** per frequency
+  dictionary that has the word, as Yomitan draws one: the dictionary's name on green (`--tag-freq`, `Palette.TagFreq`),
+  then every value it gives (`189, 13884㋕`). Settings > Dictionary popup > Frequency hides them; the order stays.
+- **Kanji links**: with a kanji dictionary loaded (`kanjiLinks`), each kanji of the headword has a dotted underline; a click
+  shows its kanji view in the same popup, with a back row, like a cross-reference.
 - **Jitendex entries** (`senses`): group chips (part of speech), numbered senses (① … ⑳, then (21)) with their own chips
   (misc, field, dialect, kana), then boxes for explanations, notes, origin, cross-references (See also, Antonym: clickable),
   example sentences (the keyword marked; furigana on the page only) and pictures (page only: GDI+ can't decode AVIF); then the
@@ -35,6 +39,14 @@ An entry, top to bottom:
 - **Merged entries** (native): one section per dictionary, separated by a band.
 
 Tag chips use Jitendex's own colours in every theme (`--tag-*`/`--on-tag`, `Palette.Tag*`).
+
+## The kanji view
+
+A character from each kanji dictionary (`KanjiEntry`; page `src/shared/kanji.ts`, native `PopupWindow.Kanji.cs`), Yomitan's
+sections stacked to suit the popup's width: the character (64 px) with its tags, then Meaning, Readings (on, then kun),
+Statistics, Classifications, Codepoints and Dictionary indices, each a small-capitals heading over a hairline, the numbers in
+two columns of name and value. It opens from a headword's kanji, or by itself when the hovered text starts no word but a kanji
+dictionary has its first character (Yomitan's kanji fallback); that is not counted as a lookup, and it has no Anki button.
 
 ## Placement
 

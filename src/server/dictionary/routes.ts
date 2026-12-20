@@ -1,5 +1,5 @@
 // Dictionaries: add (upload a Yomitan zip, or download Jitendex), update, order and turn on/off, remove, their pictures, the
-// popups' settings (what they show, their size), and lookups. Progress and the installed list reach the page as `dict` events.
+// popups' settings (what they show, their size), and lookups (words, and kanji). Progress and the installed list reach the page as `dict` events.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -14,6 +14,7 @@ import {
   type DictOrderRequest,
   type DictSettings,
   type DictUpdateResponse,
+  type KanjiResponse,
   type LookupResponse,
 } from '../../shared/api.ts';
 import type { Routes } from '../http/context.ts';
@@ -184,5 +185,11 @@ export const dictionaryRoutes: Routes = {
       reading: url.searchParams.get('r') || undefined,
     });
     json(res, 200, found);
+  },
+
+  // ?c=食: one character from the kanji dictionaries (a click on a headword's kanji).
+  'GET /api/kanji': ({ dict }, _req, res, url) => {
+    const c = [...(url.searchParams.get('c') ?? '')][0] ?? '';
+    json(res, 200, { entries: c ? dict.kanji(c) : [] } satisfies KanjiResponse);
   },
 };
