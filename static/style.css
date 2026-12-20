@@ -33,10 +33,6 @@
   /* the video well and what sits on it: dark in every theme, since it frames video */
   --stage: #121110;
   --letterbox: #000;
-  --on-stage: #e9e7e1;
-  --on-stage-strong: #fff;
-  --on-stage-2: #c7c5be;
-  --stage-rule: #8e949e;
   --hint-bg: rgba(11, 13, 16, .88);
   --hint-fg: #f0efe9;
   /* the highlighter on video text: a bright yellow that reads on any picture (region.ts outlines the region in it too; the
@@ -313,12 +309,13 @@ select:hover { background: var(--hover); }
 #dict-banner .icon { color: var(--red); }
 #dict-banner span { flex: 1 1 auto; }
 
-/* Desktop mode: in place of a video, a strip saying how to read (always a dark surface, so light text) */
-#desktop-hint { display: none; position: absolute; inset: 0; align-items: center; gap: 12px; padding: 0 18px; color: var(--on-stage); white-space: nowrap; overflow: hidden; }
-#desktop-hint .icon { width: 20px; height: 20px; color: var(--vt-hl); }
-#desktop-hint h3 { flex: none; margin: 0 4px 0 0; font: 700 16px/1 var(--display); color: var(--on-stage-strong); }
-#desktop-hint p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--on-stage-2); }
-#desktop-hint kbd { background: transparent; border-color: var(--stage-rule); color: var(--on-stage); }
+/* Desktop mode: in place of a video, a strip saying how to read. No video sits behind it, so it is a sheet of the theme's paper
+   (body.desktop-mode #stage below), not the stage's dark surface. */
+#desktop-hint { display: none; position: absolute; inset: 0; align-items: center; gap: 12px; padding: 0 18px; color: var(--ink); white-space: nowrap; overflow: hidden; }
+#desktop-hint .icon { width: 20px; height: 20px; color: var(--red); }
+#desktop-hint h3 { flex: none; margin: 0 4px 0 0; font: 700 16px/1 var(--display); color: var(--ink); }
+#desktop-hint p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+#desktop-hint kbd { background: transparent; border-color: var(--line); color: var(--ink); }
 body.desktop-mode #desktop-hint { display: flex; }
 body.desktop-mode #overlay, body.desktop-mode #stage-hint, body.desktop-mode #video-text, body.desktop-mode #video { display: none; }
 body.desktop-mode .cam-only { display: none !important; }
@@ -332,14 +329,14 @@ body.desktop-mode #layout { display: grid; grid-template-columns: minmax(0, 1fr)
 body.desktop-mode #left { display: contents; }
 body.desktop-mode #deck { grid-column: 1 / -1; grid-row: 1; width: auto; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* the banner keeps its own margin */
 body.desktop-mode #dict-banner { grid-row: 1; margin-bottom: 12px; }
-body.desktop-mode #stage { grid-row: 2; grid-column: 1; aspect-ratio: auto; height: 56px; }
+body.desktop-mode #stage { grid-row: 2; grid-column: 1; aspect-ratio: auto; height: 56px; background: var(--page); }
 /* the source picker sits inside the strip, at its right end, styled for its dark surface */
 body.desktop-mode #desktop-hint { padding-right: 270px; } /* the picker's room: its 240px and the gaps either side */
 body.desktop-mode #dock { grid-row: 2; grid-column: 1; justify-self: end; align-self: center; position: relative; margin-right: 12px; }
 body.desktop-mode #dock .grow { display: none; }
-body.desktop-mode #source { flex-basis: 240px; background: transparent; border-color: var(--stage-rule); color: var(--on-stage); }
-body.desktop-mode #source:hover { border-color: var(--on-stage); }
-body.desktop-mode #source:focus-visible { outline-color: var(--on-stage); }
+body.desktop-mode #source { flex-basis: 240px; background: transparent; border-color: var(--line); color: var(--ink); }
+body.desktop-mode #source:hover { border-color: var(--ink); }
+body.desktop-mode #source:focus-visible { outline-color: var(--focus); }
 body.desktop-mode #source option { background: var(--page); color: var(--ink); }
 body.desktop-mode #right { grid-column: 1; grid-row: 2; }
 /* the left page: the list's heading inside its sheet */

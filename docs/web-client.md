@@ -38,7 +38,7 @@ The shared helpers `escapeHtml`/`rubyHtml` (`src/shared/html.ts`), tag parsing (
 
 - **Capture card**: the video (`#stage`) with its dock on the left, the side pane (Lines | Lookups) on the right.
 - **Desktop mode** (`body.desktop-mode`, set by `Sources`): there is no video, so the stage is a slim strip saying how to read,
-  with the source picker at its right end, across the top. Below it, an open notebook: the Lookups list on the left page, and on the
+  with the source picker at its right end, across the top, drawn in the theme's paper and ink (not the stage's dark surface). Below it, an open notebook: the Lookups list on the left page, and on the
   right the word page (`#word`, `panes/word.ts`), the selected word in full, drawn by `entryHtml` as the popup draws it,
   with its **+** for Anki (a card without a sentence or picture: the word was read on the desktop). The newest lookup is
   selected until you click another word; a new lookup selects itself. Its entries come from `GET /api/lookup?exact=1`, and
