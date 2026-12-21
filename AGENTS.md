@@ -49,7 +49,7 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
   `kanji.ts` ↔ `PopupWindow.Kanji.cs`, CSS
   tokens ↔ `Theme.cs`. Anki cards draw `{glossary}` with the same `entry.ts`, styled by `static/card.css`. The helper's
   protocol is documented once, in docs/desktop-mode.md (`Program.cs` points there).
-- **Colours and radii are tokens**, never hard-coded. The dark set exists twice in `style.css` (explicit and Auto); keep both,
+- **Colours and radii are tokens**, never hard-coded, and so are the popup's text sizes (`--fs-*` ↔ `PopupWindow.cs` `Fs*`). The dark set exists twice in `style.css` (explicit and Auto); keep both,
   `Theme.cs` and `static/card.css` (Light and Dark, for Anki cards) identical, and re-run a contrast audit (AA text, 3:1
   borders) after touching colours.
 - The icon: rerun `scripts/make-icon.ps1` after changing `docs/images/mark*.svg`, bump `/icon.ico?v=N` and

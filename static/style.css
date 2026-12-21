@@ -554,20 +554,24 @@ body.desktop-mode #tab-lines { display: none; }
 /* #popup is the first; nested lookups add more .popup boxes above it (z-index from 10 up). */
 /* Its size comes from Settings (DictionaryPopup.setStyle): --popup-size scales the content (.pz, by zoom), --popup-w is its
    width before that, --popup-maxh its height before it scrolls. The box itself is not zoomed, so it is placed in page pixels. */
+/* the popup's type scale (PopupWindow.cs Fs* mirror it): every text size in the popup is one of these */
 .popup {
+  --fs-xs: 10.5px; --fs-s: 12px; --fs-m: 13.5px; --fs-l: 15px; --fs-xl: 26px;
+  --fs-ruby: 9.5px; /* furigana over smaller text (cross-references, examples) */
+  --fs-glyph: 64px; /* the kanji view's character */
   --popup-size: 1; --popup-w: 460px; --popup-maxh: 60vh;
   position: fixed; z-index: 10; width: max-content; max-width: min(calc(var(--popup-w) * var(--popup-size)), calc(100vw - 16px));
   max-height: var(--popup-maxh); overflow-y: auto; padding: calc(9px * var(--popup-size)) calc(16px * var(--popup-size)) calc(12px * var(--popup-size));
-  font-size: 13.5px; color: var(--ink);
+  font-size: var(--fs-m); color: var(--ink);
 }
 .popup .pz { zoom: var(--popup-size); }
 .popup .entry { position: relative; }
 .popup .entry + .entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
 .popup .entry:has(.anki-add) .dict { margin-right: 34px; }
-.popup .term { font: 700 26px/1.3 var(--read); }
-.popup .term rt { font: 500 13px/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
+.popup .term { font: 700 var(--fs-xl)/1.3 var(--read); }
+.popup .term rt { font: 500 var(--fs-m)/1.3 var(--read); color: var(--ink-2); ruby-align: center; } /* the reading, above the word */
 /* pitch accent: a line over the high morae and a mark where it drops (the downstep number is in the tooltip) */
-.popup .pitch { margin-left: 14px; font: 500 15px/1.25 var(--read); color: var(--ink); white-space: nowrap; }
+.popup .pitch { margin-left: 14px; font: 500 var(--fs-l)/1.25 var(--read); color: var(--ink); white-space: nowrap; }
 .popup .pat { display: inline-block; white-space: nowrap; }
 .popup .pat + .pat { margin-left: 12px; }
 .popup .pm { position: relative; padding: 1px 0.5px 0; border-top: 2px solid transparent; }
@@ -577,20 +581,21 @@ body.desktop-mode #tab-lines { display: none; }
 .popup .meta { margin-top: 6px; }
 .popup .meta > * { display: inline-block; margin-left: 10px; white-space: nowrap; }
 .popup .meta > :first-child { margin-left: 0; }
-.popup .infl { font-family: var(--ui); font-size: 11.5px; color: var(--muted); font-style: italic; white-space: nowrap; }
-/* headword tags from the tag bank: "★ common" in the highlighter, the rest outlined */
+.popup .infl { font-family: var(--ui); font-size: var(--fs-s); color: var(--muted); font-style: italic; white-space: nowrap; }
+/* headword tags from the tag bank: "★ common" in the highlighter, the rest outlined. Every chip (these, frequency tags,
+   gloss tags) is var(--fs-s) bold on a 17px line. */
 .popup .meta > .badge + .badge { margin-left: 4px; }
 .popup .badge {
   display: inline-block; padding: 0 5px; border: 1px solid var(--line); border-radius: var(--r);
-  font: 600 11px/16px var(--ui); color: var(--ink-2); vertical-align: 4px; white-space: nowrap;
+  font: 700 var(--fs-s)/17px var(--ui); color: var(--ink-2); vertical-align: 4px; white-space: nowrap;
 }
 .popup .badge.pop { background: var(--hl); border-color: var(--hl); color: var(--on-hl); }
 /* a frequency dictionary's tag: its name on green, then its ranks */
 .popup .meta > :is(.badge, .freq) + .freq { margin-left: 4px; }
-.popup .freq { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font: 600 11px/16px var(--ui); vertical-align: 4px; white-space: nowrap; }
+.popup .freq { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font: 700 var(--fs-s)/17px var(--ui); vertical-align: 4px; white-space: nowrap; }
 .popup .freq .fd { padding: 0 5px; background: var(--tag-freq); color: var(--on-tag); }
 .popup .freq .fv { padding: 0 6px; color: var(--ink); }
-.popup .back { display: block; margin: -2px 0 8px; font: 600 12px/1.4 var(--ui); color: var(--ink-2); }
+.popup .back { display: block; margin: -2px 0 8px; font: 600 var(--fs-s)/1.4 var(--ui); color: var(--ink-2); }
 .popup .back:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* a headword's kanji, when a kanji dictionary is loaded: a click shows it (src/shared/kanji.ts linkKanji) */
 .popup .term .kj { cursor: pointer; text-decoration: underline dotted var(--muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -598,21 +603,21 @@ body.desktop-mode #tab-lines { display: none; }
 /* a kanji from a kanji dictionary (src/shared/kanji.ts): the character and its tags, then its sections stacked */
 .popup .kanji + .kanji { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
 .popup .khead { display: flex; align-items: center; gap: 12px; }
-.popup .kglyph { font: 700 64px/1.15 var(--read); color: var(--ink); }
+.popup .kglyph { font: 700 var(--fs-glyph)/1.15 var(--read); color: var(--ink); }
 .popup .ktags { display: flex; flex-wrap: wrap; gap: 4px; }
 .popup .ktags .badge { vertical-align: 0; }
 .popup .ks { margin-top: 10px; }
-.popup .ks h4 { margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--hair); font: 700 11px/1.6 var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.popup .km { font: 14px/1.55 var(--read); color: var(--ink); }
-.popup .kr { font: 14px/1.6 var(--read); color: var(--ink); }
+.popup .ks h4 { margin: 0 0 4px; padding-bottom: 2px; border-bottom: 1px solid var(--hair); font: 700 var(--fs-xs)/1.6 var(--ui); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.popup .km { font: var(--fs-m)/1.55 var(--read); color: var(--ink); }
+.popup .kr { font: var(--fs-m)/1.6 var(--read); color: var(--ink); }
 .popup .kr .sep { color: var(--muted); }
-.popup .kstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; margin: 0; font: 12px/1.6 var(--ui); }
+.popup .kstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; margin: 0; font: var(--fs-s)/1.6 var(--ui); }
 .popup .kstats > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .popup .kstats dt { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .popup .kstats dd { margin: 0; color: var(--ink); white-space: nowrap; }
-.popup .dict { float: right; margin-left: 12px; font-family: var(--ui); font-size: 11px; color: var(--muted); }
+.popup .dict { float: right; margin-left: 12px; font-family: var(--ui); font-size: var(--fs-xs); color: var(--muted); }
 /* the entry itself (headword, reading, glosses) is in the reading face; labels, chips and counts stay in the UI face */
-.popup ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-2); font-family: var(--read); line-height: 1.55; }
+.popup ol { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink); font-family: var(--read); line-height: 1.55; }
 /* A sense: its chips on their own row, flush with the number column, then its number (①) and the gloss. A Jitendex sense group
    opens with a row of its chips; a sense's own chips lead its gloss; its boxes follow. */
 .popup .sense { display: grid; grid-template-columns: 22px 1fr; margin-top: 3px; }
@@ -620,64 +625,64 @@ body.desktop-mode #tab-lines { display: none; }
 .popup .sense .tags { grid-column: 1 / -1; }
 .popup .group { margin-top: 7px; }
 .popup .group:first-child { margin-top: 2px; }
-.popup .only { font: 500 12.5px/1.3 var(--read); color: var(--red); }
+.popup .only { font: 500 var(--fs-s)/1.3 var(--read); color: var(--red); }
 .popup .sense .n { color: var(--muted); }
 .popup .sense .body { min-width: 0; }
 .popup .sense .gloss { white-space: pre-wrap; }
 .popup .blk { margin: 5px 0 2px; border: 1px solid var(--hair); border-left: 2px solid var(--box-info); }
-.popup .blk > summary { cursor: pointer; padding: 3px 8px; font: 500 12.5px/1.5 var(--ui); color: var(--box-info); list-style: none; }
+.popup .blk > summary { cursor: pointer; padding: 3px 8px; font: 500 var(--fs-s)/1.5 var(--ui); color: var(--box-info); list-style: none; }
 .popup .blk > summary::-webkit-details-marker { display: none; }
 .popup .blk > summary::before { content: "\25B8"; display: inline-block; width: 1em; }
 .popup .blk[open] > summary::before { content: "\25BE"; }
-.popup .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
+.popup .blk-body { padding: 2px 8px 5px; border-top: 1px solid var(--hair); font: var(--fs-s)/1.5 var(--ui); color: var(--ink-2); }
 .popup .blk-body p { margin: 3px 0; white-space: pre-wrap; }
 .popup .gloss .tag { margin-right: 6px; vertical-align: 1px; }
 /* a sense's boxes (Explanation, Note, origin, See also, Antonym, an example): a rule and a label in the box's colour, --box */
-.popup .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: 12.5px/1.5 var(--ui); color: var(--ink-2); }
-.popup .xl { margin-right: 6px; font: italic 11px/1.5 var(--ui); color: var(--box); }
+.popup .x { --box: var(--box-info); margin: 4px 0 2px; padding: 1px 0 1px 8px; border-left: 2px solid var(--box); font: var(--fs-s)/1.5 var(--ui); color: var(--ink-2); }
+.popup .xl { margin-right: 6px; font: italic var(--fs-xs)/1.5 var(--ui); color: var(--box); }
 .popup .x-note { --box: var(--box-note); }
 .popup .x-origin { --box: var(--box-origin); }
 .popup .x-see { --box: var(--box-see); }
 .popup .x-antonym { --box: var(--box-antonym); }
 .popup :is(.x-see, .x-antonym) .ref { color: var(--box); }
-.popup .ref { font: 600 15px/1.3 var(--read); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.popup .ref { font: 600 var(--fs-l)/1.3 var(--read); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .popup .ref:hover { text-decoration-thickness: 2px; }
-.popup .ref rt { font: 500 9.5px/1.2 var(--read); }
-.popup .xg { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.popup .ref rt { font: 500 var(--fs-ruby)/1.2 var(--read); }
+.popup .xg { margin-left: 8px; font-size: var(--fs-s); color: var(--muted); }
 .popup .tag.k-wasei { margin-left: 6px; background: var(--tag-wasei); color: var(--on-tag-wasei); }
 .popup .x-example { --box: var(--line); }
-.popup .ex-ja { font: 500 15px/1.9 var(--read); color: var(--ink); }
-.popup .ex-ja rt { font: 500 9.5px/1.2 var(--read); color: var(--muted); }
+.popup .ex-ja { font: 500 var(--fs-m)/1.9 var(--read); color: var(--ink-2); } /* a step under the gloss it illustrates */
+.popup .ex-ja rt { font: 500 var(--fs-ruby)/1.2 var(--read); color: var(--muted); }
 .popup .kw { background: linear-gradient(transparent 60%, var(--hl-soft) 60%); }
 /* the word a nested popup was opened for (DictionaryPopup, the CSS Custom Highlight API: only colours apply) */
 ::highlight(popup-word) { background-color: var(--hl); color: var(--on-hl); }
-.popup .ex-en { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.popup .ex-en { font-size: var(--fs-s); line-height: 1.45; color: var(--muted); }
 .popup .entry a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .popup .entry a:hover { color: var(--ink); }
-.popup .ex-en a { margin-left: 4px; font-size: 10.5px; }
+.popup .ex-en a { margin-left: 4px; font-size: var(--fs-xs); }
 .popup .x-pic { margin: 6px 0 4px; }
 .popup .x-pic img { display: block; width: auto; max-width: 100%; height: auto; max-height: 180px; border: 1px solid var(--line); border-radius: var(--r); }
-.popup .x-pic figcaption { margin-top: 3px; font: 10.5px/1.4 var(--ui); color: var(--muted); }
+.popup .x-pic figcaption { margin-top: 3px; font: var(--fs-xs)/1.4 var(--ui); color: var(--muted); }
 /* forms: Jitendex's spelling variants, a list or a table of spellings (columns) by readings (rows) with a stamp per pair */
 .popup .forms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--hair); }
-.popup .flist { font: 500 14px/1.5 var(--read); color: var(--ink-2); }
+.popup .flist { font: 500 var(--fs-m)/1.5 var(--read); color: var(--ink-2); }
 .popup .flist .sep { color: var(--muted); }
 .popup .fwrap { flex: 1 1 100%; overflow-x: auto; }
 .popup .ftable { border-collapse: collapse; font-family: var(--read); }
 .popup .ftable :is(th, td) { padding: 2px 7px; border: 1px solid var(--hair); text-align: center; font-weight: 500; }
-.popup .ftable tr:first-child th { font-size: 15px; color: var(--ink); }
-.popup .ftable .fr { text-align: left; font-size: 13px; color: var(--ink-2); }
-.popup .ftable .fs { font: 11px/1.4 var(--read); color: var(--muted); }
-.popup .fm { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r); font: 700 11px/1 var(--read); color: var(--on-tag); vertical-align: middle; }
+.popup .ftable tr:first-child th { font-size: var(--fs-l); color: var(--ink); }
+.popup .ftable .fr { text-align: left; font-size: var(--fs-m); color: var(--ink-2); }
+.popup .ftable .fs { font: var(--fs-xs)/1.4 var(--read); color: var(--muted); }
+.popup .fm { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r); font: 700 var(--fs-xs)/1 var(--read); color: var(--on-tag); vertical-align: middle; }
 .popup .fm.m-pri { background: var(--tag-dialect); }
 .popup .fm.m-irr { background: var(--tag-kana); }
 .popup .fm.m-rare { background: var(--tag-field); }
 .popup .fm.m-out, .popup .fm.m-old { background: var(--tag-old); }
 .popup .fm.m-valid { background: var(--ink); color: var(--page); }
-.popup .credit { margin-top: 4px; text-align: right; font: 10.5px/1.4 var(--ui); }
+.popup .credit { margin-top: 4px; text-align: right; font: var(--fs-xs)/1.4 var(--ui); }
 .popup .tag {
   padding: 0 5px; border-radius: var(--r);
-  font-family: var(--ui); font-size: 11.5px; font-weight: 700; line-height: 16px; color: var(--on-tag); background: var(--tag-pos);
+  font-family: var(--ui); font-size: var(--fs-s); font-weight: 700; line-height: 17px; color: var(--on-tag); background: var(--tag-pos);
 }
 .popup .tag.k-misc { background: var(--tag-misc); }
 .popup .tag.k-field { background: var(--tag-field); }
@@ -695,7 +700,7 @@ body.desktop-mode #tab-lines { display: none; }
 .popup .anki-add[data-state="added"]:hover { background: var(--ok); color: var(--page); }
 .popup .anki-add svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
 .popup .anki-add[data-state="error"] { border-color: var(--red); color: var(--red); background: var(--red-wash); }
-.popup .anki-err { margin-top: 4px; padding-right: 34px; font-family: var(--ui); font-size: 12px; color: var(--red); }
+.popup .anki-err { margin-top: 4px; padding-right: 34px; font-family: var(--ui); font-size: var(--fs-s); color: var(--red); }
 
 /* ---------- toast ---------- */
 #flash {

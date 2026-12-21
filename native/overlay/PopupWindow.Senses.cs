@@ -126,8 +126,8 @@ partial class PopupWindow
                 if (cx > left && cx + w > right) { cx = left; cy += lineH; }
                 if (draw)
                 {
-                    float top = cy + (lineH - 16 * u) / 2;
-                    Gfx.FillRounded(g, run.Fill, new RectangleF(cx, top, w, 16 * u), 2 * u);
+                    float top = cy + (lineH - 17 * u) / 2;
+                    Gfx.FillRounded(g, run.Fill, new RectangleF(cx, top, w, 17 * u), 2 * u);
                     using (var b = new SolidBrush(run.Color)) g.DrawString(run.Text, run.Font, b, cx + 5 * u, top + 1 * u, sfLine);
                 }
                 cx += w + 6 * u;
@@ -240,7 +240,7 @@ partial class PopupWindow
                 var line = new List<Run>();
                 object[] own = Dict.Arr(s, "tags");
                 if (own != null) foreach (object t in own) { var tag = t as Dictionary<string, object>; if (tag != null) line.Add(Chip(tag)); }
-                line.Add(new Run(Dict.Join(Dict.Arr(s, "glosses"), "; "), fBody, pal.Ink2));
+                line.Add(new Run(Dict.Join(Dict.Arr(s, "glosses"), "; "), fBody, pal.Ink));
                 y = Flow(g, line, tx, right, tx, y, lineH, draw) + 1 * u;
                 y = PaintExtras(g, s, tx, right, y, small, draw);
             }
@@ -278,7 +278,7 @@ partial class PopupWindow
             // The Japanese with the looked-up word under the highlighter (no furigana here), then the English.
             var ja = new List<Run>();
             foreach (var run in Dict.Objects(ex, "ja"))
-                ja.Add(new Run(Dict.Str(run, "t"), fExample, pal.Ink) { Mark = Dict.Bool(run, "k") });
+                ja.Add(new Run(Dict.Str(run, "t"), fExample, pal.Ink2) { Mark = Dict.Bool(run, "k") });
             float top = y + 2 * u, x = left + 9 * u;
             float mid = Flow(g, ja, x, right, x, top, fExample.GetHeight(g) + 4 * u, draw);
             float bottom = Flow(g, new List<Run> { new Run(Dict.Str(ex, "en"), fSmall, pal.Muted) }, x, right, x, mid, small, draw);
@@ -291,7 +291,7 @@ partial class PopupWindow
     /// <summary>A box's italic label in its colour, then its content.</summary>
     List<Run> Label(string label, Color c, Run content)
     {
-        return new List<Run> { new Run(label + "  ", fSmallItalic, c), content };
+        return new List<Run> { new Run(label + "  ", fLabel, c), content };
     }
 
     /// <summary>The mark for a spelling/reading pair in the forms table: its glyph and colour (Jitendex's).</summary>
@@ -477,7 +477,7 @@ partial class PopupWindow
                 {
                     if (p.Kind == 3)
                     {
-                        var r = new RectangleF(cx, y + 1 * u, p.W, 16 * u);
+                        var r = new RectangleF(cx, y + 1 * u, p.W, 17 * u);
                         float lw = TextW(g, p.Label, fBadge) + 10 * u;
                         using (var path = Gfx.Rounded(r, 2 * u))
                         {
@@ -492,7 +492,7 @@ partial class PopupWindow
                     }
                     else if (p.Kind <= 1)
                     {
-                        var r = new RectangleF(cx, y + 1 * u, p.W, 16 * u);
+                        var r = new RectangleF(cx, y + 1 * u, p.W, 17 * u);
                         if (p.Kind == 1) Gfx.FillRounded(g, pal.Hl, r, 2 * u);
                         else Gfx.DrawRounded(g, pal.Line, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 2 * u);
                         using (var b = new SolidBrush(p.Kind == 1 ? pal.OnHl : pal.Ink2)) Txt(g, p.Text, fBadge, b, cx + 5 * u, y + 2 * u, sfLine);

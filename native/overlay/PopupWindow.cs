@@ -41,7 +41,9 @@ partial class PopupWindow : LayeredForm
     readonly List<Hit> hits = new List<Hit>(); // what can be clicked, in content coordinates; rebuilt by every layout pass
     Hit hover; // the hit under the mouse
     readonly List<Font> fonts = new List<Font>();
-    Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic, fTag;
+    // The popup's type scale, the page's --fs-* tokens (style.css): every font below is one of these sizes.
+    const float FsXs = 10.5f, FsS = 12, FsM = 13.5f, FsL = 15, FsXl = 26, FsGlyph = 64;
+    Font fTerm, fReading, fBody, fSmall, fSmallBold, fSmallItalic, fLabel, fDict, fTag;
     // Jitendex's parts: sense numbers (①, in Yu Mincho: the Noto subset lacks them), small Japanese, cross-reference terms,
     // example sentences, the forms table's headings and stamps, headword tags.
     Font fNum, fJpSmall, fRef, fExample, fHead, fMark, fBadge;
@@ -243,20 +245,22 @@ partial class PopupWindow : LayeredForm
         foreach (var f in fonts) f.Dispose();
         fonts.Clear();
         widths.Clear(); // measured with the old fonts
-        fTerm = Read(24, FontStyle.Bold, JpFont);
-        fReading = Read(13, FontStyle.Regular, JpFont);
-        fBody = Read(13.5f, FontStyle.Regular, UiFont);
-        fSmall = Make(UiFont, 11.5f, FontStyle.Regular);
-        fSmallItalic = Make(UiFont, 11.5f, FontStyle.Italic);
-        fSmallBold = Make(UiFont, 12.5f, FontStyle.Bold);
-        fTag = Make(UiFont, 11.5f, FontStyle.Bold);
-        fNum = Make(JpFont, 13.5f, FontStyle.Regular);
-        fJpSmall = Read(11.5f, FontStyle.Regular, JpFont);
-        fRef = Read(14.5f, FontStyle.Bold, JpFont);
-        fExample = Read(14.5f, FontStyle.Regular, JpFont);
-        fHead = Read(15, FontStyle.Regular, JpFont);
-        fMark = Make(MarkFont, 11, FontStyle.Bold);
-        fBadge = Make(UiFont, 11, FontStyle.Bold);
+        fTerm = Read(FsXl, FontStyle.Bold, JpFont);
+        fReading = Read(FsM, FontStyle.Regular, JpFont);
+        fBody = Read(FsM, FontStyle.Regular, UiFont);
+        fSmall = Make(UiFont, FsS, FontStyle.Regular);
+        fSmallItalic = Make(UiFont, FsS, FontStyle.Italic); // how the word was reached (.infl)
+        fLabel = Make(UiFont, FsXs, FontStyle.Italic); // a sense box's label (.xl)
+        fDict = Make(UiFont, FsXs, FontStyle.Regular); // the dictionary's name (.dict)
+        fSmallBold = Make(UiFont, FsS, FontStyle.Bold);
+        fTag = Make(UiFont, FsS, FontStyle.Bold);
+        fNum = Make(JpFont, FsM, FontStyle.Regular);
+        fJpSmall = Read(FsS, FontStyle.Regular, JpFont);
+        fRef = Read(FsL, FontStyle.Bold, JpFont);
+        fExample = Read(FsM, FontStyle.Regular, JpFont); // a step under the gloss it illustrates
+        fHead = Read(FsL, FontStyle.Regular, JpFont);
+        fMark = Make(MarkFont, FsXs, FontStyle.Bold);
+        fBadge = Make(UiFont, FsS, FontStyle.Bold);
         MakeKanjiFonts();
     }
 
@@ -421,11 +425,11 @@ partial class PopupWindow : LayeredForm
                 float dictLeft = right;
                 if (!merged && dict.Length > 0)
                 {
-                    var ds = LineSize(g, dict, fSmall);
+                    var ds = LineSize(g, dict, fDict);
                     if (pad + headW + 16 * u + ds.Width < right)
                     {
                         dictLeft = right - ds.Width;
-                        if (draw) Txt(g, dict, fSmall, muted, dictLeft, y + 4 * u, sfLine);
+                        if (draw) Txt(g, dict, fDict, muted, dictLeft, y + 4 * u, sfLine);
                     }
                 }
 
@@ -462,10 +466,10 @@ partial class PopupWindow : LayeredForm
                         var sec = so as Dictionary<string, object>;
                         if (sec == null) continue;
                         y = PaintSectionLabel(g, Dict.Str(sec, "dict"), y, pad, inner, draw);
-                        y = PaintBody(g, sec, y, pad, inner, draw, muted, ink2);
+                        y = PaintBody(g, sec, y, pad, inner, draw, muted, ink, ink2);
                     }
                 }
-                else y = PaintBody(g, en, y, pad, inner, draw, muted, ink2);
+                else y = PaintBody(g, en, y, pad, inner, draw, muted, ink, ink2);
                 y += 4 * u;
             }
         }
@@ -473,7 +477,7 @@ partial class PopupWindow : LayeredForm
     }
 
     /// <summary>An entry's (or one dictionary's section's) senses: Jitendex's structure when it has one, else numbered glosses.</summary>
-    float PaintBody(Graphics g, Dictionary<string, object> part, float y, float pad, float inner, bool draw, Brush muted, Brush ink2)
+    float PaintBody(Graphics g, Dictionary<string, object> part, float y, float pad, float inner, bool draw, Brush muted, Brush ink, Brush ink2)
     {
         object[] senses = Dict.Arr(part, "senses");
         if (senses != null && senses.Length > 0)
@@ -483,7 +487,7 @@ partial class PopupWindow : LayeredForm
             return PaintRichSenses(g, senses, forms as Dictionary<string, object>, y, pad, inner, draw);
         }
         object[] gl = Dict.Arr(part, "glosses");
-        if (gl != null) y = PaintSenses(g, gl, y, pad, inner, draw, muted, ink2);
+        if (gl != null) y = PaintSenses(g, gl, y, pad, inner, draw, muted, ink);
         object[] blocks = Dict.Arr(part, "blocks");
         return blocks != null ? PaintBlocks(g, blocks, y, pad, inner, draw, ink2) : y;
     }
@@ -556,7 +560,7 @@ partial class PopupWindow : LayeredForm
     }
 
     /// <summary>Numbered senses, each with its tag chips on a row above it. Returns the y below them.</summary>
-    float PaintSenses(Graphics g, object[] glosses, float y, float pad, float inner, bool draw, Brush muted, Brush ink2)
+    float PaintSenses(Graphics g, object[] glosses, float y, float pad, float inner, bool draw, Brush muted, Brush ink)
     {
         int n = 0;
         foreach (object o in glosses)
@@ -586,7 +590,7 @@ partial class PopupWindow : LayeredForm
             if (draw)
             {
                 g.DrawString(SenseNumber(n), fNum, muted, pad, y + Ascent(fBody) - Ascent(fNum), sfLine); // on the gloss's first baseline
-                Txt(g, text, fBody, ink2, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
+                Txt(g, text, fBody, ink, new RectangleF(tx, y, inner - 24 * u, size.Height + 4 * u), sfWrap);
             }
             y += size.Height + 3 * u;
         }

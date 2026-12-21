@@ -21,9 +21,9 @@ partial class PopupWindow
 
     void MakeKanjiFonts()
     {
-        fGlyph = Read(64, FontStyle.Bold, JpFont);
-        fKanjiText = Read(14, FontStyle.Regular, JpFont);
-        fCaps = Make(UiFont, 11, FontStyle.Bold);
+        fGlyph = Read(FsGlyph, FontStyle.Bold, JpFont);
+        fKanjiText = Read(FsM, FontStyle.Regular, JpFont);
+        fCaps = Make(UiFont, FsXs, FontStyle.Bold);
     }
 
     /// <summary>A character a kanji dictionary may have: a CJK ideograph, not 々 or 〆 (kanji.ts KANJI_CHAR).</summary>
@@ -75,7 +75,7 @@ partial class PopupWindow
                     y += 10 * u;
                 }
                 string dict = Dict.Str(k, "dict");
-                if (draw && dict.Length > 0) Txt(g, dict, fSmall, muted, pad + inner - TextW(g, dict, fSmall), y + 4 * u, sfLine);
+                if (draw && dict.Length > 0) Txt(g, dict, fDict, muted, pad + inner - TextW(g, dict, fDict), y + 4 * u, sfLine);
                 // The character, its tags beside it.
                 string c = Dict.Str(k, "char");
                 var gs = LineSize(g, c, fGlyph);

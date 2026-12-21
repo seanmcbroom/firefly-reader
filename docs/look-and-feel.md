@@ -10,6 +10,10 @@ native palettes).
 - Corners at most 2px (`--r`). No pills, no blurred shadows: the shadow is a hard offset (`--shadow: 3px 3px 0 …`).
 - Brick red (`--red`) marks errors; the highlighter (`--hl`) marks the hovered word and the newest line.
 - Anything visible in both popups changes in `style.css` **and** `Theme.cs` together.
+- **The popup's text sizes are a scale**: `--fs-xs` 10.5, `--fs-s` 12, `--fs-m` 13.5 (the body), `--fs-l` 15, `--fs-xl` 26 (the
+  headword), plus `--fs-ruby` 9.5 (furigana over small text) and `--fs-glyph` 64 (the kanji view's character), set on `.popup`.
+  The native popup's fonts use the same sizes (`FsXs`…`FsGlyph` in `PopupWindow.cs`). A new style picks one; it doesn't add a
+  size. Glosses are `--ink`; an example sentence sits a step under its gloss (`--fs-m`, `--ink-2`).
 
 ## Themes
 
