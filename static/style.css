@@ -330,7 +330,7 @@ body.desktop-mode #left { display: contents; }
 body.desktop-mode #deck { grid-column: 1 / -1; grid-row: 1; width: auto; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* the banner keeps its own margin */
 body.desktop-mode #dict-banner { grid-row: 1; margin-bottom: 12px; }
 body.desktop-mode #stage { grid-row: 2; grid-column: 1; aspect-ratio: auto; height: 56px; background: var(--page); }
-/* the source picker sits inside the strip, at its right end, styled for its dark surface */
+/* the source picker sits inside the strip, at its right end */
 body.desktop-mode #desktop-hint { padding-right: 270px; } /* the picker's room: its 240px and the gaps either side */
 body.desktop-mode #dock { grid-row: 2; grid-column: 1; justify-self: end; align-self: center; position: relative; margin-right: 12px; }
 body.desktop-mode #dock .grow { display: none; }
@@ -393,7 +393,6 @@ h2 { margin: 0; color: var(--ink); }
 .muted { color: var(--muted); }
 /* a pane's or list's line while it has nothing to show (placeholder() in src/web/lib/util.ts) */
 .placeholder { margin: 0; padding: 10px 14px; color: var(--muted); }
-.error { color: var(--red); }
 
 /* the lines you have read: a notebook page with a red margin rule, the newest line marked with the highlighter */
 #history {
@@ -479,7 +478,7 @@ body.desktop-mode #tab-lines { display: none; }
 .lbl.field { display: block; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subhead { display: flex; align-items: center; margin-top: 2px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .form select { height: 32px; }
-.form input[type="text"], .form input[type="password"] { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); color: var(--ink); font: inherit; }
+.form input[type="text"] { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--page); color: var(--ink); font: inherit; }
 .form input[type="checkbox"] { margin: 0; accent-color: var(--primary); }
 .checks { display: grid; gap: 6px; }
 .check { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; cursor: pointer; }

@@ -6,7 +6,7 @@ import type { KanjiEntry, KanjiStat } from './api.ts';
 import { escapeHtml } from './html.ts';
 
 /** A character a kanji dictionary may have: a CJK ideograph (not 々 or 〆, which are marks). */
-export const KANJI_CHAR = /^[㐀-䶿一-鿿豈-﫿\u{20000}-\u{3134f}]$/u;
+const KANJI_CHAR = /^[㐀-䶿一-鿿豈-﫿\u{20000}-\u{3134f}]$/u;
 
 /** `text` escaped, each kanji in it a link to its kanji view (`data-kanji`), for a headword. */
 export function linkKanji(text: string): string {

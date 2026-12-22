@@ -25,7 +25,7 @@ const ANKI_BUTTON = {
   error: ['✕', 'Could not add'],
 } as const;
 
-export function setButton(
+function setButton(
   btn: HTMLButtonElement | null,
   state: keyof typeof ANKI_BUTTON,
 ): void {

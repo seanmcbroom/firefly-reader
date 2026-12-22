@@ -163,8 +163,6 @@ partial class PopupWindow : LayeredForm
     }
 
     // ---- lookup popup ----
-    public void ShowEntries(List<Dictionary<string, object>> list, Rectangle anchor, Rectangle screen) { ShowEntries(list, null, anchor, screen); }
-
     /// <summary>Show words, or (`kanji` not null) a kanji view: the character from each kanji dictionary (PopupWindow.Kanji.cs).</summary>
     public void ShowEntries(List<Dictionary<string, object>> list, List<Dictionary<string, object>> kanji, Rectangle anchor, Rectangle screen)
     {

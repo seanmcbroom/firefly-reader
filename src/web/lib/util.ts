@@ -52,10 +52,10 @@ export async function api<T>(
   return out as T;
 }
 
-/** The line a pane or list shows while it has nothing else (.placeholder in style.css), or an error (.error). */
-export function placeholder(text: string, cls = 'placeholder'): HTMLElement {
+/** The line a pane or list shows while it has nothing else (.placeholder in style.css). */
+export function placeholder(text: string): HTMLElement {
   const p = document.createElement('p');
-  p.className = cls;
+  p.className = 'placeholder';
   p.textContent = text;
   return p;
 }

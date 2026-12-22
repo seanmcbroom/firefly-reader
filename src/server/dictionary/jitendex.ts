@@ -396,8 +396,8 @@ export function resolveSenses(
 }
 
 /**
- * The senses as plain gloss lines, "[noun, m:colloquial] pistol": what Anki's {glossary}, the lookup history and the merged
- * entries use. A sense carries its group's tags (on the group's first sense) and then its own.
+ * The senses as plain gloss lines, "[noun, m:colloquial] pistol": what the lookup history, merged entries and
+ * Anki's {glossary-yomitan} (when the dictionary's own row can't be read) use. A sense carries its group's tags (on the group's first sense) and then its own.
  */
 export function plainGlosses(senses: DictSense[]): string[] {
   return senses.map(s => {
@@ -409,7 +409,8 @@ export function plainGlosses(senses: DictSense[]): string[] {
   });
 }
 
-/** Leave out what the popups are set not to show: example sentences, the forms section, furigana, pitch accent. */
+/** Leave out what the popups are set not to show: example sentences, the forms section, furigana, pitch accent,
+ * frequency. */
 export function trimForDisplay(
   entries: DictEntry[],
   show: DictSettings,

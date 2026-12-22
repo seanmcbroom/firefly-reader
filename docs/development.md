@@ -123,7 +123,7 @@ To check how the popup draws without running Desktop mode: compile every `native
 together with a tiny harness whose `Main`:
 
 1. sets `Theme.Mode`, makes a `PopupWindow`, `SetStyle(100, "normal", 60)`, `AddEnabled = true`;
-2. calls `ShowEntries(entries, anchor, screen)` with rectangles far off-screen (so nothing appears), entries from
+2. calls `ShowEntries(entries, null, anchor, screen)` (`null`: no kanji view) with rectangles far off-screen, entries from
    `GET /api/lookup` JSON (merged ones from the overlay path if needed), optionally `SetAddState` on some;
 3. reads the private `cardW`, `contentH` and `pal` by reflection, and invokes the private `PaintContent(Graphics, bool)` on
    a `Bitmap` of that size, saved as PNG.

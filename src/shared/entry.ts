@@ -23,7 +23,7 @@ import { pitchHtml } from './pitch.ts';
 import { parseTag, splitTags } from './tags.ts';
 
 /** How an entry is drawn. */
-export interface EntryOptions {
+interface EntryOptions {
   /** For an Anki card: cross-references as plain text rather than buttons, no pictures (their URLs are Firefly's). */
   card?: boolean;
 }

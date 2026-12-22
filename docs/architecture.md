@@ -105,13 +105,13 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   anki/              AnkiConnect client, the popup-look and Yomitan glossaries, routes
   overlay/           the overlay helper: compiling, running, its messages, routes
 src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts,
-                   entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards)
+                   entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards), kanji.ts (a kanji view's)
 src/web/           the page, compiled by tsc into dist/
   main.ts            builds and wires everything
   app/               page-level controllers: reader, sources, status bar, tabs, theme, window buttons, hotkeys
   capture/           the video, the text region, auto-read, the hoverable text over the video
   text/              hoverable Japanese (jp-block), the popup
-  panes/             the Lines and Lookups tabs
+  panes/             the Lines and Lookups tabs, and Desktop mode's word page
   panels/            the sheets: dictionaries, hotkeys, credits, settings/ (one module per section)
   lib/               util (requests, chips, storage), tooltips
 static/            index.html, style.css, card.css (Anki cards' glossary), fonts, the icon

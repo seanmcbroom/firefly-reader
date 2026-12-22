@@ -1,6 +1,6 @@
 // Desktop mode's native helper (native/overlay/, compiled with Windows' own csc.exe): the global hotkeys, the screen capture,
-// the transparent hover layer over the recognized text and the lookup popups. It speaks JSON lines over stdin/stdout; the
-// messages are listed at the top of native/overlay/Program.cs and in docs/desktop-mode.md.
+// the transparent hover layer over the recognized text and the lookup popups. It speaks JSON lines over stdin/stdout; every
+// message is in docs/desktop-mode.md ("The protocol").
 import fs from 'node:fs';
 import path from 'node:path';
 import {

@@ -843,16 +843,16 @@ function segInputSize(w: number, h: number): [number, number] {
   ];
 }
 
+// linesFromTextMap's region labels and fill stack, kept between reads (they run one at a time)
+let labels = new Int32Array(0),
+  stack = new Int32Array(0);
+
 /**
  * Text lines from a segmentation detector's map (`mw` x `mh` probabilities, row by row). Cells above SEG_BIN form 4-connected
  * regions. A region of at least SEG_MIN_AREA cells whose mean is at least SEG_THRESHOLD is cut into its rows or columns where
  * they touch (`splitBands`); each piece that again passes both is a line's kernel, grown back on every side by its thickness x
  * SEG_SHRINK / (1 - 2 x SEG_SHRINK), then scaled to image pixels (`sx`, `sy` per cell) and clamped.
  */
-// linesFromTextMap's region labels and fill stack, kept between reads (they run one at a time)
-let labels = new Int32Array(0),
-  stack = new Int32Array(0);
-
 function linesFromTextMap(
   map: ArrayLike<number | bigint>,
   mw: number,
