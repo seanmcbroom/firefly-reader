@@ -95,6 +95,9 @@ function onServerEvent(ev: ServerEvent): void {
     case 'anki-backfill':
       settings.apply(ev);
       return;
+    case 'pad-button':
+      keybinds.padPressed(ev.button);
+      return;
     case 'dict-settings':
       settings.apply(ev);
       popup.setStyle(ev);

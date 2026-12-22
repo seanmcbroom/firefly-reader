@@ -6,6 +6,7 @@ import {
   errorMessage,
   type DesktopKey,
   type Hotkeys,
+  type OverlayListenRequest,
   type OverlaySettings,
 } from '../../shared/api.ts';
 import { escapeHtml } from '../../shared/html.ts';
@@ -13,6 +14,9 @@ import { $, api, flash, flashError } from '../lib/util.ts';
 import { registerSheet } from './sheets.ts';
 
 export type Action = keyof Hotkeys;
+
+/** A row that can listen: a hotkey's, or the desktop hold key's. */
+type Row = Action | 'desktop';
 
 const LABELS: Record<Action, string> = {
   hold: 'Hold to read (everywhere, games too)',
@@ -66,11 +70,18 @@ const KEY_SYMBOLS: Record<string, string> = {
   ArrowDown: '↓',
 };
 
-/** How a stored combo reads on a keycap: "Alt+Backquote" -> "Alt+`". */
+/** The hotkey a MouseEvent.button is: a side button, 3 (back) or 4 (forward). Null for the others. */
+export const sideButton = (button: number): string | null =>
+  button === 3 ? 'Mouse4' : button === 4 ? 'Mouse5' : null;
+
+/** How a stored combo reads on a keycap: "Alt+Backquote" -> "Alt+`", "Mouse4" -> "Mouse 4", "Pad1" -> "Controller 1". */
 function prettyCombo(combo: string): string {
   const parts = combo.split('+');
   const last = parts.pop() ?? '';
-  return [...parts, KEY_SYMBOLS[last] ?? last].join('+');
+  const name = last
+    .replace(/^Mouse(?=\d)/, 'Mouse ')
+    .replace(/^Pad(?=\d)/, 'Controller ');
+  return [...parts, KEY_SYMBOLS[last] ?? name].join('+');
 }
 
 /** Combo string for a keydown, e.g. "Ctrl+F8"; null for a bare modifier press. */
@@ -92,7 +103,7 @@ export class Keybinds {
   desktop: DesktopKey = 'off';
 
   readonly #rows = $('#keys-rows');
-  #listening: Action | 'desktop' | null = null;
+  #listening: Row | null = null;
   /** The programs the desktop key does nothing in ("game.exe"). */
   #ignore: string[] = [];
 
@@ -101,15 +112,13 @@ export class Keybinds {
     registerSheet(panel, $('#btn-keys'), {
       onOpen: () => this.#render(),
       // Closing mid-rebind must stop listening, or match() would ignore every hotkey.
-      onClose: () => {
-        this.#listening = null;
-      },
+      onClose: () => this.#listen(null),
     });
     panel.addEventListener('click', e => {
       const t = e.target instanceof Element ? e.target : null;
       const row = t?.closest<HTMLElement>('[data-action]');
       if (row) {
-        this.#listening = row.dataset.action as Action | 'desktop';
+        this.#listen(row.dataset.action as Row);
         this.#render();
       } else if (t?.closest('[data-reset]'))
         void this.#save({ ...DEFAULT_HOTKEYS });
@@ -125,6 +134,20 @@ export class Keybinds {
     });
     // Capture phase so the key that is being bound never triggers its old action.
     document.addEventListener('keydown', e => this.#onBindKey(e), true);
+    document.addEventListener('mousedown', e => this.#onBindButton(e), true);
+    // A side button pressed outside the sheet while a hotkey listens must not close it (sheets.ts). Not preventDefault: that
+    // would drop the mouseup below.
+    document.addEventListener(
+      'pointerdown',
+      e => {
+        if (this.#listensFor(e)) e.stopPropagation();
+      },
+      true,
+    );
+    // The side buttons are hotkeys here: they don't go back or forward in the page.
+    document.addEventListener('mouseup', e => {
+      if (sideButton(e.button)) e.preventDefault();
+    });
   }
 
   async load(): Promise<void> {
@@ -137,10 +160,11 @@ export class Keybinds {
     this.#changed();
   }
 
-  /** Which action (if any) a keydown triggers. */
-  match(e: KeyboardEvent): Action | null {
+  /** Which action (if any) a keydown or a mouse button triggers. */
+  match(e: KeyboardEvent | MouseEvent): Action | null {
     if (this.#listening) return null;
-    const combo = comboOf(e);
+    const combo =
+      e instanceof KeyboardEvent ? comboOf(e) : sideButton(e.button);
     return (
       (Object.keys(this.binds) as Action[]).find(
         a => this.binds[a] === combo,
@@ -156,16 +180,52 @@ export class Keybinds {
     if (action === 'desktop') {
       const key = desktopKeyOf(e.code);
       if (!key && e.code !== 'Escape') return; // only Shift, Ctrl or off
-      this.#listening = null;
+      this.#listen(null);
       if (key) void this.#saveDesktop({ desktopKey: key });
       else this.#render();
       return;
     }
     const combo = comboOf(e);
     if (!combo) return; // waiting for the non-modifier part
-    this.#listening = null;
-    if (combo !== 'Escape') void this.#save({ ...this.binds, [action]: combo });
-    else this.#render();
+    if (combo !== 'Escape') return this.#bind(action, combo);
+    this.#listen(null);
+    this.#render();
+  }
+
+  /** The side button and the hotkey listening for it, when this press is to be bound. */
+  #listensFor(e: MouseEvent): { action: Action; button: string } | null {
+    const action = this.#listening;
+    const button = sideButton(e.button);
+    return action && action !== 'desktop' && button ? { action, button } : null;
+  }
+
+  #onBindButton(e: MouseEvent): void {
+    const bound = this.#listensFor(e);
+    if (!bound) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.#bind(bound.action, bound.button);
+  }
+
+  /** The helper saw a controller button (a page would have to poll for it) while the hold key's row listens. */
+  padPressed(button: string): void {
+    if (this.#listening === 'hold') this.#bind('hold', button);
+  }
+
+  #bind(action: Action, combo: string): void {
+    this.#listen(null);
+    void this.#save({ ...this.binds, [action]: combo });
+  }
+
+  /** Listen for a row's new key, or stop. While the hold key's row does, the helper reports controller buttons and doesn't read. */
+  #listen(row: Row | null): void {
+    const was = this.#listening === 'hold';
+    this.#listening = row;
+    const on = row === 'hold';
+    if (on !== was)
+      api('/api/overlay/listen', {
+        json: { on } satisfies OverlayListenRequest,
+      }).catch(() => undefined); // no server: saving will say so
   }
 
   async #save(next: Hotkeys): Promise<void> {
@@ -232,7 +292,7 @@ export class Keybinds {
         a => `
       <button data-action="${a}" class="keyrow${this.#listening === a ? ' listening' : ''}">
         <span>${escapeHtml(LABELS[a])}</span>
-        <kbd>${this.#listening === a ? 'press a key…' : escapeHtml(prettyCombo(this.binds[a]))}</kbd>
+        <kbd>${this.#listening === a ? 'press a key or button…' : escapeHtml(prettyCombo(this.binds[a]))}</kbd>
       </button>${a === 'hold' ? this.#desktopRows() : ''}`,
       )
       .join('');

@@ -5,12 +5,13 @@
 // gets invisible hover boxes exactly over the recognized characters. Pointing at one asks the server for a dictionary lookup
 // and shows a popup, which stays until you click outside it. Holding the key over a popup instead looks up the Japanese in it,
 // each word in a popup of its own above (PopupStack). An optional second key for desktop apps (Shift or Ctrl held alone, as in
-// Yomitan) does the same outside games (Program.Keys.cs). Also owns the global hotkeys and the screen capture.
+// Yomitan) does the same outside games (Program.Keys.cs). The hold key can be a mouse side button or a controller button
+// (Program.Buttons.cs). Also owns the global hotkeys and the screen capture.
 //
 // Event driven. The timers: the key-release poll (holdTimer, 30 ms, only while a key is held), the lookup dwell (seenTimer,
 // one shot when a popup shows), the desktop key's hold delay (desktopTimer, one shot) and a toast's life (PopupWindow). Raw
-// input watches the mouse only while a key is held (hover) or a popup is up (click-off), and the keyboard only while the
-// desktop key is on. No low-level hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy
+// input watches the mouse only while a key is held (hover), a popup is up (click-off) or the hold key is a side button, the
+// keyboard only while the desktop key is on, and controllers only while the hold key is one of their buttons. No low-level hooks: Windows waits for those before it moves the pointer, so whenever this thread was busy
 // the cursor stuttered.
 //
 // Every .cs file here is compiled together into bin/overlay.exe; docs/desktop-mode.md lists what each holds.
@@ -39,7 +40,7 @@ static partial class Program
     static Rectangle area = Rectangle.Empty; // the screen that was read; box coordinates are relative to it
     static int lookupId = 0;
     static Timer holdTimer;
-    static uint holdVk; // the hold-to-read hotkey's key
+    static uint holdVk; // the hold-to-read hotkey's key or button
     static uint heldVk; // the key holding the current read: holdVk, or the desktop key
     static readonly string[] Actions = { "hold" };
     static Timer seenTimer; // popup stayed up long enough to count as a lookup
@@ -78,7 +79,8 @@ static partial class Program
         sync = new Control();
         var unused = sync.Handle; // force handle creation now, on the UI thread
         hotkeys = new HotkeyWindow { OnHotkey = OnHotkey };
-        var mouse = new RawMouse { OnError = Log };
+        mouse = new RawMouse { OnSideButton = delegate (int vk) { OnButton((uint)vk); }, OnError = Log };
+        pads = new RawPads { OnButton = OnPadButton, OnError = Log };
         keys = new RawKeys { OnKey = OnKey, OnError = Log };
         desktopTimer = new Timer { Interval = DesktopDelay };
         desktopTimer.Tick += delegate { DesktopKeyHeld(); };
@@ -98,7 +100,7 @@ static partial class Program
         holdTimer.Tick += delegate
         {
             if (shield.Visible) Native.ClipCursor(IntPtr.Zero); // some games re-clip on a timer
-            if ((Native.GetAsyncKeyState((int)heldVk) & 0x8000) == 0) EndHold(); // high bit: the key is down
+            if (!IsHeld(heldVk)) EndHold();
         };
         seenTimer = new Timer { Interval = 700 };
         seenTimer.Tick += delegate { seenTimer.Stop(); ReportSeen(); };
@@ -140,6 +142,7 @@ static partial class Program
         switch (Dict.Str(m, "type"))
         {
             case "hotkeys": RegisterHotkeys((Dictionary<string, object>)m["hotkeys"]); break;
+            case "listen": Listen(Dict.Bool(m, "on")); break;
             case "boxes": ShowBoxes(m); break;
             case "lookupResult": OnLookupResult(m); break;
             case "toast": Toast(Dict.Str(m, "msg")); break;
@@ -178,12 +181,14 @@ static partial class Program
     // ---- hotkeys ----
     static void RegisterHotkeys(Dictionary<string, object> map)
     {
+        buttonVk = 0;
         for (int i = 0; i < Actions.Length; i++)
         {
             Native.UnregisterHotKey(hotkeys.Handle, i + 1);
             object combo;
             if (!map.TryGetValue(Actions[i], out combo)) continue;
-            uint mods, vk;
+            uint mods, vk = ButtonOf((string)combo);
+            if (vk != 0) { holdVk = buttonVk = vk; continue; } // hold is the only action here
             if (!ParseCombo((string)combo, out mods, out vk) || !Native.RegisterHotKey(hotkeys.Handle, i + 1, mods | 0x4000, vk)) // MOD_NOREPEAT
             {
                 Log("could not register hotkey " + combo + " for " + Actions[i] + " (already in use?)");
@@ -191,6 +196,7 @@ static partial class Program
             }
             else if (Actions[i] == "hold") holdVk = vk;
         }
+        WatchButtons();
     }
 
     /// <summary>Virtual-key codes for the KeyboardEvent.code names the page stores, other than letters, digits, F-keys and numpad digits.</summary>

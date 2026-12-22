@@ -30,7 +30,7 @@ started in the background; its progress comes as events.
 | `GET /api/about` | | `AboutResponse` (`version`) |
 | `GET /api/events` | | the event stream (below) |
 | `GET /api/hotkeys` | | `Hotkeys` |
-| `POST /api/hotkeys` | any of `Hotkeys`, combos like `"Alt+Q"` | `Hotkeys`; 400 if two actions share a key |
+| `POST /api/hotkeys` | any of `Hotkeys`, combos like `"Alt+Q"`, or `"Mouse4"` | `Hotkeys`; 400 if two actions share a key |
 | `POST /api/theme` | `ThemeRequest` | `ThemeRequest` |
 | `GET /api/startup` | | `StartupSettingsResponse` |
 | `POST /api/startup` | `StartupRequest` | `StartupSettingsResponse`; 400 from a source checkout |
@@ -48,6 +48,7 @@ started in the background; its progress comes as events.
 | Route | Request | Response |
 | --- | --- | --- |
 | `POST /api/overlay` | `OverlayRequest` (`enabled`) | `OverlayResponse` (`running`) |
+| `POST /api/overlay/listen` | `OverlayListenRequest` (`on`) | `OverlayResponse`; controller buttons come as `pad-button` events |
 | `GET /api/overlay/settings` | | `OverlaySettings` |
 | `POST /api/overlay/settings` | any of `OverlaySettings`; program names get `.exe` and lower case | `OverlaySettings` |
 
@@ -102,5 +103,6 @@ handles every type in one `switch` in `src/web/main.ts`.
 | `lookups-removed` | one history word (`key`) or all of them were removed |
 | `anki` | the card settings changed (`configured`) |
 | `anki-backfill` | a glossary backfill progressed or finished |
+| `pad-button` | a controller button was pressed while the Hotkeys sheet listens for a new hold key |
 
 The overlay helper doesn't use HTTP; its JSON-lines messages are in [desktop-mode.md](desktop-mode.md).

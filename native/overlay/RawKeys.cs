@@ -11,7 +11,7 @@ class RawKeys : RawInputWindow
     /// <summary>A key went down (true) or up (false), with its virtual-key code (generic: VK_SHIFT, not left or right).</summary>
     public Action<int, bool> OnKey;
 
-    public RawKeys() : base(6, "keyboard") { }
+    public RawKeys() : base("keyboard", new ushort[] { 6 }, 64, 0) { }
 
     public void Watch(bool on) { Register(on); }
 

@@ -13,7 +13,7 @@ static partial class Program
     // ---- hold to read and look up ----
     // Pressing the key reads the screen under the cursor right away and shows the boxes when the text is back; releasing hides them.
     // Pressed with the cursor on a popup, it reads nothing: the popups stay and the Japanese in them is looked up (nested popups).
-    // RegisterHotKey only reports presses, so release is found by polling the key, and only while it is held (no idle cost).
+    // RegisterHotKey only reports presses, so release is found by polling the key (IsHeld), and only while it is held (no idle cost).
     static bool popupScan; // the key went down over a popup
 
     /// <summary>`vk` is the key that is held: the hotkey, or the desktop key (which never unlocks the cursor: no game has it).</summary>

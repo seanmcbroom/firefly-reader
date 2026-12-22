@@ -44,7 +44,7 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
 - **`CACHE_VERSION`** (`dictionary/build.ts`): bump it whenever the dictionary cache's format changes, and add a line to its
   history in docs/dictionary.md.
 - **C# 5 only** in `native/` (Windows' .NET Framework `csc.exe`): no string interpolation, `?.` or expression-bodied members.
-  The helper uses no low-level hooks; it polls only while a key is held.
+  The helper uses no low-level hooks; it polls only while a key or button is held.
 - **Both popups stay in step**: `src/shared/entry.ts` ↔ `PopupWindow.Senses.cs`, `pitch.ts` ↔ `PopupWindow.Pitch.cs`,
   `kanji.ts` ↔ `PopupWindow.Kanji.cs`, CSS
   tokens ↔ `Theme.cs`. Anki cards draw `{glossary}` with the same `entry.ts`, styled by `static/card.css`. The helper's

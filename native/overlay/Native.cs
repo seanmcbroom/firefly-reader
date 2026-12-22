@@ -43,11 +43,16 @@ static class Native
     [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO ci);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
 
-    // ---- raw mouse and keyboard input (no low-level hooks: Windows waits for those before it moves the pointer) ----
+    // ---- raw mouse, keyboard and controller input (no low-level hooks: Windows waits for those before it moves the pointer) ----
     [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
     [DllImport("user32.dll")] public static extern uint GetRawInputData(IntPtr input, uint command, byte[] data, ref uint size, uint headerSize);
-    public const int WM_INPUT = 0x00FF;
-    public const uint RID_INPUT = 0x10000003, RIDEV_INPUTSINK = 0x100, RIDEV_REMOVE = 0x1;
+    [DllImport("user32.dll")] public static extern uint GetRawInputDeviceInfo(IntPtr device, uint command, IntPtr data, ref uint size);
+    public const int WM_INPUT = 0x00FF, WM_INPUT_DEVICE_CHANGE = 0x00FE;
+    public const uint RID_INPUT = 0x10000003, RIDEV_INPUTSINK = 0x100, RIDEV_DEVNOTIFY = 0x2000, RIDEV_REMOVE = 0x1, RIDI_PREPARSEDDATA = 0x20000005;
+    /// <summary>The usages (button numbers, on page 9) that are on in a controller's report.</summary>
+    [DllImport("hid.dll")] public static extern int HidP_GetUsages(int reportType, ushort usagePage, ushort linkCollection, [Out] ushort[] usages,
+        ref uint count, IntPtr preparsedData, ref byte report, uint reportSize);
+    public const int HIDP_STATUS_SUCCESS = 0x00110000;
 
     // ---- layered windows (GDI) ----
     [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr h);

@@ -4,6 +4,7 @@
 // typing, and ends the hold.
 import {
   DESKTOP_KEY_CODES,
+  sideButton,
   type Action,
   type Keybinds,
 } from '../panels/keys.ts';
@@ -23,7 +24,7 @@ const HELPER_ACTIONS = new Set<Action>(['ocr', 'autoOcr']);
 export class PageHotkeys {
   readonly #keybinds: Keybinds;
   readonly #actions: HotkeyActions;
-  /** The key holding hold-to-read down (KeyboardEvent.code), or null. */
+  /** What holds hold-to-read down (a KeyboardEvent.code, or a side button's name), or null. */
   #holdCode: string | null = null;
 
   constructor(keybinds: Keybinds, actions: HotkeyActions) {
@@ -32,6 +33,11 @@ export class PageHotkeys {
     document.addEventListener('keydown', e => this.#onKeyDown(e));
     document.addEventListener('keyup', e => {
       if (e.code === this.#holdCode) this.release();
+    });
+    document.addEventListener('mousedown', e => this.#onMouseDown(e));
+    document.addEventListener('mouseup', e => {
+      if (this.#holdCode && sideButton(e.button) === this.#holdCode)
+        this.release();
     });
     window.addEventListener('blur', () => this.release()); // a keyup that happens elsewhere never reaches us
   }
@@ -44,6 +50,15 @@ export class PageHotkeys {
   #setHold(code: string | null): void {
     this.#holdCode = code;
     this.#actions.hold(code !== null);
+  }
+
+  /** A mouse side button. In Desktop mode the helper sees it too, and reads with it: here it would do both. */
+  #onMouseDown(e: MouseEvent): void {
+    const action = this.#keybinds.match(e);
+    if (!action || this.#actions.desktopMode()) return;
+    e.preventDefault();
+    if (action !== 'hold') this.#actions.run[action]();
+    else if (this.#holdCode === null) this.#setHold(sideButton(e.button));
   }
 
   #onKeyDown(e: KeyboardEvent): void {

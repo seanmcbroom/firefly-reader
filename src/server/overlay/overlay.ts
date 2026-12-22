@@ -137,6 +137,9 @@ export class Overlay {
       });
       if (item) console.log(`[overlay] counted ${item.term} (${item.count}×)`);
     },
+    padButton: m => {
+      this.#deps.events.emit({ type: 'pad-button', button: asText(m.button) });
+    },
     log: m => console.log('[overlay]', m.msg),
   };
 
@@ -179,6 +182,11 @@ export class Overlay {
   /** Tell the helper the current value of these settings (from the config). */
   update(...settings: OverlaySetting[]): void {
     for (const s of settings) this.#send(this.#setting(s));
+  }
+
+  /** Report the controller buttons pressed (`pad-button` events) instead of reading with them, or stop that. */
+  listen(on: boolean): void {
+    this.#send({ type: 'listen', on });
   }
 
   #setting(s: OverlaySetting): Msg {

@@ -38,6 +38,7 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"ankiCheck", id, items:[{term, reading}]}` | a popup opened with **+** buttons | `ankiChecked` |
 | `{type:"anki", id, card}` | **+** clicked: `card` is an `AnkiCardRequest` (the whole entry as the popup has it) | `ankiResult` with the new `noteId` |
 | `{type:"ankiOpen", id, term, reading, noteId}` | the arrow clicked: show the card in Anki's browser (`noteId`: the note added from this popup, 0 when none) | `ankiResult` |
+| `{type:"padButton", button}` | a controller button (`Pad3`) was pressed while listening (`listen`) | a `pad-button` event to the page |
 | `{type:"log", msg}` | a line for the server's log | logged as `[overlay]` |
 
 ### Server → helper
@@ -49,7 +50,8 @@ One JSON object per line. The helper side is documented at the top of `Program.c
 | `{type:"toast", msg}` | a short message by the cursor |
 | `{type:"ankiChecked", id, canAdd:[bool]}` | which words are already in Anki (their **+** becomes the open arrow) |
 | `{type:"ankiResult", id, ok, noteId?, error?}` | the card was added (`noteId`) or opened, or why not |
-| `{type:"hotkeys", hotkeys}` | the helper uses `hold` |
+| `{type:"hotkeys", hotkeys}` | the helper uses `hold`: a key combo, `Mouse4`, `Mouse5` or `Pad<n>` |
+| `{type:"listen", on}` | the Hotkeys sheet waits for a new hold key: send controller buttons as `padButton`, and don't read with a button meanwhile |
 | `{type:"theme", mode}` | `auto` follows Windows' app mode (Light or Dark) |
 | `{type:"freeCursor", mode}` | `auto`, `always`, `off` |
 | `{type:"readArea", px, columns}` | the desktop strip's height (0 = the whole screen); `columns`: a column as wide too (MeikiOCR reading vertical text). Sent again when the engine or vertical text changes |
@@ -106,6 +108,22 @@ Box coordinates are always relative to the whole screen (`area`); the server mov
 (`placeLines`, `overlay.ts`), reads the frames one after the other with the same abort signal, and sends one `boxes`.
 "No text found at the cursor" means a strip was read.
 
+## A button as the hold key (`Program.Buttons.cs`)
+
+The `hold` hotkey can be a mouse side button (`Mouse4`, `Mouse5`) or a controller button (`Pad1`…) instead of a key. It does
+the same everywhere.
+
+- `RegisterHotKey` knows only keys, so buttons are **watched with raw input**, which can't take them away: the program in front
+  gets the press too, and a side button still goes back or forward in a browser. Taking it would need a low-level mouse hook
+  ([why not](#raw-input-not-hooks)).
+- **Side buttons** come from `RawMouse`, which stays registered while one is the hold key: every mouse movement then wakes the
+  helper, which only looks at the button flags. `holdTimer` finds the release with `GetAsyncKeyState`.
+- **Controllers** come from `RawPads`: raw HID reports of anything Windows lists as a gamepad or joystick, decoded with
+  `HidP_GetUsages` (XInput would have to be polled). Registered only while a controller button is the hold key or the Hotkeys
+  sheet listens. A button is its number in the controller's own report, so another make may number them differently. The D-pad
+  and analog triggers aren't buttons there. `holdTimer` asks `RawPads.IsDown` for the release; an unplugged controller counts as
+  released.
+
 ## The desktop hold key (`Program.Keys.cs`)
 
 A second hold key for desktop apps, held on its own like Yomitan's Shift (`config.json` `desktopKey`: `off`, `shift`,
@@ -146,7 +164,7 @@ Everything else is event driven. The timers, all idle unless something is happen
 
 | Timer | When |
 | --- | --- |
-| `holdTimer`, 30 ms | only while a hold key is down: polls for its release |
+| `holdTimer`, 30 ms | only while a hold key or button is down: polls for its release |
 | `seenTimer`, 700 ms, one shot | after a popup shows: counts the lookup |
 | `desktopTimer`, 180 ms, one shot | after the desktop key goes down alone |
 | a toast's timer | while a toast is up |
@@ -172,6 +190,7 @@ checks and `delegate` lambdas where the code already does.
 | `Program.Hold.cs` | hold to read, capture, the read area and its gray frames, the free cursor |
 | `Program.Lookup.cs` | hover boxes → lookups, popups and their levels (`Level`), cross-references, Anki, `seen` |
 | `Program.Keys.cs` | the desktop hold key and game detection (`LooksLikeGame`) |
+| `Program.Buttons.cs` | a mouse or controller button as the hold key |
 | `TextLayer.cs` | the hover layer and `Box` |
 | `PopupStack.cs` | the popups, level 0 at the bottom; click-off; keeps each just under the one above |
 | `PopupWindow.cs` | popup layout, entries, toasts, the Anki button, scrolling ([popups.md](popups.md)) |
@@ -181,7 +200,7 @@ checks and `delegate` lambdas where the code already does.
 | `LayeredForm.cs` | base of the per-pixel-alpha windows: never takes focus, `Present`, `Below`, capture exclusion |
 | `InputShield.cs` | the free cursor's window |
 | `HotkeyWindow.cs` | the message-only window that receives `WM_HOTKEY` |
-| `RawInput.cs`, `RawMouse.cs`, `RawKeys.cs` | raw input |
+| `RawInput.cs`, `RawMouse.cs`, `RawKeys.cs`, `RawPads.cs` | raw input |
 | `Theme.cs` | the popup palettes (mirror the CSS tokens; also compiled into the launcher) |
 | `Gfx.cs` | DPI scale, canvases, the ClearType text canvas (`TextCanvas`) and measuring as it draws (`Measure`), private fonts and fallback |
 | `Dict.cs` | reading the server's JSON |

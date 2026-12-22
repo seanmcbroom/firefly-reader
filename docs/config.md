@@ -28,7 +28,8 @@ are the `as const` lists in `src/shared/api.ts`, shared with the routes' validat
 
 ### `hotkeys`
 
-Combos are modifiers then a `KeyboardEvent.code` without `Key`/`Digit` (`"Alt+Q"`, `"Ctrl+Shift+F8"`, `"Alt+Backquote"`).
+Combos are modifiers then a `KeyboardEvent.code` without `Key`/`Digit` (`"Alt+Q"`, `"Ctrl+Shift+F8"`, `"Alt+Backquote"`),
+or a mouse side button on its own (`"Mouse4"`, `"Mouse5"`). `hold` can also be a controller button (`"Pad1"`), in Desktop mode only.
 Each action needs its own key. A hotkey Firefly no longer has (`describe`, from scene descriptions) is dropped when the
 config is loaded.
 

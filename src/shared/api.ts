@@ -57,7 +57,8 @@ export interface ThemeRequest {
 
 /**
  * Key combos like "Alt+Q" or "Ctrl+Shift+F8": modifiers (Ctrl, Alt, Shift) first, then the key's KeyboardEvent.code with "Key"
- * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo).
+ * and "Digit" dropped (Q, 1, F8, Backquote). The overlay helper turns them into virtual-key codes (Program.ParseCombo). Or a
+ * mouse side button on its own (Mouse4, Mouse5); or, for `hold` in Desktop mode, a controller's (Pad and its number, Pad1).
  */
 export interface Hotkeys {
   /** Read the capture card's text region. */
@@ -96,6 +97,8 @@ export type ServerEvent =
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
   | ({ type: 'anki-backfill' } & AnkiBackfillProgress)
+  /** A controller button was pressed while the Hotkeys sheet listens for one (POST /api/overlay/listen). */
+  | { type: 'pad-button'; button: string }
   | ({ type: 'dict'; error?: string } & DictsResponse)
   /** What the popups show or how big they are changed: cached lookups are out of date. */
   | ({ type: 'dict-settings' } & DictSettings);
@@ -191,6 +194,11 @@ export interface OverlaySettings {
   readHeight: number;
   desktopKey: DesktopKey;
   desktopKeyIgnore: string[];
+}
+
+/** The Hotkeys sheet waits for a new hold key: controller buttons come as `pad-button` events instead of reading. */
+export interface OverlayListenRequest {
+  on: boolean;
 }
 
 /** Start (Desktop mode) or stop the overlay helper. */

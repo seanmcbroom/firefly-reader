@@ -1,4 +1,4 @@
-// Raw input on a message-only window, what RawMouse and RawKeys are built on.
+// Raw input on a message-only window, what RawMouse, RawKeys and RawPads are built on.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -13,16 +13,22 @@ abstract class RawInputWindow : NativeWindow
     public Action<string> OnError;
 
     protected static readonly int HeaderSize = Marshal.SizeOf(typeof(Native.RAWINPUTHEADER));
-    readonly byte[] buffer = new byte[64]; // a mouse or keyboard RAWINPUT is at most 48 bytes (64-bit)
-    readonly ushort usage;
+    readonly byte[] buffer;
+    readonly ushort[] usages;
+    readonly uint flags;
     readonly string name;
     bool registered;
 
-    /// <summary>`usage` is the generic desktop usage: 2 the mouse, 6 the keyboard.</summary>
-    protected RawInputWindow(ushort usage, string name)
+    /// <summary>
+    /// `usages` are generic desktop usages: 2 the mouse, 4 and 5 joysticks and gamepads, 6 the keyboard. `size` is the largest
+    /// RAWINPUT read (a mouse's or keyboard's is at most 48 bytes), `flags` are added to the registration's.
+    /// </summary>
+    protected RawInputWindow(string name, ushort[] usages, int size, uint flags)
     {
-        this.usage = usage;
+        this.usages = usages;
         this.name = name;
+        this.flags = flags;
+        buffer = new byte[size];
         CreateHandle(new CreateParams { Parent = Native.HWND_MESSAGE });
     }
 
@@ -30,17 +36,19 @@ abstract class RawInputWindow : NativeWindow
     protected void Register(bool on)
     {
         if (on == registered) return;
-        var device = new Native.RAWINPUTDEVICE
-        {
-            usUsagePage = 1, usUsage = usage, // generic desktop
-            dwFlags = on ? Native.RIDEV_INPUTSINK : Native.RIDEV_REMOVE,
-            hwndTarget = on ? Handle : IntPtr.Zero,
-        };
-        if (Native.RegisterRawInputDevices(new[] { device }, 1, (uint)Marshal.SizeOf(typeof(Native.RAWINPUTDEVICE)))) registered = on;
+        var devices = new Native.RAWINPUTDEVICE[usages.Length];
+        for (int i = 0; i < devices.Length; i++)
+            devices[i] = new Native.RAWINPUTDEVICE
+            {
+                usUsagePage = 1, usUsage = usages[i], // generic desktop
+                dwFlags = on ? Native.RIDEV_INPUTSINK | flags : Native.RIDEV_REMOVE,
+                hwndTarget = on ? Handle : IntPtr.Zero,
+            };
+        if (Native.RegisterRawInputDevices(devices, (uint)devices.Length, (uint)Marshal.SizeOf(typeof(Native.RAWINPUTDEVICE)))) registered = on;
         else if (OnError != null) OnError("raw " + name + " input: RegisterRawInputDevices failed (" + Marshal.GetLastWin32Error() + ")");
     }
 
-    /// <summary>One WM_INPUT's RAWINPUT, when it is of `type` (0 mouse, 1 keyboard): header, then the device's data. Else null.</summary>
+    /// <summary>One WM_INPUT's RAWINPUT, when it is of `type` (0 mouse, 1 keyboard, 2 anything else): header, then the device's data. Else null.</summary>
     protected byte[] Read(IntPtr input, int type)
     {
         uint size = (uint)buffer.Length;

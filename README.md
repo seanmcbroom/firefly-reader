@@ -68,7 +68,7 @@ On first start, click **Download all** for the three free dictionaries (about 50
 | <kbd>Alt</kbd>+<kbd>A</kbd>                     | Auto-read on/off (capture card)                            |
 | <kbd>Alt</kbd>+<kbd>R</kbd>                     | Pick the text region (capture card)                        |
 
-Change them under **Hotkeys**.
+Change them under **Hotkeys**. They can be mouse side buttons too, and hold to read can be a controller button.
 
 <p align="center"><img src="docs/images/app.png" alt="The Firefly Reader window with the lookup history"></p>
 
@@ -76,6 +76,7 @@ Change them under **Hotkeys**.
 
 - **Faster reads:** on the desktop, Firefly reads only a strip through the cursor (**Settings > Hold to read > Desktop area**), much quicker than the whole screen; point at the text before you press. Games are always read whole, and Firefly tells them apart by itself.
 - **Shift on the desktop, like Yomitan:** **Hotkeys > Hold to read in desktop apps** adds the second hold key, <kbd>Shift</kbd> or <kbd>Ctrl</kbd> held on its own. It still types normally and does nothing in games (or in the apps you list under **Not in**), so it won't clash with a game's own Shift.
+- **A mouse or controller button as the hold key:** the program in front gets the press too, so in a game pick one it doesn't use. A side button still goes back or forward in a browser.
 - **Text reader:** MeikiOCR is the default: it reads game fonts, web pages, documents and small text, and **Runs on: GPU** makes it faster but shares your graphics card. Windows' reader uses less memory (see [Light on your PC](#light-on-your-pc)).
 - **Windows' reader needs Japanese:** if the status bar says it's missing, switch to MeikiOCR or run this in an admin PowerShell:
   ```powershell

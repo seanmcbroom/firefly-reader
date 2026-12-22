@@ -87,8 +87,11 @@ The popup section's controls carry `data-setting="<DictSettings key>"`; one list
   to read. Hold to read still opens nested lookups in the page's own popup when the page gets
   the key.
 - The desktop hold key (Shift or Ctrl held alone) is a hold key in the page too, ended by any other key.
+- A mouse side button can be any of them; it never goes back or forward in the page. In Desktop mode the page leaves it to the
+  helper, which sees it too. A controller button (hold to read only) works only through the helper: a page would have to poll.
 - Esc closes the popups and the sheets.
-- The Hotkeys sheet (`panels/keys.ts`) rebinds them, sets the desktop key under hold to read, and keeps every keycap on the
+- The Hotkeys sheet (`panels/keys.ts`) rebinds them (the helper reports controller buttons to it: `POST /api/overlay/listen`,
+  `pad-button`), sets the desktop key under hold to read, and keeps every keycap on the
   page (`kbd[data-key]`, `kbd[data-desktop-key]`) showing the current keys.
 
 ## The app window

@@ -3,6 +3,7 @@ import {
   DESKTOP_KEYS,
   FREE_CURSOR_MODES,
   READ_HEIGHT_MAX,
+  type OverlayListenRequest,
   type OverlayRequest,
   type OverlayResponse,
   type OverlaySettings,
@@ -39,6 +40,14 @@ export const overlayRoutes: Routes = {
       await readJson<Partial<Record<keyof OverlayRequest, unknown>>>(req);
     if (bool('enabled', b.enabled)) overlay.start();
     else overlay.stop();
+    json(res, 200, { running: overlay.running } satisfies OverlayResponse);
+  },
+
+  // The Hotkeys sheet waits for a new hold key: only the helper sees a controller's buttons.
+  'POST /api/overlay/listen': async ({ overlay }, req, res) => {
+    const b =
+      await readJson<Partial<Record<keyof OverlayListenRequest, unknown>>>(req);
+    overlay.listen(bool('on', b.on));
     json(res, 200, { running: overlay.running } satisfies OverlayResponse);
   },
 
