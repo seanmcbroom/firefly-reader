@@ -538,10 +538,13 @@ body.desktop-mode #tab-lines { display: none; }
 .credits summary { width: max-content; cursor: pointer; }
 .credits summary:hover { color: var(--ink); }
 .credits p { margin: 4px 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* the default dictionary, offered until it is installed */
+/* the default dictionaries, each offered until it is installed */
 #dict-offer { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--hl); border-radius: var(--r); }
 .offer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-#dict-offer .muted { margin: 0; padding-top: 6px; font-size: 12.5px; }
+.offer-head h3 .muted { margin-left: 4px; font: 400 12.5px/1.2 var(--ui); }
+.offer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.offer:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.offer p { margin: 0; padding-top: 6px; font-size: 12.5px; }
 #dict-list > .placeholder { padding: 4px; }
 #dict-drop {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 16px;

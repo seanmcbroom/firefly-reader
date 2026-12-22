@@ -18,8 +18,8 @@ Browser popup dictionaries are great until the Japanese isn't on a web page. Fir
 
 - **Any app:** PDF readers, video players, chat apps, emulators, remote desktops, games. There's one hotkey for all of them, with nothing to install per app.
 - **Text that isn't text:** scans, screenshots, video frames, burned-in subtitles, game screens. If you can see it, you can look it up, without copying, text hookers or clipboard tricks.
-- **A full dictionary:** Jitendex, a free Japanese–English dictionary, one click away on first start, with grouped senses, notes, example sentences, other spellings and pitch accent (with a pitch dictionary). Conjugated words are found too.
-- **The dictionaries you already have:** Firefly reads Yomitan's dictionary `.zip` files: word dictionaries, bilingual or Japanese–Japanese, and pitch-accent dictionaries. Put them in your order and turn them on or off. (Kanji dictionaries and frequency lists aren't supported yet.)
+- **A full dictionary:** Jitendex, a free Japanese–English dictionary, one click away on first start along with KANJIDIC (kanji) and Jiten's word frequencies, with grouped senses, notes, example sentences, other spellings and pitch accent (with a pitch dictionary). Conjugated words are found too.
+- **The dictionaries you already have:** Firefly reads Yomitan's dictionary `.zip` files: word dictionaries, bilingual or Japanese–Japanese, and kanji, frequency and pitch-accent dictionaries. Put them in your order and turn them on or off.
 - **Words inside the popup:** hold the key over a popup and point at its Japanese to look those words up too.
 - **One-click Anki cards:** the **+** on an entry adds a card with the word, its reading and meaning, the sentence from the screen and a screenshot. The field markers you know (`{expression}`, `{reading}`, `{furigana}`, `{glossary}`, `{sentence}`…), so your note types keep working. `{glossary}` looks like the popup and follows its settings (with or without example sentences…); `{glossary-yomitan}` is Yomitan's layout.
 - **A lookup history** that counts how often you've looked up each word, so the ones that keep coming back stand out.
@@ -52,7 +52,7 @@ Windows 10 or 11 (64-bit). Download the latest version from [Releases](https://g
 - **Installer** (`Firefly-<version>-setup.exe`) installs for your user only, with no admin rights needed.
 - **Portable** (`Firefly-<version>-portable.zip`): unzip it anywhere and run `Firefly.exe`.
 
-On first start, click **Download Jitendex** (about 40 MB). Firefly lives in the tray: closing its window keeps the hotkeys working. Right-click its tray icon to quit.
+On first start, click **Download all** for the three free dictionaries (about 50 MB), or pick the ones you want: Jitendex (words), KANJIDIC (kanji) and Jiten (how common a word is). Firefly lives in the tray: closing its window keeps the hotkeys working. Right-click its tray icon to quit.
 
 ## Use it
 
@@ -82,7 +82,7 @@ Change them under **Hotkeys**.
   Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
   ```
 - **Anki:** install the AnkiConnect add-on and keep Anki open. Under **Settings > Anki**, pick a deck and a note type, and give each field you want filled a template such as `{expression}`, `{glossary}` or `{sentence}`. The **+** shows up once one is set.
-- **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel. Each one that's on stays loaded (Jitendex adds about 90 MB), so turn off the ones you don't use.
+- **More dictionaries:** drop their `.zip` files into the **Dictionaries** panel. Each one that's on stays loaded (Jitendex adds about 90 MB), so turn off the ones you don't use. KANJIDIC and Jiten's frequencies add only about 3 MB together.
 - **Fullscreen games:** use borderless or windowed mode rather than exclusive fullscreen.
 - Your settings, history and dictionaries live in `%APPDATA%\Firefly`. Upgrading or uninstalling leaves them alone.
 
@@ -96,6 +96,7 @@ How it all fits together is in [docs/](docs/README.md); how to contribute is in 
 
 - [Jitendex](https://jitendex.org) by Stephen Kraus, CC BY-SA 4.0. It's downloaded on first start, not bundled.
 - [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) by the [Electronic Dictionary Research and Development Group](https://www.edrdg.org) (EDRDG), CC BY-SA 4.0, the dictionary data Jitendex is built from.
+- [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) by the EDRDG, CC BY-SA 4.0, packaged by [jmdict-yomitan](https://github.com/yomidevs/jmdict-yomitan), and [Jiten](https://jiten.moe)'s frequency list, CC BY-SA 4.0. Both are optional downloads, not bundled.
 - [Tatoeba](https://tatoeba.org), CC BY 2.0 FR, the example sentences in Jitendex.
 - [MeikiOCR](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0): Firefly's text reader is a port of its pipeline. Its models are trained in [a fork of it](https://github.com/seanmcbroom/meikiocr), with rtr46's models as teachers, LGPL-3.0. They run with ONNX Runtime (MIT).
 - [Yomitan](https://github.com/yomidevs/yomitan), GPL-3.0: Firefly reads its dictionary format and follows its Anki card fields and furigana splitting.

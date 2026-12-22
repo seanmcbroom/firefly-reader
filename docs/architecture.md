@@ -104,8 +104,8 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   lookups/           the lookup history and its routes
   anki/              AnkiConnect client, card templates, the Yomitan glossary, the backfill, routes
   overlay/           the overlay helper: compiling, running, its messages, routes
-src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts,
-                   entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards), kanji.ts (a kanji view's)
+src/shared/        types and helpers both sides use: api.ts (every request and response), default-dicts.ts, html.ts, tags.ts,
+                   furigana.ts, entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards), kanji.ts (a kanji view's)
 src/web/           the page, compiled by tsc into dist/
   main.ts            builds and wires everything
   app/               page-level controllers: reader, sources, status bar, tabs, theme, window buttons, hotkeys

@@ -1,11 +1,33 @@
-// Where dictionaries come from on the internet: Jitendex (the default free dictionary), and Yomitan's update check, where a
-// dictionary's index.json names an `indexUrl` announcing its latest revision and download. Only used when the user asks.
+// Where dictionaries come from on the internet: the default free ones (src/shared/default-dicts.ts), and Yomitan's update
+// check, where a dictionary's index.json names an `indexUrl` announcing its latest revision and download. Only used when the
+// user asks.
+import type { DefaultDictId } from '../../shared/default-dicts.ts';
 
-/** Jitendex's own announcement of its latest revision (the same index.json as in its zip). */
-const JITENDEX_INDEX_URL = 'https://jitendex.org/static/yomitan.json';
-/** Where the latest Jitendex zip is, should the announcement be unreachable. */
-const JITENDEX_DOWNLOAD_URL =
-  'https://github.com/stephenmk/stephenmk.github.io/releases/latest/download/jitendex-yomitan.zip';
+const KANJIDIC_RELEASE =
+  'https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/KANJIDIC_english';
+
+/**
+ * Each default dictionary's own announcement of its latest revision (the same index.json as in its zip), and where its latest
+ * zip is, should the announcement be unreachable.
+ */
+const DEFAULT_SOURCES: Record<
+  DefaultDictId,
+  { indexUrl: string; downloadUrl: string }
+> = {
+  'jitendex-yomitan.zip': {
+    indexUrl: 'https://jitendex.org/static/yomitan.json',
+    downloadUrl:
+      'https://github.com/stephenmk/stephenmk.github.io/releases/latest/download/jitendex-yomitan.zip',
+  },
+  'KANJIDIC_english.zip': {
+    indexUrl: `${KANJIDIC_RELEASE}.json`,
+    downloadUrl: `${KANJIDIC_RELEASE}.zip`,
+  },
+  'jiten_freq_global.zip': {
+    indexUrl: 'https://api.jiten.moe/api/frequency-list/index',
+    downloadUrl: 'https://api.jiten.moe/api/frequency-list/download',
+  },
+};
 /** How long to wait for an announcement. */
 const INDEX_TIMEOUT_MS = 15000;
 
@@ -43,15 +65,13 @@ export async function fetchIndex(url: string): Promise<RemoteIndex> {
   };
 }
 
-/** Where to download the latest Jitendex from: the announced address, or the fixed one. */
-export async function jitendexDownloadUrl(): Promise<string> {
+/** Where to download the latest revision of a default dictionary from: the announced address, or the fixed one. */
+export async function defaultDownloadUrl(id: DefaultDictId): Promise<string> {
+  const { indexUrl, downloadUrl } = DEFAULT_SOURCES[id];
   try {
-    return (
-      (await fetchIndex(JITENDEX_INDEX_URL)).downloadUrl ??
-      JITENDEX_DOWNLOAD_URL
-    );
+    return (await fetchIndex(indexUrl)).downloadUrl ?? downloadUrl;
   } catch {
-    return JITENDEX_DOWNLOAD_URL;
+    return downloadUrl;
   }
 }
 

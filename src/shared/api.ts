@@ -201,13 +201,14 @@ export interface OverlayResponse {
   running: boolean;
 }
 
-// ---- dictionaries: POST/DELETE /api/dicts, POST /api/dicts/jitendex, /update, /order, GET /api/dicts/media,
+// ---- dictionaries: POST/DELETE /api/dicts, POST /api/dicts/default, /update, /order, GET /api/dicts/media,
 // GET/POST /api/dicts/settings, GET /api/lookup ----
 
 /**
  * An installed dictionary. `id` is its zip file name inside dict/. `revision` and `attribution` come from the zip's index.json;
  * `updatable` is true when it names a URL to check for a newer revision (Jitendex does). `enabled` is false when it is turned
- * off: then it is not loaded and lookups skip it.
+ * off: then it is not loaded and lookups skip it. `words` is false for one with only kanji, frequencies or pitch accents:
+ * lookups find no words with those alone.
  */
 export interface DictInfo {
   id: string;
@@ -217,6 +218,7 @@ export interface DictInfo {
   attribution?: string;
   updatable: boolean;
   enabled: boolean;
+  words: boolean;
 }
 /** One dictionary's place in the Dictionaries panel's order (config.json `dicts`), and whether it is on. */
 export interface DictPref {
@@ -236,7 +238,7 @@ export interface DictsResponse {
   items: DictInfo[];
   building: DictBuild[];
 }
-/** A dictionary is being added (an upload, or the Jitendex download): its progress arrives as `dict` events. */
+/** A dictionary is being added (an upload, or a default one's download): its progress arrives as `dict` events. */
 export interface DictAddResponse {
   id: string;
 }
@@ -244,9 +246,6 @@ export interface DictAddResponse {
 export interface DictOrderRequest {
   dicts: DictPref[];
 }
-
-/** The zip name Jitendex is saved under, so the page can tell whether the default dictionary is installed. */
-export const JITENDEX_ID = 'jitendex-yomitan.zip';
 
 /** What a check for a newer revision found: already the latest, or an update is now downloading. */
 export interface DictUpdateResponse {

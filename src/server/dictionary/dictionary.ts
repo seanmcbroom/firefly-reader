@@ -129,12 +129,12 @@ export class Dictionary {
   get titles(): string[] {
     return this.#loaded.map(s => s.title);
   }
-  /** Why lookups find nothing: no dictionary installed, or every one turned off. Null when one is loaded. */
+  /** Why lookups find no words: no word dictionary installed, or every one turned off. Null when one is loaded. */
   whyEmpty(): string | null {
-    if (this.loaded) return null;
-    return this.#installed.some(d => d.info)
-      ? 'Every dictionary is turned off: turn one on under Dictionaries in the Firefly window.'
-      : 'No dictionary installed: download Jitendex or add one under Dictionaries in the Firefly window.';
+    if (this.#loaded.some(s => s.meta.count > 0)) return null;
+    return this.#installed.some(d => !d.enabled && d.info?.words)
+      ? 'Every word dictionary is turned off: turn one on under Dictionaries in the Firefly window.'
+      : 'No word dictionary installed: download Jitendex or add one under Dictionaries in the Firefly window.';
   }
 
   /** The installed dictionaries, on and off, in order. */
@@ -296,16 +296,16 @@ export class Dictionary {
   }
 
   /**
-   * Download a dictionary zip from `url` into dict/<id> (replacing an older revision once the download is complete), then
-   * install it. Progress and failures are reported through onChange like a build; an installed copy keeps answering until
+   * Download a dictionary zip from `url` (which may still be being looked up: the dictionary counts as downloading meanwhile)
+   * into dict/<id> (replacing an older revision once the download is complete), then install it. Progress and failures are reported through onChange like a build; an installed copy keeps answering until
    * the download is done and the new one starts building.
    */
-  async download(id: string, url: string): Promise<void> {
+  async download(id: string, url: string | Promise<string>): Promise<void> {
     if (this.#building.has(id)) return;
     this.#building.set(id, { stage: 'download', pct: 0 });
     this.onChange?.();
     try {
-      await downloadFile(url, path.join(this.#dir, id), pct => {
+      await downloadFile(await url, path.join(this.#dir, id), pct => {
         this.#building.set(id, { stage: 'download', pct });
         this.onChange?.();
       });
@@ -402,7 +402,7 @@ export class Dictionary {
     );
     return meta
       ? infoOf(meta)
-      : { title: zipStem(id), entries: 0, updatable: false };
+      : { title: zipStem(id), entries: 0, updatable: false, words: true };
   }
 
   /** Close its entries file and let its index be collected; its panel line stays. */
@@ -704,6 +704,7 @@ function infoOf(meta: BuildResult): Info {
       (meta.freqCount ?? 0) +
       (meta.kanjiCount ?? 0),
     updatable: Boolean(meta.indexUrl),
+    words: meta.count > 0,
     ...(meta.revision ? { revision: meta.revision } : {}),
     ...(meta.attribution ? { attribution: meta.attribution } : {}),
   };

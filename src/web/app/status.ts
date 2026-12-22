@@ -45,14 +45,14 @@ export class StatusBar {
         : ocr.error
           ? chip('bad', `Text reader: ${ocr.error}`, ocr.error)
           : chip('wait', 'Text reader starting', `Starting ${engine}`),
-      dict.loaded
+      dict.items.some(d => d.enabled && d.words)
         ? chip('ok', 'Dictionary', dict.titles.join(', '))
         : dict.building.length
           ? chip('wait', 'Dictionary loading', 'Loading your dictionary')
           : chip(
               'bad',
-              'No dictionary',
-              'Download Jitendex (free) or add your own from Dictionaries to look up words',
+              'No word dictionary',
+              'Download Jitendex (free) or add your own from Dictionaries, or turn one on, to look up words',
             ),
     ].join('');
     this.onStatus?.(status);

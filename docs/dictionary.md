@@ -1,8 +1,8 @@
 # Dictionaries
 
 `src/server/dictionary/`. Firefly reads [Yomitan](https://github.com/yomidevs/yomitan) dictionary zips. None is bundled:
-Jitendex (CC BY-SA 4.0) is offered for download on first run. Each zip is converted once into an on-disk cache, and only a
-small index stays in memory.
+three free ones (Jitendex, KANJIDIC and Jiten's frequency list, all CC BY-SA 4.0) are offered for download until installed.
+Each zip is converted once into an on-disk cache, and only a small index stays in memory.
 
 ## Files
 
@@ -20,7 +20,7 @@ small index stays in memory.
 | `merge.ts` | merging entries with one headword and reading across dictionaries (native popup) |
 | `display.ts` | `popupEntries`: what a popup gets for a lookup (used by the route and the overlay) |
 | `original.ts` | reading an entry's original rows back from its zip (Anki cards) |
-| `remote.ts` | Jitendex's download address and Yomitan's update check |
+| `remote.ts` | where the default dictionaries are downloaded from, and Yomitan's update check |
 | `routes.ts` | the routes ([http-api.md](http-api.md#dictionaries-dictionaryroutests)) |
 
 ## The Yomitan format, briefly
@@ -35,8 +35,13 @@ or `[term, reasons]` (a redirect: this row is a form of another term).
 
 - **Upload**: `POST /api/dicts?name=<file>.zip` streams the body to `dict/<name>` (no size limit; `zipFileName` refuses names
   Windows can't store or that could leave `dict/`), answers 202, then `Dictionary.install(id)`.
-- **Jitendex**: `POST /api/dicts/jitendex` downloads the latest zip (`remote.ts`: the address Jitendex's own index.json
-  announces, else a fixed one) as `jitendex-yomitan.zip` (`JITENDEX_ID`), then installs it.
+- **The default ones** (`DEFAULT_DICTS`, `src/shared/default-dicts.ts`): `POST /api/dicts/default?id=<zip name>` downloads the
+  latest zip (`remote.ts`: the address the dictionary's own index.json announces, else a fixed one), then installs it. The
+  Dictionaries sheet offers those not installed yet (`missingDefaults`: by zip name, or by title for one added by hand), one
+  by one or all at once. To add one: its zip name and title in `DEFAULT_DICTS`, its addresses in `remote.ts`, its
+  description in `panels/dicts.ts`, and its credit in the Credits sheet and the README.
+- **Words or not**: a kanji, frequency or pitch dictionary alone finds no words (`DictInfo.words` is false), so the page's
+  banner and status chip and the desktop's warning (`whyEmpty`) stay until one with words is loaded.
 - **Update**: `POST /api/dicts/update?id=` fetches the dictionary's `indexUrl` (https only), compares revisions part by part
   (`isNewer`: numerically where both parts are numbers) and, if newer, downloads and installs it. An installed copy keeps
   answering until the new one is downloaded. Only on a click: there are no background checks.
@@ -190,7 +195,7 @@ different `seq` stay apart, each with its own forms table. The page's popup list
 Only the `index.json` map stays in memory (plus `meta.json` and `pitch.json`); entries are read from `entries.jsonl` by
 offset at each lookup. The index is kept as the object `JSON.parse` makes of `index.json` (read with `Object.hasOwn`), not
 copied into a `Map`: that copy held a second full index at the peak. Measured (process memory over a bare Node, after GC):
-Jitendex adds about 90 MB idle and 160 MB at the peak while it loads (with the `Map`: about 165 and 275 MB), and loads in
+KANJIDIC and Jiten's frequency list add about 3 MB together; Jitendex adds about 90 MB idle and 160 MB at the peak while it loads (with the `Map`: about 165 and 275 MB), and loads in
 about 1.4 s rather than 3.4 s with four dictionaries. A lower-memory on-disk index is on the plan.
 
 ## Testing

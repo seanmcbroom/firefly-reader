@@ -12,6 +12,7 @@ import { Dictionary } from '../../../src/server/dictionary/dictionary.ts';
 import { popupEntries } from '../../../src/server/dictionary/display.ts';
 import { DEFAULT_DICT_SETTINGS } from '../../../src/shared/api.ts';
 import { ALPHA, FREQ, KANJI, writeDict } from '../../helpers/dicts.ts';
+import { tempDir } from '../../helpers/temp.ts';
 
 describe('frequency and kanji dictionaries', () => {
   let dir = '';
@@ -44,6 +45,21 @@ describe('frequency and kanji dictionaries', () => {
         ['Kanji', 2],
       ],
     );
+  });
+
+  it('says which have words, and that lookups need one of those', async t => {
+    assert.deepEqual(
+      dict.items().map(d => d.words),
+      [true, false, false],
+    );
+    assert.equal(dict.whyEmpty(), null);
+
+    const only = new Dictionary(tempDir(t));
+    t.after(() => only.arrange([{ id: 'kanji.zip', enabled: false }]));
+    writeDict(only.dir, 'kanji.zip', KANJI);
+    await only.add('kanji.zip');
+    assert.equal(only.loaded, true);
+    assert.match(only.whyEmpty() ?? '', /No word dictionary installed/);
   });
 
   it("attaches the ranks that fit the entry's reading", () => {

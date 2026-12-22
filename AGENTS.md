@@ -7,7 +7,7 @@ read the page for the part you are changing before you change it.
 
 Firefly Reader (蛍; **Firefly** for short) is a deliberately minimal alternative to GameSentenceMiner for
 reading Japanese anywhere on screen, games first: OCR (the Windows desktop or a capture card), a hover popup dictionary
-(Yomitan zips; Jitendex downloaded on first run) and Anki mining. Windows only.
+(Yomitan zips; Jitendex, KANJIDIC and Jiten's frequencies offered on first run) and Anki mining. Windows only.
 **Staying lightweight is the core requirement**:
 
 - no new runtime dependencies, no Electron, bundlers or heavy frameworks;

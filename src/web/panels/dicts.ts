@@ -1,7 +1,6 @@
-// Dictionaries panel (download Jitendex, add / update / remove Yomitan zips, order them and turn them on or off) and the
+// Dictionaries panel (download the free default ones, add / update / remove Yomitan zips, order them and turn them on or off) and the
 // "no dictionary" banner.
 import {
-  JITENDEX_ID,
   errorMessage,
   type DictAddResponse,
   type DictBuild,
@@ -11,12 +10,34 @@ import {
   type DictUpdateResponse,
   type DictsResponse,
 } from '../../shared/api.ts';
+import {
+  defaultDict,
+  missingDefaults,
+  type DefaultDict,
+  type DefaultDictId,
+} from '../../shared/default-dicts.ts';
 import { escapeHtml } from '../../shared/html.ts';
 import { $, api, flash, flashError } from '../lib/util.ts';
 import { openSheet, registerSheet } from './sheets.ts';
 
 /** How a dictionary being downloaded or built is named before it is installed. */
-const nameOf = (id: string): string => (id === JITENDEX_ID ? 'Jitendex' : id);
+const nameOf = (id: string): string => defaultDict(id)?.name ?? id;
+
+/** What each default dictionary is, where it is offered. */
+const ABOUT: Record<DefaultDictId, { what: string; more: string }> = {
+  'jitendex-yomitan.zip': {
+    what: 'Words, Japanese–English',
+    more: 'From JMdict, with example sentences from Tatoeba, spelling tables and notes. About 40 MB to download (170 MB on disk once set up). CC BY-SA 4.0, by Stephen Kraus.',
+  },
+  'KANJIDIC_english.zip': {
+    what: 'Kanji',
+    more: 'Click a kanji in a word for its meanings, readings and stroke count. Under 1 MB (5 MB on disk). CC BY-SA 4.0, by the EDRDG.',
+  },
+  'jiten_freq_global.zip': {
+    what: 'Word frequency',
+    more: 'How common each word is in the anime, games, novels and other media on jiten.moe; common words come first. About 8 MB (35 MB on disk). CC BY-SA 4.0, by Jiten.',
+  },
+};
 
 /** "downloading 42%", "building 30%", or "loading…" while a finished cache is read. */
 function progress(b: DictBuild): string {
@@ -29,7 +50,6 @@ export class DictPanel {
   readonly #list = $('#dict-list');
   readonly #note = $('#dict-order-note');
   readonly #offer = $('#dict-offer');
-  readonly #get = $<HTMLButtonElement>('#dict-get');
   readonly #banner = $('#dict-banner');
   readonly #bannerText = $('#dict-banner-text');
   readonly #bannerGet = $<HTMLButtonElement>('#dict-banner-get');
@@ -38,6 +58,8 @@ export class DictPanel {
   readonly #input = $<HTMLInputElement>('#dict-file');
   #state: DictsResponse = { items: [], building: [] };
   #uploading: string[] = [];
+  /** Default dictionaries just asked for, until the server says they are downloading. */
+  #asking = new Set<DefaultDictId>();
   /** Dictionaries whose update check is under way. */
   #checking = new Set<string>();
   /** The sheet opened by itself once, on a first run with nothing installed. */
@@ -46,8 +68,11 @@ export class DictPanel {
   constructor() {
     registerSheet(this.#panel, this.#button);
     this.#bannerAdd.addEventListener('click', () => this.open());
-    for (const get of [this.#bannerGet, this.#get])
-      get.addEventListener('click', () => void this.#getJitendex());
+    this.#bannerGet.addEventListener('click', () => void this.#getDefaults());
+    this.#offer.addEventListener('click', e => {
+      const get = (e.target as Element).closest<HTMLElement>('[data-get]');
+      if (get) void this.#getDefaults(get.dataset.get);
+    });
     $('#dict-pick').addEventListener('click', () => this.#input.click());
     this.#input.addEventListener('change', () => {
       void this.#upload([...(this.#input.files ?? [])]);
@@ -111,16 +136,50 @@ export class DictPanel {
     this.open();
   }
 
-  /** Download and install the default dictionary. Progress comes back as `dict` events. */
-  async #getJitendex(): Promise<void> {
-    this.#get.disabled = this.#bannerGet.disabled = true;
-    try {
-      await api<DictAddResponse>('/api/dicts/jitendex', { method: 'POST' });
-    } catch (e) {
-      flashError('Could not download Jitendex', e);
-    } finally {
-      this.#render();
-    }
+  /** Download and install a default dictionary, or every one not installed yet. Progress comes back as `dict` events. */
+  async #getDefaults(only?: string): Promise<void> {
+    const wanted = this.#offered().filter(d => !only || d.id === only);
+    for (const d of wanted) this.#asking.add(d.id);
+    this.#render();
+    await Promise.all(
+      wanted.map(async ({ id, name }) => {
+        try {
+          await api<DictAddResponse>(
+            `/api/dicts/default?id=${encodeURIComponent(id)}`,
+            { method: 'POST' },
+          );
+        } catch (e) {
+          flashError(`Could not download ${name}`, e);
+        } finally {
+          this.#asking.delete(id);
+        }
+      }),
+    );
+    this.#render();
+  }
+
+  /** The default dictionaries to offer: not installed, on their way or just asked for. */
+  #offered(): DefaultDict[] {
+    return missingDefaults(this.#state).filter(d => !this.#asking.has(d.id));
+  }
+
+  #renderOffer(): void {
+    const offered = this.#offered();
+    const all = offered.length > 1;
+    this.#offer.hidden = !offered.length;
+    this.#offer.innerHTML =
+      (all
+        ? '<div class="offer-head"><h3>Free dictionaries</h3><button class="btn primary small" data-get>Download all</button></div>'
+        : '') +
+      offered
+        .map(
+          ({ id, name }) => `
+        <div class="offer">
+          <div class="offer-head"><h3>${name} <span class="muted">${ABOUT[id].what}</span></h3><button class="btn ${all ? 'secondary' : 'primary'} small" data-get="${id}" aria-label="Download ${name}">Download</button></div>
+          <p class="muted">${ABOUT[id].more}</p>
+        </div>`,
+        )
+        .join('');
   }
 
   async #checkUpdate(id: string): Promise<void> {
@@ -277,13 +336,7 @@ export class DictPanel {
           `<div class="dictrow"><div class="dictname"><span>${escapeHtml(n)}</span></div><span class="muted">uploading…</span></div>`,
       ),
     ];
-    // The default dictionary is offered until it is installed (or on its way).
-    const jitendex = building.find(b => b.id === JITENDEX_ID);
-    const hasJitendex =
-      installed.has(JITENDEX_ID) ||
-      items.some(d => d.title.startsWith('Jitendex'));
-    this.#offer.hidden = hasJitendex || Boolean(jitendex);
-    this.#get.disabled = false;
+    this.#renderOffer();
     this.#list.innerHTML =
       rows.join('') ||
       (this.#offer.hidden
@@ -291,20 +344,22 @@ export class DictPanel {
         : '');
     this.#note.hidden = items.length === 0;
 
-    const none = items.length === 0;
-    const allOff = !none && !building.length && items.every(d => !d.enabled);
-    this.#banner.hidden = !none && !allOff;
-    this.#button.classList.toggle('warn', none || allOff);
-    const busy = building[0];
-    this.#bannerGet.hidden = Boolean(busy || this.#uploading.length || allOff);
-    this.#bannerGet.disabled = false;
+    // The banner stays until a dictionary with words is ready: a kanji or frequency one alone (they finish first) finds none.
+    const none = !items.some(d => d.enabled && d.words);
+    const busy = building.find(b => defaultDict(b.id)?.words !== false);
+    const allOff = none && !busy && items.some(d => d.words);
+    this.#banner.hidden = !none;
+    this.#button.classList.toggle('warn', none);
+    this.#bannerGet.hidden = Boolean(
+      busy || this.#uploading.length || this.#asking.size || allOff,
+    );
     this.#bannerAdd.textContent = allOff ? 'Dictionaries' : 'Add your own';
     this.#bannerText.textContent = allOff
-      ? 'Every dictionary is turned off, so lookups find nothing.'
+      ? 'Every word dictionary is turned off, so lookups find nothing.'
       : busy
         ? `${busy.stage === 'download' ? 'Downloading' : 'Setting up'} ${nameOf(busy.id)}${busy.pct > 0 ? ` (${busy.pct}%)` : ''}. Lookups start working when it finishes.`
         : this.#uploading.length
           ? 'Uploading your dictionary…'
-          : 'Look up words with Jitendex, a free Japanese–English dictionary.';
+          : 'Look up words with Jitendex, a free Japanese–English dictionary, plus kanji and word frequencies.';
   }
 }

@@ -17,7 +17,7 @@ Windows 10/11, Node 24 (23.6 at least: `engines` in package.json; it runs the se
 | `npm run package` | the release folder, zip and installer ([packaging.md](packaging.md)) |
 
 `config.json` is gitignored; a checkout keeps its data (`config.json`, `data/`, `dict/`) in the repo root unless `--data` is
-given. Dictionaries aren't in the repo: download Jitendex from the Dictionaries sheet, or add a small test zip.
+given. Dictionaries aren't in the repo: download the free ones from the Dictionaries sheet, or add a small test zip.
 
 Keep `npm run typecheck`, `npm run lint` and `npm test` clean.
 

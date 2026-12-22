@@ -182,7 +182,7 @@ describe('Dictionary order, switches and cache', () => {
     assert.deepEqual(dict.titles, ['Alpha', 'Beta', 'Pitch']);
 
     close(dict);
-    assert.match(dict.whyEmpty() ?? '', /Every dictionary is turned off/);
+    assert.match(dict.whyEmpty() ?? '', /Every word dictionary is turned off/);
   });
 
   it('removes a dictionary with its zip and cache', async t => {
@@ -223,6 +223,19 @@ describe('Dictionary order, switches and cache', () => {
     assert.equal(rebuilt.lookup('下').entries[0]?.dict, 'Alpha');
   });
 
+  it('counts as downloading while its address is looked up', async t => {
+    const dict = new Dictionary(tempDir(t));
+    const errors: (string | undefined)[] = [];
+    dict.onChange = e => errors.push(e);
+    const done = dict.download('a.zip', Promise.reject(new Error('no site')));
+    assert.deepEqual(dict.list().building, [
+      { id: 'a.zip', stage: 'download', pct: 0 },
+    ]);
+    await done;
+    assert.equal(dict.isBuilding('a.zip'), false);
+    assert.equal(errors.at(-1), 'Could not download a.zip: no site');
+  });
+
   it('reports a zip that is not a dictionary and install deletes it', async t => {
     quiet(t, 'error');
     const dir = tempDir(t);
@@ -242,6 +255,6 @@ describe('Dictionary order, switches and cache', () => {
 
     await dict.install('empty.zip');
     assert.ok(!fs.existsSync(path.join(dir, 'empty.zip')));
-    assert.match(dict.whyEmpty() ?? '', /No dictionary installed/);
+    assert.match(dict.whyEmpty() ?? '', /No word dictionary installed/);
   });
 });

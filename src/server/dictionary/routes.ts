@@ -1,4 +1,4 @@
-// Dictionaries: add (upload a Yomitan zip, or download Jitendex), update, order and turn on/off, remove, their pictures, the
+// Dictionaries: add (upload a Yomitan zip, or download a default one), update, order and turn on/off, remove, their pictures, the
 // popups' settings (what they show, their size), and lookups (words, and kanji). Progress and the installed list reach the page as `dict` events.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,6 @@ import { pipeline } from 'node:stream/promises';
 import {
   DICT_NUMBER_RANGES,
   DICT_SWITCHES,
-  JITENDEX_ID,
   POPUP_WIDTHS,
   errorMessage,
   isDictPref,
@@ -17,6 +16,7 @@ import {
   type KanjiResponse,
   type LookupResponse,
 } from '../../shared/api.ts';
+import { defaultDict } from '../../shared/default-dicts.ts';
 import type { Routes } from '../http/context.ts';
 import {
   HttpError,
@@ -28,7 +28,7 @@ import {
 } from '../http/server.ts';
 import { bool, idParam, intInRange, oneOf } from '../http/validate.ts';
 import { popupEntries } from './display.ts';
-import { fetchIndex, isNewer, jitendexDownloadUrl } from './remote.ts';
+import { defaultDownloadUrl, fetchIndex, isNewer } from './remote.ts';
 
 /**
  * The uploaded zip's name if it can be saved as dict/<name> and cached as dict/.cache/<stem>/: any Windows-legal file name ending
@@ -75,11 +75,13 @@ export const dictionaryRoutes: Routes = {
     void dict.install(name);
   },
 
-  // The default dictionary: download the latest Jitendex and install it.
-  'POST /api/dicts/jitendex': ({ dict }, _req, res) => {
-    notBusy(dict, JITENDEX_ID);
-    json(res, 202, { id: JITENDEX_ID } satisfies DictAddResponse);
-    void jitendexDownloadUrl().then(url => dict.download(JITENDEX_ID, url));
+  // ?id=: one of the default dictionaries (DEFAULT_DICTS): download its latest revision and install it.
+  'POST /api/dicts/default': ({ dict }, _req, res, url) => {
+    const id = defaultDict(idParam(url))?.id;
+    if (!id) throw new HttpError(404, 'not a default dictionary');
+    notBusy(dict, id);
+    void dict.download(id, defaultDownloadUrl(id));
+    json(res, 202, { id } satisfies DictAddResponse);
   },
 
   // ?id=: is there a newer revision of this dictionary? If so, it starts downloading.

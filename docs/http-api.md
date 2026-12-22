@@ -56,7 +56,7 @@ started in the background; its progress comes as events.
 | Route | Request | Response |
 | --- | --- | --- |
 | `POST /api/dicts?name=<file>.zip` | the zip as the body (streamed to `dict/`) | 202 `DictAddResponse`; progress as `dict` events |
-| `POST /api/dicts/jitendex` | | 202 `DictAddResponse` (`jitendex-yomitan.zip`) |
+| `POST /api/dicts/default?id=` | | downloads a default dictionary (`DEFAULT_DICTS`): 202 `DictAddResponse`; 404 for any other id, 409 while it is on its way |
 | `POST /api/dicts/update?id=` | | `DictUpdateResponse`; 404 without an update address, 502 if the site fails |
 | `POST /api/dicts/order` | `DictOrderRequest` | `DictsResponse` |
 | `DELETE /api/dicts?id=` | | `DictsResponse` |
