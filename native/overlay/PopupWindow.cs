@@ -341,22 +341,9 @@ partial class PopupWindow : LayeredForm
         recording = draw;
         if (draw) textRuns.Clear();
         using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
-        using (var red = new SolidBrush(pal.Red)) using (var rule = new Pen(pal.Hair, 1)) using (var penPitch = new Pen(pal.Red, 1.5f * u))
+        using (var rule = new Pen(pal.Hair, 1))
         {
-            if (BackTo != null)
-            {
-                // Reached through a cross-reference: a row back to the word before.
-                string back = "← " + BackTo;
-                var r = new RectangleF(pad, y, TextW(g, back, fSmallBold) + 4 * u, 20 * u);
-                bool hot = hover != null && hover.Kind == HitBack;
-                if (draw)
-                {
-                    g.DrawString(back, fSmallBold, hot ? ink : ink2, pad, y + 2 * u, sfLine);
-                    if (hot) using (var pen = new Pen(pal.Ink, 1)) g.DrawLine(pen, pad, y + 18 * u, pad + r.Width - 4 * u, y + 18 * u);
-                }
-                hits.Add(new Hit { R = r, Kind = HitBack, Entry = -1 });
-                y += 26 * u;
-            }
+            if (BackTo != null) y = PaintBackRow(g, y, pad, draw);
             if (kanjiList != null) y = PaintKanji(g, y, pad, inner, draw) + 4 * u;
             for (int e = 0; e < entries.Count; e++)
             {
@@ -367,95 +354,9 @@ partial class PopupWindow : LayeredForm
                     if (draw) g.DrawLine(rule, pad, y, cardW - pad, y);
                     y += 10 * u;
                 }
-                // The headword: its reading tucked close above it (like furigana) when the two differ, its pitch accent to its
-                // right when that fits. A single dictionary's name sits top right.
-                string term = Dict.Str(en, "term"), reading = Dict.Str(en, "reading");
-                bool hasReading = reading.Length > 0 && reading != term;
-                var runs = hasReading ? FuriganaRuns(en) : null; // a reading over each kanji run instead of over the whole word
-                var ts = LineSize(g, term, fTerm);
-                float termW = ts.Width, termH = ts.Height, readingW = 0, readingH = 0;
-                if (hasReading)
-                {
-                    var rs = LineSize(g, reading, fReading);
-                    readingW = rs.Width; readingH = rs.Height;
-                }
-                float headW = Math.Max(termW, readingW);
-                if (runs != null)
-                {
-                    headW = 0;
-                    foreach (string[] run in runs) headW += RunWidth(g, run);
-                }
-                float termY = hasReading ? y + readingH - 4 * u : y;
-                if (draw)
-                {
-                    drawingHeadword = true;
-                    if (runs != null) DrawFurigana(g, runs, pad, y, termY, ink, ink2);
-                    else
-                    {
-                        if (hasReading) Txt(g, reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
-                        Txt(g, term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
-                    }
-                    drawingHeadword = false;
-                }
-                // Its kanji as links to their kanji view, where each was drawn (DrawFurigana centres a run's text in its run).
-                if (runs != null)
-                {
-                    float rx = pad;
-                    foreach (string[] run in runs)
-                    {
-                        float w = RunWidth(g, run);
-                        KanjiHits(g, run[0], rx + (w - TextW(g, run[0], fTerm)) / 2, termY, termH, draw);
-                        rx += w;
-                    }
-                }
-                else KanjiHits(g, term, pad + (headW - termW) / 2, termY, termH, draw);
-                float right = cardW - pad;
-                if (AddEnabled)
-                {
-                    var button = new Rectangle((int)(right - 26 * u), (int)(y + 2 * u), (int)(26 * u), (int)(26 * u));
-                    hits.Add(new Hit { R = button, Kind = HitAdd, Entry = e });
-                    if (draw) DrawAddButton(g, button, e);
-                    right = button.Left - 8 * u;
-                }
                 object[] sections = Dict.Arr(en, "sections");
                 bool merged = sections != null && sections.Length > 1; // one headword from several dictionaries
-                string dict = Dict.Str(en, "dict");
-                float dictLeft = right;
-                if (!merged && dict.Length > 0)
-                {
-                    var ds = LineSize(g, dict, fDict);
-                    if (pad + headW + 16 * u + ds.Width < right)
-                    {
-                        dictLeft = right - ds.Width;
-                        if (draw) Txt(g, dict, fDict, muted, dictLeft, y + 4 * u, sfLine);
-                    }
-                }
-
-                // After the headword: its tags (★ common, rarely used form…) and how it was reached (inflections, an old spelling),
-                // on a row of their own under the headword.
-                var pieces = MetaPieces(g, en);
-                float metaX = pad + headW + 12 * u;
-                // Pitch accent sits right after the headword on its line when it fits, else on a line of its own below.
-                var pitchPos = PitchPositions(en);
-                var pitchMorae = Morae(reading.Length > 0 ? reading : term);
-                float pitchW = pitchPos.Count > 0 ? PitchWidth(g, pitchMorae, pitchPos.Count) : 0;
-                bool pitchInline = pitchW > 0 && metaX + pitchW <= (hasReading ? right : dictLeft - 12 * u);
-                if (pitchInline && draw) DrawPitch(g, pitchMorae, pitchPos, metaX, termY + termH - 24 * u + 3 * u, ink, penPitch);
-                y = termY + termH - (ReadFont != null ? 2 : 6) * u; // a little of the line box's descent (deep in Yu Mincho) is spare
-                if (pieces.Count > 0) y = DrawPieces(g, pieces, pad, pad + inner, pad, y + 4 * u, draw);
-                if (pitchW > 0 && !pitchInline)
-                {
-                    if (draw) DrawPitch(g, pitchMorae, pitchPos, pad, y + 3 * u, ink, penPitch);
-                    y += PitchHeight(g) + 6 * u;
-                }
-                if (e < addError.Length && !string.IsNullOrEmpty(addError[e])) // adding failed, or opening the card did
-                {
-                    var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
-                    if (draw) Txt(g, addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
-                    y += es.Height + 4 * u;
-                }
-                y += 2 * u;
-
+                y = PaintHeadword(g, en, e, merged ? "" : Dict.Str(en, "dict"), y, pad, inner, draw);
                 if (merged)
                 {
                     // Each dictionary under its own labelled band, its senses numbered from 1.
@@ -472,6 +373,120 @@ partial class PopupWindow : LayeredForm
             }
         }
         return (int)(y + pad - 4 * u);
+    }
+
+    /// <summary>Reached through a cross-reference or a headword's kanji: a row back to the view before. Returns the y below it.</summary>
+    float PaintBackRow(Graphics g, float y, float pad, bool draw)
+    {
+        using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2))
+        {
+            string back = "← " + BackTo;
+            var r = new RectangleF(pad, y, TextW(g, back, fSmallBold) + 4 * u, 20 * u);
+            bool hot = hover != null && hover.Kind == HitBack;
+            if (draw)
+            {
+                g.DrawString(back, fSmallBold, hot ? ink : ink2, pad, y + 2 * u, sfLine);
+                if (hot) using (var pen = new Pen(pal.Ink, 1)) g.DrawLine(pen, pad, y + 18 * u, pad + r.Width - 4 * u, y + 18 * u);
+            }
+            hits.Add(new Hit { R = r, Kind = HitBack, Entry = -1 });
+            return y + 26 * u;
+        }
+    }
+
+    /// <summary>
+    /// Entry `e`'s headword: its reading tucked close above it (like furigana) when the two differ, its pitch accent to its right
+    /// when that fits, `dict` (a single dictionary's name; empty for a merged entry) and the Anki button top right, its tags below,
+    /// and an Anki error under those. Returns the y below it.
+    /// </summary>
+    float PaintHeadword(Graphics g, Dictionary<string, object> en, int e, string dict, float y, float pad, float inner, bool draw)
+    {
+        using (var ink = new SolidBrush(pal.Ink)) using (var ink2 = new SolidBrush(pal.Ink2)) using (var muted = new SolidBrush(pal.Muted))
+        using (var red = new SolidBrush(pal.Red)) using (var penPitch = new Pen(pal.Red, 1.5f * u))
+        {
+            string term = Dict.Str(en, "term"), reading = Dict.Str(en, "reading");
+            bool hasReading = reading.Length > 0 && reading != term;
+            var runs = hasReading ? FuriganaRuns(en) : null; // a reading over each kanji run instead of over the whole word
+            var ts = LineSize(g, term, fTerm);
+            float termW = ts.Width, termH = ts.Height, readingW = 0, readingH = 0;
+            if (hasReading)
+            {
+                var rs = LineSize(g, reading, fReading);
+                readingW = rs.Width; readingH = rs.Height;
+            }
+            float headW = Math.Max(termW, readingW);
+            if (runs != null)
+            {
+                headW = 0;
+                foreach (string[] run in runs) headW += RunWidth(g, run);
+            }
+            float termY = hasReading ? y + readingH - 4 * u : y;
+            if (draw)
+            {
+                drawingHeadword = true;
+                if (runs != null) DrawFurigana(g, runs, pad, y, termY, ink, ink2);
+                else
+                {
+                    if (hasReading) Txt(g, reading, fReading, ink2, pad + (headW - readingW) / 2, y, sfLine);
+                    Txt(g, term, fTerm, ink, pad + (headW - termW) / 2, termY, sfLine);
+                }
+                drawingHeadword = false;
+            }
+            // Its kanji as links to their kanji view, where each was drawn (DrawFurigana centres a run's text in its run).
+            if (runs != null)
+            {
+                float rx = pad;
+                foreach (string[] run in runs)
+                {
+                    float w = RunWidth(g, run);
+                    KanjiHits(g, run[0], rx + (w - TextW(g, run[0], fTerm)) / 2, termY, termH, draw);
+                    rx += w;
+                }
+            }
+            else KanjiHits(g, term, pad + (headW - termW) / 2, termY, termH, draw);
+            float right = cardW - pad;
+            if (AddEnabled)
+            {
+                var button = new Rectangle((int)(right - 26 * u), (int)(y + 2 * u), (int)(26 * u), (int)(26 * u));
+                hits.Add(new Hit { R = button, Kind = HitAdd, Entry = e });
+                if (draw) DrawAddButton(g, button, e);
+                right = button.Left - 8 * u;
+            }
+            float dictLeft = right;
+            if (dict.Length > 0)
+            {
+                var ds = LineSize(g, dict, fDict);
+                if (pad + headW + 16 * u + ds.Width < right)
+                {
+                    dictLeft = right - ds.Width;
+                    if (draw) Txt(g, dict, fDict, muted, dictLeft, y + 4 * u, sfLine);
+                }
+            }
+
+            // After the headword: its tags (★ common, rarely used form…) and how it was reached (inflections, an old spelling),
+            // on a row of their own under the headword.
+            var pieces = MetaPieces(g, en);
+            float metaX = pad + headW + 12 * u;
+            // Pitch accent sits right after the headword on its line when it fits, else on a line of its own below.
+            var pitchPos = PitchPositions(en);
+            var pitchMorae = Morae(reading.Length > 0 ? reading : term);
+            float pitchW = pitchPos.Count > 0 ? PitchWidth(g, pitchMorae, pitchPos.Count) : 0;
+            bool pitchInline = pitchW > 0 && metaX + pitchW <= (hasReading ? right : dictLeft - 12 * u);
+            if (pitchInline && draw) DrawPitch(g, pitchMorae, pitchPos, metaX, termY + termH - 24 * u + 3 * u, ink, penPitch);
+            y = termY + termH - (ReadFont != null ? 2 : 6) * u; // a little of the line box's descent (deep in Yu Mincho) is spare
+            if (pieces.Count > 0) y = DrawPieces(g, pieces, pad, pad + inner, pad, y + 4 * u, draw);
+            if (pitchW > 0 && !pitchInline)
+            {
+                if (draw) DrawPitch(g, pitchMorae, pitchPos, pad, y + 3 * u, ink, penPitch);
+                y += PitchHeight(g) + 6 * u;
+            }
+            if (e < addError.Length && !string.IsNullOrEmpty(addError[e])) // adding failed, or opening the card did
+            {
+                var es = g.MeasureString(addError[e], fSmall, (int)(inner - 34 * u), sfWrap);
+                if (draw) Txt(g, addError[e], fSmall, red, new RectangleF(pad, y + 2 * u, inner - 34 * u, es.Height + 4 * u), sfWrap);
+                y += es.Height + 4 * u;
+            }
+            return y + 2 * u;
+        }
     }
 
     /// <summary>An entry's (or one dictionary's section's) senses: Jitendex's structure when it has one, else numbered glosses.</summary>
