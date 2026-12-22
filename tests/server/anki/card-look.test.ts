@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { popupGlossary } from '../../../src/server/anki/anki.ts';
+import { popupGlossary } from '../../../src/server/anki/templates.ts';
 import {
   DEFAULT_DICT_SETTINGS,
   type DictEntry,

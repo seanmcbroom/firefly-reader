@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { frequencyList, harmonicRank } from '../../../src/server/anki/anki.ts';
+import {
+  frequencyList,
+  harmonicRank,
+} from '../../../src/server/anki/templates.ts';
 import { Dictionary } from '../../../src/server/dictionary/dictionary.ts';
 import { popupEntries } from '../../../src/server/dictionary/display.ts';
 import { DEFAULT_DICT_SETTINGS } from '../../../src/shared/api.ts';

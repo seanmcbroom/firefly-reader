@@ -102,7 +102,7 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   ocr/               the engines (windows.ts, meiki.ts), OcrManager, images, routes
   dictionary/        zip reader, Yomitan format, cache build, lookup, deinflection, Jitendex parsing, merging, routes
   lookups/           the lookup history and its routes
-  anki/              AnkiConnect client, the popup-look and Yomitan glossaries, routes
+  anki/              AnkiConnect client, card templates, the Yomitan glossary, the backfill, routes
   overlay/           the overlay helper: compiling, running, its messages, routes
 src/shared/        types and helpers both sides use: api.ts (every request and response), html.ts, tags.ts, furigana.ts,
                    entry.ts and pitch.ts (an entry's HTML: the page's popup and Anki cards), kanji.ts (a kanji view's)

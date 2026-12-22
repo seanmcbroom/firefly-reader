@@ -1,6 +1,7 @@
 # Anki cards
 
-`src/server/anki/`. Firefly adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
+`src/server/anki/`: `anki.ts` (the AnkiConnect client: checking, adding, opening), `templates.ts` (what each field token
+becomes), `glossary.ts` (the Yomitan glossary), `backfill.ts`, `routes.ts`. Firefly adds looked-up words to Anki through the [AnkiConnect](https://foosoft.net/projects/anki-connect/)
 add-on (API version 6, `http://127.0.0.1:8765` by default), with Node's built-in `fetch`, the way Yomitan does, with the
 same field markers. Nothing runs until a popup opens (the duplicate check) or its Anki button is clicked; every call to
 AnkiConnect times out after 8 s.
