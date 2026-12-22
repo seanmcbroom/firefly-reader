@@ -83,18 +83,19 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
   so a missing file asks for a reinstall.
   - Against rtr46's models (the lab's
     [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md), which has the details): everyday
-    desktop pages, page error rate 0.145 → 0.110; game frames of three games, two never trained on, 0.267 → 0.185. The
+    desktop pages, page error rate 0.145 → 0.071; game frames of three games, two never trained on, 0.267 → 0.185. The
     detector was fine-tuned on real game frames (it leaves HUD icons, counters and furigana alone, as rtr46's does), the
-    row reader on 34 fonts, real game lines and Wikipedia-style citation marks. Taiko no Tatsujin's stylized song lists
-    read worse (0.689 → 0.730).
+    row reader on 34 fonts, real game lines, Wikipedia-style citation marks and full lines of English. Taiko no Tatsujin's stylized song lists
+    read worse (0.689 → 0.723).
 - **A read**, queued one at a time:
   1. `#detect`: the whole image goes into the detector (below), and its text map becomes lines in image pixels, sorted
      top to bottom. With vertical text on, `layoutLines` then decides which are columns and puts them in reading order.
-  2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
+  2. `#readLines`: each line is cut into pieces of at most 40 characters' width (more are squeezed too thin), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
      GPU). `planBatches` groups pieces of about the same length: each is read at the narrowest of `REC_WIDTHS` (160, 320, 480,
      640, 960) that holds it, because text fills only 25-40% of 960 on real screens and a run's time grows with its width.
-     This needs models exported with a dynamic input length. The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
+     This needs models exported with a dynamic input length. On the GPU a run costs ~8 ms however small it is
+     (`REC_RUN_COST`), so there short pieces join longer ones when that saves a run. The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
      A piece scaled up (small text) is resampled bicubically (`resizeCubicInto`, OpenCV's INTER_CUBIC), one scaled down
      bilinearly (lab, mostly small text: line error rate 0.167 → 0.158).
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
@@ -124,8 +125,7 @@ are exactly as without the feature. Turned on, the models reload with it (warm-u
   what lets a lookup run on from the end of one column into the next.
 - `planVerticalPieces`: a column is scaled to 32 wide. If it is then at most 320 high it is read whole; otherwise in segments
   of 320 (scaled) overlapping by 64, the last one ending at the column's bottom. The recognizer reads short inputs much better
-  than long ones, so its inputs are 160 or 320 high (`VREC_HEIGHTS`). The vertical recognizer reports at most 24 characters
-  per piece. Rows are read first, then columns, each in `REC_BATCH` batches.
+  than long ones, so its inputs are 160 or 320 high (`VREC_HEIGHTS`). Rows are read first, then columns, each in `REC_BATCH` batches.
 - A column's characters run along y: one starting in the padding below the column is dropped, the same 30% overlap rule
   removes doubles, and every box gets the **column's left and width** with the character's own top and height.
 - The result marks a column with `vertical: true` (`OcrLine`), and its `chars` run top to bottom.
@@ -144,8 +144,9 @@ as rows before), horizontal lines unchanged, ~4 ms slower per read.
 - A GPU run can't be cancelled, so one that takes over 15 s (60 s during warm-up) is taken as stuck: the read fails with "The
   GPU stopped responding: MeikiOCR moved to the CPU", and MeikiOCR reloads on the CPU. The stuck session isn't released (it
   may still be running).
-- On the lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 89 / 208 ms, a desktop page
-  159 / 537 ms; about 1.9 GB of GPU memory.
+- On the lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 71 / 168 ms, a desktop page
+  114 / 298 ms; about 1.4 GB of GPU memory. The models are about half of a GPU read; the rest is mostly the scaling in
+  `resample.ts`.
 
 ## Testing OCR
 

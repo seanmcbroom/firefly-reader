@@ -569,7 +569,7 @@ export class MeikiOcr implements OcrEngine {
       const labels = out[session.outputNames[0] ?? 'char_codes'];
       const boxes = out[session.outputNames[1] ?? 'boxes']?.data ?? [];
       const scores = out[session.outputNames[2] ?? 'scores']?.data ?? [];
-      const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (48 across, 24 down)
+      const per = labels?.dims[1] ?? 0; // characters the recognizer reports per image (more for a longer input)
       batch.forEach((p, i) => {
         for (let k = 0; k < per; k++) {
           const j = i * per + k,

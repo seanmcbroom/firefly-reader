@@ -10,7 +10,7 @@ export const REC_W = 960,
  * screens, and a run's time grows with its width. Few of them, as the GPU sets up buffers for each.
  */
 export const REC_WIDTHS = [160, 320, 480, 640, REC_W];
-// The vertical recognizer: a column scaled to 32 wide; it reports at most 24 characters. It reads short inputs
+// The vertical recognizer: a column scaled to 32 wide. It reads short inputs
 // much better than full ones, so a column taller than 320 is read in segments of 320 overlapping by 64, all in the scaled size
 // (meikiocr benchmark, synth-v2: vertical CER 0.387 -> 0.327 against segments of 420 from 480).
 export const VREC_W = 32;
@@ -19,7 +19,7 @@ const VREC_SEGMENT = 320,
 /** The vertical recognizer's input heights, as REC_WIDTHS. */
 export const VREC_HEIGHTS = [160, VREC_SEGMENT];
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
-const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
+const MAX_CHARS = 40; // line heights a piece spans at most; at 30 it fills REC_W, longer ones are scaled down
 // The segmentation detector (detect.onnx's one output is a map of text "kernels": each line shrunk by SEG_SHRINK of its
 // thickness per side) reads the screen scaled to at most SEG_MAX_SIDE (a screen smaller than
 // SEG_MIN_SIDE is enlarged to it, so a small window's 8 px text is read at ~14 px; sides multiples of 32). Its lines are the
