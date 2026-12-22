@@ -78,6 +78,48 @@ describe('enlarging', () => {
 });
 
 describe('resizeAreaInto', () => {
+  it('averages each axis by the share of the pixels it covers, at any small shrink', () => {
+    const w = 23,
+      h = 17,
+      data = Uint8Array.from({ length: w * h * 4 }, (_, i) => (i * 97) % 251);
+    for (const [dw, dh] of [
+      [23, 17],
+      [19, 11],
+      [12, 9],
+    ] as const) {
+      const out = new Float32Array(3 * dw * dh);
+      resizeAreaInto(
+        { width: w, height: h, channels: 4, data } as Raster,
+        { x: 0, y: 0, w, h },
+        { out, outW: dw, outH: dh, w: dw, h: dh },
+      );
+      for (let y = 0; y < dh; y++)
+        for (let x = 0; x < dw; x++)
+          for (let c = 0; c < 3; c++) {
+            let sum = 0,
+              area = 0;
+            for (let sy = 0; sy < h; sy++)
+              for (let sx = 0; sx < w; sx++) {
+                const part =
+                  Math.max(
+                    0,
+                    Math.min(((x + 1) * w) / dw, sx + 1) -
+                      Math.max((x * w) / dw, sx),
+                  ) *
+                  Math.max(
+                    0,
+                    Math.min(((y + 1) * h) / dh, sy + 1) -
+                      Math.max((y * h) / dh, sy),
+                  );
+                sum += part * (data[(sy * w + sx) * 4 + 2 - c] ?? 0);
+                area += part;
+              }
+            const got = out[c * dw * dh + y * dw + x] ?? NaN;
+            assert.ok(Math.abs(got - sum / area / 255) < 1e-6);
+          }
+    }
+  });
+
   it('averages the pixels each output pixel covers, by their share', () => {
     const img = gray(4, 2, [0, 100, 200, 200, 0, 100, 0, 0]);
     assert.deepEqual(resized(resizeAreaInto, img, 2, 1)[0], [50, 100]);
