@@ -99,7 +99,7 @@ src/server/        the server (Node 24 runs the .ts files as they are)
   download.ts        big downloads with progress
   startup.ts         Start with Windows (the Run key)
   http/              the HTTP server, the route context, request validators, app-wide routes
-  ocr/               the engines (windows.ts, meiki.ts), OcrManager, images, routes
+  ocr/               the engines (windows.ts; meiki.ts with layout.ts and resample.ts), OcrManager, images, routes
   dictionary/        zip reader, Yomitan format, cache build, lookup, deinflection, Jitendex parsing, merging, routes
   lookups/           the lookup history and its routes
   anki/              AnkiConnect client, card templates, the Yomitan glossary, the backfill, routes

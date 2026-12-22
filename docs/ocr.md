@@ -60,12 +60,14 @@ the worker ~82 MB, against ~249 MB for the server with MeikiOCR loaded on the CP
   10 s of starting, it stops restarting and says so (`error`), instead of looping forever.
 - Test it alone: pipe one base64 PNG per line into `powershell -File native/ocr.ps1 ja`.
 
-## MeikiOCR (`meiki.ts`)
+## MeikiOCR (`meiki.ts`, `layout.ts`, `resample.ts`)
 
 The default. [MeikiOCR](https://github.com/rtr46/meikiocr): a line detector plus a character recognizer for Japanese
 screen text, run with `onnxruntime-node`. Better than Windows OCR on large outlined dialogue over busy backgrounds. Reads
 horizontal text, and vertical text too when that is turned on ([below](#vertical-text-configjson-ocrvertical)).
 
+- **Files**: `meiki.ts` loads and runs the models; `layout.ts` turns the detector's map into lines, pieces, reading order
+  and characters; `resample.ts` scales pixels into the models' inputs. The last two are plain numbers, with unit tests.
 - **Lazy**: `onnxruntime-node` is loaded only when MeikiOCR starts (`loadRuntime()`); the server runs without it, and
   Settings checks it is there without loading it (`meikiRuntimeInstalled()`: `require.resolve`).
 - **Loaded with `require`, not `import()`**: Node keeps a failed `import()` of a CommonJS package and gives every later one
