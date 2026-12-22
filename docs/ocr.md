@@ -78,8 +78,8 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
   [packaging.md](packaging.md#the-installer-installerfireflyiss-inno-setup-6).
 - **Models** (LGPL-3.0, committed and packaged) in `models/meiki-desktop/` (~19 MB): trained in the meikiocr lab
   ([seanmcbroom/meikiocr](https://github.com/seanmcbroom/meikiocr)) with rtr46's own models as teachers. A segmentation
-  detector (`detect.onnx`), a row reader (`recognize.onnx`, 960×32) and, for vertical text only, a column reader
-  (`recognize-vertical.onnx`, 32×480; `installed` asks for it only while vertical text is on). They can't be downloaded,
+  detector (`detect.onnx`), a row reader (`recognize.onnx`, up to 960×32) and, for vertical text only, a column reader
+  (`recognize-vertical.onnx`, 32 wide; `installed` asks for it only while vertical text is on). They can't be downloaded,
   so a missing file asks for a reinstall.
   - Against rtr46's models (the lab's
     [benchmark](https://github.com/seanmcbroom/meikiocr/blob/main/docs/benchmark.md), which has the details): everyday
@@ -92,7 +92,9 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
      top to bottom. With vertical text on, `layoutLines` then decides which are columns and puts them in reading order.
   2. `#readLines`: each line is cut into pieces of at most 40 characters' width (the recognizer reports at most 48), with
      half a line-height of overlap, and the pieces go through the recognizer in batches (`REC_BATCH`: 8 on the CPU, 32 on the
-     GPU). The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
+     GPU). `planBatches` groups pieces of about the same length: each is read at the narrowest of `REC_WIDTHS` (160, 320, 480,
+     640, 960) that holds it, because text fills only 25-40% of 960 on real screens and a run's time grows with its width.
+     This needs models exported with a dynamic input length. The abort signal is checked **between batches**: a released key stops the read and it answers `CANCELLED`.
      A piece scaled up (small text) is resampled bicubically (`resizeCubicInto`, OpenCV's INTER_CUBIC), one scaled down
      bilinearly (lab, mostly small text: line error rate 0.167 → 0.158).
   3. Characters with confidence ≥ 0.1 are kept. `lineChars` then drops any character overlapping a more confident one by
@@ -107,7 +109,7 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
   their height, at most half a line height apart). Lab, 15 hand-labelled game screenshots: line error rate 0.496 → 0.247
   with the cut, the join and the 0.7 threshold. On the GPU it reads the same text as on the CPU.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU, for each input size), so at load time it
-  runs the detector at a 1080p screen's size and one full batch of each recognizer. "Ready" is announced after that.
+  runs the detector at a 1080p screen's size and one full batch of each recognizer at each of its input lengths. "Ready" is announced after that.
 - **Buffers**: the detector's input and the region labels are kept between reads of the same size, not allocated anew.
 
 ### Vertical text (`config.json` `ocrVertical`)
@@ -122,8 +124,8 @@ are exactly as without the feature. Turned on, the models reload with it (warm-u
   what lets a lookup run on from the end of one column into the next.
 - `planVerticalPieces`: a column is scaled to 32 wide. If it is then at most 320 high it is read whole; otherwise in segments
   of 320 (scaled) overlapping by 64, the last one ending at the column's bottom. The recognizer reads short inputs much better
-  than ones filling its 480 pixels. The vertical recognizer reports at most 24 characters per piece. Rows are read first,
-  then columns, each in `REC_BATCH` batches.
+  than long ones, so its inputs are 160 or 320 high (`VREC_HEIGHTS`). The vertical recognizer reports at most 24 characters
+  per piece. Rows are read first, then columns, each in `REC_BATCH` batches.
 - A column's characters run along y: one starting in the padding below the column is dropped, the same 30% overlap rule
   removes doubles, and every box gets the **column's left and width** with the character's own top and height.
 - The result marks a column with `vertical: true` (`OcrLine`), and its `chars` run top to bottom.
