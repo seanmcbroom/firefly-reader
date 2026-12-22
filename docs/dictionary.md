@@ -9,8 +9,11 @@ small index stays in memory.
 | File | What |
 | --- | --- |
 | `zip.ts` | minimal zip reader (stored and deflate entries, no zip64): `readZip` for a zip in memory, `openZip` to read just one entry from the file |
-| `yomitan.ts` | the format: row types (`TermRow`, `TagRow`, `Gloss`, `IndexJson`), bank names and numbers, `zipStem` |
+| `yomitan.ts` | the format: row types (`TermRow`, `TagRow`, `Gloss`, `IndexJson`), banks and their rows (`bankRows`), tags described from the tag bank (`describeTag`), `zipStem` |
 | `build.ts` | zip → cache, run in a worker thread; `CachedEntry`, `BuildResult`, `CACHE_VERSION` |
+| `freq.ts` | frequency rows: parsed, written to `freq.txt`/`freq.idx`, found there |
+| `kanji.ts` | a kanji dictionary's characters: written to `kanji.jsonl`/`kanji.json`, found there as `KanjiEntry` |
+| `cache-files.ts` | reading a cache's files: small ones whole, one line of a big one by offset |
 | `jitendex.ts` | Jitendex's structured content → `DictSense`/`DictForms`; tag codes; `trimForDisplay` |
 | `dictionary.ts` | `Dictionary`: the installed list, loading, on/off, order, lookups |
 | `deinflect.ts` | Yomitan-style deinflection rules |

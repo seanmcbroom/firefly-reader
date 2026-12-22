@@ -21,22 +21,21 @@ import {
   type DictPref,
   type DictsResponse,
   type KanjiEntry,
-  type KanjiStat,
   type LookupResponse,
 } from '../../shared/api.ts';
 import { distributeFurigana, hasKanji } from '../../shared/furigana.ts';
 import { downloadFile } from '../download.ts';
 import {
   CACHE_VERSION,
-  compareTerms,
   type BuildResult,
   type CachedEntry,
-  type CachedKanji,
-  type FreqRow,
   type PitchTable,
 } from './build.ts';
+import { readCacheJson, readJsonLine } from './cache-files.ts';
 import { VS, deinflect, ruleMask } from './deinflect.ts';
+import { freqRows, openFreq, type FreqFile } from './freq.ts';
 import { plainGlosses, resolveSenses } from './jitendex.ts';
+import { findKanji, openKanji, type KanjiFile } from './kanji.ts';
 import {
   makeRef,
   parseRef,
@@ -44,7 +43,7 @@ import {
   type OriginalRow,
   type RowRef,
 } from './original.ts';
-import { zipStem } from './yomitan.ts';
+import { describeTag, zipStem } from './yomitan.ts';
 
 /** Longest text tried as one word. */
 const MAX_LOOKUP_LEN = 12;
@@ -66,10 +65,10 @@ interface Source {
   meta: BuildResult;
   /** Pitch accent rows, when the dictionary has them (see PitchTable). */
   pitch: PitchTable | null;
-  /** Frequency rows, when it has them: freq.txt, searched through freq.idx (see build.ts writeFreq). */
-  freq: { fd: number; offsets: Uint32Array; count: number } | null;
-  /** A kanji dictionary's characters: kanji.jsonl and character -> [offset, length]. */
-  kanji: { fd: number; index: Record<string, [number, number]> } | null;
+  /** Frequency rows, when it has them: freq.txt, searched through freq.idx. */
+  freq: FreqFile | null;
+  /** A kanji dictionary's characters. */
+  kanji: KanjiFile | null;
   /** Its place among the loaded dictionaries (0 = first): lookups list its entries before those of the ones below it. */
   rank: number;
 }
@@ -474,16 +473,10 @@ export class Dictionary {
 
   /** The character in every loaded kanji dictionary, in dictionary order. */
   kanji(c: string): KanjiEntry[] {
-    const out: KanjiEntry[] = [];
-    for (const src of this.#loaded) {
-      const k = src.kanji;
-      if (!k || !Object.hasOwn(k.index, c)) continue;
-      const [at, len] = k.index[c] ?? [0, 0];
-      const buf = Buffer.allocUnsafe(len);
-      fs.readSync(k.fd, buf, 0, len, at);
-      out.push(toKanji(JSON.parse(buf.toString('utf8')) as CachedKanji, src));
-    }
-    return out;
+    return this.#loaded.flatMap(
+      ({ kanji, title, meta }) =>
+        (kanji && findKanji(kanji, c, title, meta.badges)) ?? [],
+    );
   }
 
   /**
@@ -596,12 +589,8 @@ export class Dictionary {
   #entries(src: Source, key: string): CachedEntry[] {
     const locs = Object.hasOwn(src.index, key) ? (src.index[key] ?? []) : [];
     const out: CachedEntry[] = [];
-    for (let i = 0; i < locs.length; i += 2) {
-      const len = locs[i + 1] ?? 0;
-      const buf = Buffer.allocUnsafe(len);
-      fs.readSync(src.fd, buf, 0, len, locs[i] ?? 0);
-      out.push(JSON.parse(buf.toString('utf8')) as CachedEntry);
-    }
+    for (let i = 0; i < locs.length; i += 2)
+      out.push(readJsonLine(src.fd, locs[i] ?? 0, locs[i + 1] ?? 0));
     return out;
   }
 
@@ -649,14 +638,7 @@ function toEntry(
   const media = (file: string): string =>
     `/api/dicts/media?id=${encodeURIComponent(src.id)}&f=${encodeURIComponent(file)}`;
   const senses = e.x && resolveSenses(e.x.sn, meta.tags, media);
-  const badges = (e.b ?? []).map(label => {
-    const info = meta.badges[label];
-    return {
-      label,
-      cat: info?.cat ?? '',
-      ...(info?.notes ? { title: info.notes } : {}),
-    };
-  });
+  const badges = (e.b ?? []).map(label => describeTag(meta.badges, label));
   return {
     term: e.t,
     reading: e.r,
@@ -712,102 +694,6 @@ function capPerDict(
   });
 }
 
-/** Kanji statistics shown first, in this order (the rest follow in the tag bank's order). */
-const FIRST_STATS = ['strokes', 'grade', 'jlpt', 'freq'];
-
-/** Where Yomitan puts a kanji number, by its tag bank category. */
-const STAT_GROUP: Record<string, keyof KanjiEntry['stats']> = {
-  misc: 'statistics',
-  class: 'classifications',
-  code: 'codepoints',
-  index: 'indices',
-};
-
-/** A kanji dictionary's line as the popups get it: tags described and numbers grouped and named from its tag bank. */
-function toKanji(k: CachedKanji, src: Source): KanjiEntry {
-  const { badges } = src.meta;
-  const stats: KanjiEntry['stats'] = {
-    statistics: [],
-    classifications: [],
-    codepoints: [],
-    indices: [],
-  };
-  const order = Object.keys(badges);
-  const rank = (name: string): number => {
-    const first = FIRST_STATS.indexOf(name);
-    if (first >= 0) return first - FIRST_STATS.length;
-    const i = order.indexOf(name);
-    return i < 0 ? order.length : i;
-  };
-  for (const name of Object.keys(k.s).sort((a, b) => rank(a) - rank(b))) {
-    const info = Object.hasOwn(badges, name) ? badges[name] : undefined;
-    const stat: KanjiStat = {
-      label: info?.notes ?? name,
-      value: k.s[name] ?? '',
-    };
-    stats[STAT_GROUP[info?.cat ?? ''] ?? 'statistics'].push(stat);
-  }
-  return {
-    char: k.c,
-    dict: src.title,
-    onyomi: k.o,
-    kunyomi: k.k,
-    tags: k.t.map(label => {
-      const info = Object.hasOwn(badges, label) ? badges[label] : undefined;
-      return {
-        label,
-        cat: info?.cat ?? '',
-        ...(info?.notes ? { title: info.notes } : {}),
-      };
-    }),
-    meanings: k.m,
-    stats,
-  };
-}
-
-/** freq.txt and freq.idx of a cache (see build.ts writeFreq). */
-function openFreq(cacheDir: string): Source['freq'] {
-  const idx = fs.readFileSync(path.join(cacheDir, 'freq.idx'));
-  // A copy, so the numbers are aligned whatever Buffer pool the file landed in.
-  const offsets = new Uint32Array(
-    idx.buffer.slice(idx.byteOffset, idx.byteOffset + idx.length),
-  );
-  return {
-    fd: fs.openSync(path.join(cacheDir, 'freq.txt'), 'r'),
-    offsets,
-    count: offsets.length - 1,
-  };
-}
-
-function openKanji(cacheDir: string): Source['kanji'] {
-  const index = readCacheJson<Record<string, [number, number]>>(
-    path.join(cacheDir, 'kanji.json'),
-  );
-  return index
-    ? { fd: fs.openSync(path.join(cacheDir, 'kanji.jsonl'), 'r'), index }
-    : null;
-}
-
-/** A term's frequency rows: a binary search of freq.txt, reading one line per step. */
-function freqRows(f: NonNullable<Source['freq']>, term: string): FreqRow[] {
-  let lo = 0,
-    hi = f.count - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >>> 1;
-    const at = f.offsets[mid] ?? 0;
-    const len = (f.offsets[mid + 1] ?? at) - at - 1;
-    const buf = Buffer.allocUnsafe(len);
-    fs.readSync(f.fd, buf, 0, len, at);
-    const line = buf.toString('utf8');
-    const tab = line.indexOf('\t');
-    const c = compareTerms(line.slice(0, tab), term);
-    if (c === 0) return JSON.parse(line.slice(tab + 1)) as FreqRow[];
-    if (c < 0) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return [];
-}
-
 /** What the Dictionaries panel shows of a dictionary, from its build's details. */
 function infoOf(meta: BuildResult): Info {
   return {
@@ -838,15 +724,6 @@ function arrange(wanted: DictPref[], current: Installed[]): Installed[] {
   }
   for (const d of current) if (!out.includes(d)) out.push(d);
   return out;
-}
-
-/** A cache file, or null when it is missing or unreadable (the cache is then rebuilt). */
-function readCacheJson<T>(file: string): T | null {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
-  } catch {
-    return null;
-  }
 }
 
 /** Run build.ts in a worker thread so the server keeps answering while a big dictionary converts. */

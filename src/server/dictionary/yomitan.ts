@@ -2,6 +2,7 @@
 // tag_bank_N.json, styles.css, pictures) and the shape of its rows. Read by the cache build (build.ts) and, for Anki cards,
 // when rows are read back (original.ts).
 import path from 'node:path';
+import type { DictBadge } from '../../shared/api.ts';
 import type { ContentNode } from './jitendex.ts';
 import type { ZipArchive } from './zip.ts';
 
@@ -40,11 +41,10 @@ export interface IndexJson {
   frequencyMode?: string;
 }
 
+type BankKind = 'term' | 'term_meta' | 'tag' | 'kanji';
+
 /** The zip's banks of one kind (term_bank_1.json, term_bank_2.json…), in the zip's order. */
-export function bankNames(
-  zip: ZipArchive,
-  kind: 'term' | 'term_meta' | 'tag' | 'kanji',
-): string[] {
+export function bankNames(zip: ZipArchive, kind: BankKind): string[] {
   const name = new RegExp(`^${kind}_bank_\\d+\\.json$`);
   return zip.names.filter(n => name.test(n));
 }
@@ -59,18 +59,39 @@ export function readZipJson(zip: ZipArchive, name: string): unknown {
   return data ? (JSON.parse(data.toString('utf8')) as unknown) : null;
 }
 
-/** Every row of the zip's tag banks. A broken bank only loses its own rows. */
-export function tagRows(zip: ZipArchive): TagRow[] {
-  const rows: TagRow[] = [];
-  for (const name of bankNames(zip, 'tag')) {
+/** Every row of the zip's banks of one kind, a bank at a time. A broken bank only loses its own rows. */
+export function* bankRows(zip: ZipArchive, kind: BankKind): Generator<unknown> {
+  for (const name of bankNames(zip, kind)) {
+    let rows: unknown;
     try {
-      const bank = readZipJson(zip, name);
-      if (Array.isArray(bank)) rows.push(...(bank as TagRow[]));
+      rows = readZipJson(zip, name);
     } catch {
-      /* skip it */
+      continue;
     }
+    if (Array.isArray(rows)) yield* rows as unknown[];
   }
-  return rows;
+}
+
+export const tagRows = (zip: ZipArchive): TagRow[] =>
+  [...bankRows(zip, 'tag')] as TagRow[];
+
+/** A tag bank entry: its category (popular, archaism…) and what it means. */
+export interface BadgeInfo {
+  cat: string;
+  notes?: string;
+}
+
+/** A tag as the popups get it, described from its dictionary's tag bank. */
+export function describeTag(
+  badges: Record<string, BadgeInfo>,
+  label: string,
+): DictBadge {
+  const info = Object.hasOwn(badges, label) ? badges[label] : undefined;
+  return {
+    label,
+    cat: info?.cat ?? '',
+    ...(info?.notes ? { title: info.notes } : {}),
+  };
 }
 
 /** A dictionary zip's name without .zip (any case): its cache folder, and its title when index.json gives none. */

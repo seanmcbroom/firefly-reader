@@ -423,31 +423,21 @@ export function trimForDisplay(
     show.frequency
   )
     return entries;
-  const strip = (e: DictEntry): DictEntry => {
-    const { furigana, pitch, freq, ...rest } = e;
-    return {
-      ...rest,
-      ...(furigana && show.furigana ? { furigana } : {}),
-      ...(pitch && show.pitch ? { pitch } : {}),
-      ...(freq && show.frequency ? { freq } : {}),
-    };
-  };
-  const senses = (sn: DictSense[] | undefined): DictSense[] | undefined =>
-    sn && !show.examples ? sn.map(({ examples: _examples, ...s }) => s) : sn;
-  const trim = <T extends { senses?: DictSense[]; forms?: DictForms }>(
-    e: T,
+  const trimPart = <T extends { senses?: DictSense[]; forms?: DictForms }>(
+    part: T,
   ): T => {
-    const { forms, senses: sn, ...rest } = e;
-    const kept = senses(sn);
-    return {
-      ...rest,
-      ...(kept ? { senses: kept } : {}),
-      ...(forms && show.forms ? { forms } : {}),
-    } as T;
+    const out = { ...part };
+    if (!show.examples && out.senses)
+      out.senses = out.senses.map(({ examples: _examples, ...s }) => s);
+    if (!show.forms) delete out.forms;
+    return out;
   };
-  return entries.map(entry => {
-    const e = strip(entry);
-    const out = trim(e);
-    return e.sections ? { ...out, sections: e.sections.map(trim) } : out;
+  return entries.map(e => {
+    const out = trimPart(e);
+    if (!show.furigana) delete out.furigana;
+    if (!show.pitch) delete out.pitch;
+    if (!show.frequency) delete out.freq;
+    if (out.sections) out.sections = out.sections.map(trimPart);
+    return out;
   });
 }
