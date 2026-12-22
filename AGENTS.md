@@ -57,7 +57,8 @@ mode helper (`native/overlay/`, C#, JSON lines over stdio) are its clients; `nat
   Noto woff2 changes.
 - Third-party code, fonts or models go in the Credits sheet (`static/index.html`) and `scripts/package.ts`'s NOTICES.txt.
 - The name: **Firefly Reader** in titles (window, `<title>`, installer, Start menu, About, releases); **Firefly** in running text
-  and behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files, the default Anki tag).
+  and behind the scenes (`Firefly.exe`, `%APPDATA%\Firefly`, the Run value, logs, temp files) and, in
+  lowercase, in the default Anki tag (`firefly`).
 - Settings UI: one `.row` per control with a short label; longer explanations in a `?` mark (`class="tip" data-tip`); a
   section's state is the chip in its heading, its `.note` shows only when something needs doing.
 
