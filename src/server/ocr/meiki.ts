@@ -9,7 +9,7 @@
 // (https://github.com/seanmcbroom/meikiocr) with rtr46's own as teachers. They can't be downloaded.
 //
 // A read: the detector finds the text lines on the whole image, then the recognizer reads every line, in pieces of at most
-// MAX_CHARS characters and REC_BATCH pieces per run (#readLines); each character comes with its box. The detector is a
+// MAX_CHARS characters and REC_BATCH pieces of about the same length per run (#readLines); each character comes with its box. The detector is a
 // segmentation one (#detect) that reads the screen at up to SEG_MAX_SIDE with no limit on lines.
 //
 // Vertical text (Settings, off by default): a third model reads columns top to bottom. Only then is it loaded, a line taller
@@ -30,13 +30,14 @@ import { CANCELLED, type OcrEngine, type OcrResponse } from './engine.ts';
 import { decodeImage, isRaster, type Raster } from './image.ts';
 import {
   REC_H,
-  REC_W,
-  VREC_H,
+  REC_WIDTHS,
+  VREC_HEIGHTS,
   VREC_W,
   layoutLines,
   lineChars,
   linesFromTextMap,
   mergeRowFragments,
+  planBatches,
   planPieces,
   planVerticalPieces,
   segInputSize,
@@ -305,7 +306,7 @@ export class MeikiOcr implements OcrEngine {
 
   /**
    * The first inference is slow (one-time setup; shader compiles on the GPU, for each input size). Do it at load time, at the
-   * sizes a 1080p screen and full recognizer batches use, so the first read is as fast as the rest.
+   * sizes a 1080p screen and full recognizer batches of every length use, so the first read is as fast as the rest.
    */
   async #warm(sessions: Promise<Sessions>): Promise<void> {
     let s: Sessions | undefined;
@@ -313,10 +314,11 @@ export class MeikiOcr implements OcrEngine {
       s = await sessions;
       const n = REC_BATCH[s.device];
       const [dw, dh] = segInputSize(1920, 1080);
-      const runs: [OrtSession | null, number, number, number][] = [
+      type Run = [OrtSession | null, number, number, number];
+      const runs: Run[] = [
         [s.det, dw, dh, 1],
-        [s.rec, REC_W, REC_H, n],
-        [s.recV, VREC_W, VREC_H, n],
+        ...REC_WIDTHS.map((w): Run => [s?.rec ?? null, w, REC_H, n]),
+        ...VREC_HEIGHTS.map((h): Run => [s?.recV ?? null, VREC_W, h, n]),
       ];
       for (const [session, w, h, count] of runs)
         if (session)
@@ -502,8 +504,8 @@ export class MeikiOcr implements OcrEngine {
   }
 
   /**
-   * The characters of every line (by line). Each line's pieces go through its recognizer REC_BATCH at a time (much cheaper per
-   * line than one by one): rows first, then columns. A released key (`signal`) stops the read between batches, and then this
+   * The characters of every line (by line). Each line's pieces go through its recognizer with others of about their length,
+   * REC_BATCH at a time (much cheaper per line than one by one): rows first, then columns. A released key (`signal`) stops the read between batches, and then this
    * answers null.
    */
   async #readLines(
@@ -519,30 +521,30 @@ export class MeikiOcr implements OcrEngine {
     const columns = lines.flatMap((l, li) =>
       l.vertical ? planVerticalPieces(l, li) : [],
     );
-    if (!(await this.#readPieces(read, s.rec, REC_W, REC_H, rows, false)))
-      return null;
-    if (
-      s.recV &&
-      !(await this.#readPieces(read, s.recV, VREC_W, VREC_H, columns, true))
-    )
+    if (!(await this.#readPieces(read, s.rec, rows, false))) return null;
+    if (s.recV && !(await this.#readPieces(read, s.recV, columns, true)))
       return null;
     return read.found;
   }
 
-  /** Run `pieces` through one recognizer (w x h input) in batches, adding what it reads to `found`. False: stopped by `signal`. */
+  /** Run `pieces` through one recognizer in batches (`planBatches`), adding what it reads to `found`. False: stopped by `signal`. */
   async #readPieces(
     { s, img, lines, found, signal }: Read,
     session: OrtSession,
-    w: number,
-    h: number,
     pieces: Piece[],
     vertical: boolean,
   ): Promise<boolean> {
-    const size = 3 * h * w,
-      perRun = REC_BATCH[s.device];
-    for (let b = 0; b < pieces.length; b += perRun) {
+    const batches = planBatches(
+      pieces,
+      vertical ? VREC_HEIGHTS : REC_WIDTHS,
+      REC_BATCH[s.device],
+      vertical,
+    );
+    for (const { length, pieces: batch } of batches) {
       if (signal?.aborted) return false;
-      const batch = pieces.slice(b, b + perRun);
+      const w = vertical ? VREC_W : length,
+        h = vertical ? length : REC_H,
+        size = 3 * h * w;
       const input = new Float32Array(batch.length * size);
       batch.forEach((p, i) => {
         const l = lines[p.line] as LineBox;

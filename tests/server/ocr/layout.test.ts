@@ -3,16 +3,19 @@ import { describe, it } from 'node:test';
 import {
   REC_H,
   REC_W,
-  VREC_H,
+  REC_WIDTHS,
+  VREC_HEIGHTS,
   VREC_W,
   layoutLines,
   lineChars,
   linesFromTextMap,
   mergeRowFragments,
+  planBatches,
   planPieces,
   planVerticalPieces,
   segInputSize,
   type LineBox,
+  type Piece,
 } from '../../../src/server/ocr/layout.ts';
 
 const box = (x1: number, y1: number, x2: number, y2: number): LineBox => ({
@@ -152,7 +155,7 @@ describe('planVerticalPieces', () => {
         [380, 320],
       ],
     );
-    for (const p of pieces) assert.ok(p.nh <= VREC_H);
+    for (const p of pieces) assert.ok(p.nh <= Math.max(...VREC_HEIGHTS));
   });
 });
 
@@ -176,6 +179,72 @@ describe('layoutLines', () => {
       [true, true],
     );
     assert.equal(layoutLines([beside])[0]?.vertical, false); // alone: a row
+  });
+});
+
+describe('planBatches', () => {
+  const row = (line: number, nw: number): Piece => ({
+    line,
+    from: 0,
+    len: nw,
+    nw,
+    nh: REC_H,
+  });
+  const lines = (pieces: Piece[]): number[] => pieces.map(p => p.line);
+
+  it('reads each piece at the narrowest input that holds it', () => {
+    const widths = [500, 160, 1, 161, REC_W];
+    const batches = planBatches(
+      widths.map((w, i) => row(i, w)),
+      REC_WIDTHS,
+      8,
+      false,
+    );
+    assert.deepEqual(
+      batches.map(b => [b.length, lines(b.pieces)]),
+      [
+        [160, [1, 2]],
+        [320, [3]],
+        [640, [0]],
+        [960, [4]],
+      ],
+    );
+  });
+
+  it('puts at most perRun pieces in a run, in order', () => {
+    const batches = planBatches(
+      [10, 20, 30, 40, 50].map((w, i) => row(i, w)),
+      REC_WIDTHS,
+      2,
+      false,
+    );
+    assert.deepEqual(
+      batches.map(b => lines(b.pieces)),
+      [[0, 1], [2, 3], [4]],
+    );
+  });
+
+  it('goes by height for columns', () => {
+    const column = (line: number, nh: number): Piece => ({
+      line,
+      from: 0,
+      len: nh,
+      nw: VREC_W,
+      nh,
+    });
+    assert.deepEqual(
+      planBatches([column(0, 300), column(1, 32)], VREC_HEIGHTS, 8, true).map(
+        b => [b.length, lines(b.pieces)],
+      ),
+      [
+        [160, [1]],
+        [320, [0]],
+      ],
+    );
+  });
+
+  it('has nothing to run without pieces', () => {
+    assert.deepEqual(planBatches([], REC_WIDTHS, 8, false), []);
   });
 });
 

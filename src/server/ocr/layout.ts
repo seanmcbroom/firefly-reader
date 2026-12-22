@@ -2,16 +2,22 @@
 // order with vertical text, and a line's characters from what its pieces found. No models here, only numbers.
 import type { OcrChar } from '../../shared/api.ts';
 
-/** The recognizer's input. */
+/** The recognizer's largest input. */
 export const REC_W = 960,
   REC_H = 32;
-// The vertical recognizer: a column scaled to 32 wide, up to 480 high; it reports at most 24 characters. It reads short inputs
+/**
+ * The input widths the recognizer runs at: a piece goes to the narrowest one that holds it. Text fills only 25-40% of 960 on real
+ * screens, and a run's time grows with its width. Few of them, as the GPU sets up buffers for each.
+ */
+export const REC_WIDTHS = [160, 320, 480, 640, REC_W];
+// The vertical recognizer: a column scaled to 32 wide; it reports at most 24 characters. It reads short inputs
 // much better than full ones, so a column taller than 320 is read in segments of 320 overlapping by 64, all in the scaled size
 // (meikiocr benchmark, synth-v2: vertical CER 0.387 -> 0.327 against segments of 420 from 480).
-export const VREC_W = 32,
-  VREC_H = 480;
+export const VREC_W = 32;
 const VREC_SEGMENT = 320,
   VREC_OVERLAP = 64;
+/** The vertical recognizer's input heights, as REC_WIDTHS. */
+export const VREC_HEIGHTS = [160, VREC_SEGMENT];
 const X_OVERLAP = 0.3; // two characters overlapping more than this are one (the lower-confidence one is dropped)
 const MAX_CHARS = 40; // the recognizer reads at most 48 characters; longer lines are read in pieces
 // The segmentation detector (detect.onnx's one output is a map of text "kernels": each line shrunk by SEG_SHRINK of its
@@ -272,7 +278,7 @@ export function mergeRowFragments(lines: LineBox[]): LineBox[] {
 
 /**
  * One recognizer input: part of a detected line (`line` indexes the lines), `len` pixels from `from` along it (x, or y in a
- * column), and the size it is scaled to inside the recognizer's input (960x32, or 32x480 for a column).
+ * column), and the size it is scaled to inside the recognizer's input (32 high, or 32 wide for a column).
  */
 export interface Piece {
   line: number;
@@ -330,7 +336,7 @@ export function planVerticalPieces(l: LineBox, line: number): Piece[] {
         from: l.y1,
         len: h,
         nw: VREC_W,
-        nh: Math.max(1, Math.min(VREC_H, Math.round(h * scale))),
+        nh: Math.max(1, Math.min(VREC_SEGMENT, Math.round(h * scale))),
       },
     ];
   const segment = VREC_SEGMENT / scale,
@@ -351,6 +357,35 @@ export function planVerticalPieces(l: LineBox, line: number): Piece[] {
       nw: VREC_W,
       nh: Math.max(1, Math.min(VREC_SEGMENT, Math.round((y2 - y1) * scale))),
     });
+  }
+  return out;
+}
+
+/** Pieces read in one recognizer run, all padded to the same input length (width, or height for columns). */
+export interface Batch {
+  length: number;
+  pieces: Piece[];
+}
+
+/**
+ * Group pieces into runs of at most `perRun`: each goes to the shortest of `lengths` (ascending) that holds it, short ones first.
+ */
+export function planBatches(
+  pieces: Piece[],
+  lengths: readonly number[],
+  perRun: number,
+  vertical: boolean,
+): Batch[] {
+  const out: Batch[] = [];
+  let shorter = 0;
+  for (const length of lengths) {
+    const fits = pieces.filter(p => {
+      const n = vertical ? p.nh : p.nw;
+      return n > shorter && n <= length;
+    });
+    for (let i = 0; i < fits.length; i += perRun)
+      out.push({ length, pieces: fits.slice(i, i + perRun) });
+    shorter = length;
   }
   return out;
 }
