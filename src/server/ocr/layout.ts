@@ -368,26 +368,43 @@ export interface Batch {
 }
 
 /**
- * Group pieces into runs of at most `perRun`: each goes to the shortest of `lengths` (ascending) that holds it, short ones first.
+ * Group pieces into runs of at most `perRun`, all of a run read at the shortest length in use that holds them, short ones first.
+ * Of `lengths` (ascending) those are used that cost least: a run costs its pieces' lengths added up, plus `runCost` (what
+ * starting a run costs, in the same pixels). At 0 every piece gets the shortest length that holds it.
  */
 export function planBatches(
   pieces: Piece[],
   lengths: readonly number[],
   perRun: number,
   vertical: boolean,
+  runCost = 0,
 ): Batch[] {
-  const out: Batch[] = [];
-  let shorter = 0;
-  for (const length of lengths) {
-    const fits = pieces.filter(p => {
+  // the pieces by the shortest length that holds them
+  const fits = lengths.map((length, i) =>
+    pieces.filter(p => {
       const n = vertical ? p.nh : p.nw;
-      return n > shorter && n <= length;
-    });
-    for (let i = 0; i < fits.length; i += perRun)
-      out.push({ length, pieces: fits.slice(i, i + perRun) });
-    shorter = length;
-  }
-  return out;
+      return n > (lengths[i - 1] ?? 0) && n <= length;
+    }),
+  );
+  // best[i]: the cheapest way to read the pieces of the first i lengths, the last of them at length i - 1
+  const best: { cost: number; batches: Batch[] }[] = [{ cost: 0, batches: [] }];
+  lengths.forEach((length, i) => {
+    let least = { cost: Infinity, batches: [] as Batch[] };
+    for (let from = i; from >= 0; from--) {
+      const before = best[from];
+      if (!before) continue;
+      const group = fits.slice(from, i + 1).flat(),
+        batches: Batch[] = [];
+      for (let k = 0; k < group.length; k += perRun)
+        batches.push({ length, pieces: group.slice(k, k + perRun) });
+      const cost =
+        before.cost + group.length * length + batches.length * runCost;
+      if (cost < least.cost)
+        least = { cost, batches: [...before.batches, ...batches] };
+    }
+    best.push(least);
+  });
+  return best.at(-1)?.batches ?? [];
 }
 
 /** A box this close to square (1 or 2 characters) could be a row or a column: its neighbours decide. */

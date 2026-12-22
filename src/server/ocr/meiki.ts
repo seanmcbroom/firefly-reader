@@ -80,6 +80,9 @@ const REC_THRESHOLD = 0.1; // the confidence to keep a character
 // Line pieces per recognizer run. CPU: 36 ms for one alone, about 23 ms each in batches of 8 (larger batches gain little).
 // GPU: batches of 32 read a 60-line page in ~410 ms instead of ~550 ms at 8, for ~90 MB more GPU memory (64: 1.3 GB, no faster).
 const REC_BATCH: Record<OcrDevice, number> = { cpu: 8, gpu: 32 };
+// What starting one more recognizer run costs, in pixels of input length (`planBatches`). A GPU run takes ~8 ms however small it
+// is, as long as 4800 more pixels do (GTX 1070); on the CPU the padding saved is worth more.
+const REC_RUN_COST: Record<OcrDevice, number> = { cpu: 0, gpu: 4800 };
 
 // CPU: a few threads, so a read doesn't starve a game.
 const CPU_OPTIONS = {
@@ -539,6 +542,7 @@ export class MeikiOcr implements OcrEngine {
       vertical ? VREC_HEIGHTS : REC_WIDTHS,
       REC_BATCH[s.device],
       vertical,
+      REC_RUN_COST[s.device],
     );
     for (const { length, pieces: batch } of batches) {
       if (signal?.aborted) return false;

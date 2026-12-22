@@ -243,6 +243,29 @@ describe('planBatches', () => {
     );
   });
 
+  it('reads short pieces at a longer input when that saves a costly run', () => {
+    const plan = (widths: number[], runCost: number) =>
+      planBatches(
+        widths.map((w, i) => row(i, w)),
+        REC_WIDTHS,
+        8,
+        false,
+        runCost,
+      ).map(b => [b.length, lines(b.pieces)]);
+    // one more run costs 1000, padding the short piece 320 or 800
+    assert.deepEqual(plan([100, 400], 1000), [[480, [0, 1]]]);
+    assert.deepEqual(plan([100, 400], 300), [
+      [160, [0]],
+      [480, [1]],
+    ]);
+    // many short pieces are worth their own run, and 9 need two
+    assert.deepEqual(plan([...Array<number>(9).fill(100), 960], 1000), [
+      [160, [0, 1, 2, 3, 4, 5, 6, 7]],
+      [160, [8]],
+      [960, [9]],
+    ]);
+  });
+
   it('has nothing to run without pieces', () => {
     assert.deepEqual(planBatches([], REC_WIDTHS, 8, false), []);
   });
