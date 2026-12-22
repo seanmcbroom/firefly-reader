@@ -27,44 +27,72 @@ interface Target {
 export function resizeInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, height: sh, data, channels: n } = img;
   const { x: rx, y: ry, w: rw, h: rh } = src;
-  const { out, outW, outH, base = 0, w: dw, h: dh } = to;
-  const plane = outW * outH;
+  const { w: dw, h: dh } = to;
+  const nc = n === 1 ? 1 : 3;
+  // the two source samples of each output column, and the second one's weight
+  const left = new Int32Array(dw),
+    right = new Int32Array(dw),
+    wr = new Float64Array(dw);
+  for (let x = 0; x < dw; x++) {
+    const fx = Math.min(sw - 1, Math.max(0, rx + ((x + 0.5) * rw) / dw - 0.5));
+    const x0 = Math.floor(fx);
+    left[x] = x0 * n;
+    right[x] = Math.min(sw - 1, x0 + 1) * n;
+    wr[x] = fx - x0;
+  }
+  const across = (y: number, row: Float64Array): void => {
+    const line = y * sw * n;
+    for (let x = 0, o = 0; x < dw; x++) {
+      const a = line + (left[x] ?? 0),
+        b = line + (right[x] ?? 0),
+        w = wr[x] ?? 0;
+      if (nc === 1) {
+        row[o++] = (data[a] ?? 0) * (1 - w) + (data[b] ?? 0) * w;
+        continue;
+      }
+      row[o++] = (data[a + 2] ?? 0) * (1 - w) + (data[b + 2] ?? 0) * w;
+      row[o++] = (data[a + 1] ?? 0) * (1 - w) + (data[b + 1] ?? 0) * w;
+      row[o++] = (data[a] ?? 0) * (1 - w) + (data[b] ?? 0) * w;
+    }
+  };
+  // The source rows above and below the output row, resampled across. Enlarging uses the same two for several output rows.
+  let top = new Float64Array(dw * nc),
+    bottom = new Float64Array(dw * nc),
+    topY = -1,
+    bottomY = -1;
+  const out = new Float64Array(dw * nc);
   for (let y = 0; y < dh; y++) {
     const fy = Math.min(sh - 1, Math.max(0, ry + ((y + 0.5) * rh) / dh - 0.5));
     const y0 = Math.floor(fy),
       y1 = Math.min(sh - 1, y0 + 1),
       wy = fy - y0;
-    for (let x = 0; x < dw; x++) {
-      const fx = Math.min(
-        sw - 1,
-        Math.max(0, rx + ((x + 0.5) * rw) / dw - 0.5),
-      );
-      const x0 = Math.floor(fx),
-        x1 = Math.min(sw - 1, x0 + 1),
-        wx = fx - x0;
-      const i00 = (y0 * sw + x0) * n,
-        i01 = (y0 * sw + x1) * n,
-        i10 = (y1 * sw + x0) * n,
-        i11 = (y1 * sw + x1) * n;
-      const o = base + y * outW + x;
-      if (n === 1) {
-        const top = (data[i00] ?? 0) * (1 - wx) + (data[i01] ?? 0) * wx;
-        const bottom = (data[i10] ?? 0) * (1 - wx) + (data[i11] ?? 0) * wx;
-        out[o] =
-          out[o + plane] =
-          out[o + 2 * plane] =
-            (top * (1 - wy) + bottom * wy) / 255;
-        continue;
-      }
-      for (let c = 0; c < 3; c++) {
-        const ch = 2 - c;
-        const top =
-          (data[i00 + ch] ?? 0) * (1 - wx) + (data[i01 + ch] ?? 0) * wx;
-        const bottom =
-          (data[i10 + ch] ?? 0) * (1 - wx) + (data[i11 + ch] ?? 0) * wx;
-        out[o + c * plane] = (top * (1 - wy) + bottom * wy) / 255;
-      }
+    if (topY !== y0 && bottomY === y0) {
+      [top, bottom] = [bottom, top];
+      [topY, bottomY] = [bottomY, topY];
     }
+    if (topY !== y0) across((topY = y0), top);
+    if (bottomY !== y1) across((bottomY = y1), bottom);
+    for (let i = 0; i < out.length; i++)
+      out[i] = (top[i] ?? 0) * (1 - wy) + (bottom[i] ?? 0) * wy;
+    writeRow(out, y, nc, to);
+  }
+}
+
+/** Put an output row (`nc` values a pixel, 0..255) in the target's planes. */
+function writeRow(row: Float64Array, y: number, nc: number, to: Target): void {
+  const { out, outW, outH, base = 0, w } = to;
+  const plane = outW * outH,
+    o = base + y * outW;
+  if (nc === 1) {
+    for (let x = 0; x < w; x++) out[o + x] = (row[x] ?? 0) / 255;
+    out.copyWithin(o + plane, o, o + w);
+    out.copyWithin(o + 2 * plane, o, o + w);
+    return;
+  }
+  for (let x = 0, i = 0; x < w; x++) {
+    out[o + x] = (row[i++] ?? 0) / 255;
+    out[o + x + plane] = (row[i++] ?? 0) / 255;
+    out[o + x + 2 * plane] = (row[i++] ?? 0) / 255;
   }
 }
 
@@ -166,43 +194,75 @@ export function resizeCubicInto(img: Raster, src: Rect, to: Target): void {
 export function resizeAreaInto(img: Raster, src: Rect, to: Target): void {
   const { width: sw, data, channels: n } = img;
   const { x: rx, y: ry, w: rw, h: rh } = src;
-  const { out, outW, outH, base = 0, w: dw, h: dh } = to;
-  const plane = outW * outH,
-    nc = n === 1 ? 1 : 3;
-  // the source cells each output column or row covers, and their shares
-  const spans = (size: number, r: number): [number, number][][] =>
-    Array.from({ length: size }, (_, d) => {
-      const a = (d * r) / size,
-        b = ((d + 1) * r) / size,
-        cells: [number, number][] = [];
-      for (let k = Math.floor(a); k < Math.min(r, Math.ceil(b)); k++)
-        cells.push([k, (Math.min(b, k + 1) - Math.max(a, k)) / (b - a)]);
-      return cells;
-    });
+  const { w: dw, h: dh } = to;
+  const nc = n === 1 ? 1 : 3;
   const xs = spans(dw, rw),
     ys = spans(dh, rh);
-  const row = new Float64Array(dw * nc);
+  // One source row averaged across. The row where two output rows meet serves both.
+  const line = new Float64Array(dw * nc),
+    row = new Float64Array(dw * nc);
+  let lineY = -1;
+  const across = (y: number): void => {
+    let p = ((ry + y) * sw + rx) * n;
+    const start = p;
+    for (let x = 0, k = 0, o = 0; x < dw; x++) {
+      const end = xs.start[x + 1] ?? 0;
+      p = start + (xs.first[x] ?? 0) * n;
+      if (nc === 1) {
+        let v = 0;
+        for (; k < end; k++, p++) v += (data[p] ?? 0) * (xs.share[k] ?? 0);
+        line[o++] = v;
+        continue;
+      }
+      let r = 0,
+        g = 0,
+        b = 0;
+      for (; k < end; k++, p += n) {
+        const w = xs.share[k] ?? 0;
+        r += (data[p] ?? 0) * w;
+        g += (data[p + 1] ?? 0) * w;
+        b += (data[p + 2] ?? 0) * w;
+      }
+      line[o++] = b;
+      line[o++] = g;
+      line[o++] = r;
+    }
+  };
   for (let y = 0; y < dh; y++) {
     row.fill(0);
-    for (const [sy, wy] of ys[y] ?? []) {
-      const line = (ry + sy) * sw + rx;
-      for (let x = 0; x < dw; x++)
-        for (const [sx, wx] of xs[x] ?? []) {
-          const p = (line + sx) * n,
-            w = wx * wy;
-          for (let c = 0; c < nc; c++)
-            row[x * nc + c] =
-              (row[x * nc + c] ?? 0) +
-              (data[p + (n === 1 ? 0 : 2 - c)] ?? 0) * w;
-        }
+    const from = ys.start[y] ?? 0,
+      end = ys.start[y + 1] ?? 0;
+    for (let k = from; k < end; k++) {
+      const sy = (ys.first[y] ?? 0) + k - from,
+        w = ys.share[k] ?? 0;
+      if (lineY !== sy) across((lineY = sy));
+      for (let i = 0; i < row.length; i++)
+        row[i] = (row[i] ?? 0) + (line[i] ?? 0) * w;
     }
-    for (let x = 0; x < dw; x++) {
-      const o = base + y * outW + x;
-      for (let c = 0; c < nc; c++) {
-        const q = (row[x * nc + c] ?? 0) / 255;
-        if (nc === 1) out[o] = out[o + plane] = out[o + 2 * plane] = q;
-        else out[o + c * plane] = q;
-      }
-    }
+    writeRow(row, y, nc, to);
   }
+}
+
+/** The source cells each of `size` output columns (rows) covers when `r` are averaged into them. */
+interface Spans {
+  /** Each output's first source cell. */
+  first: Int32Array;
+  /** Where each output's shares start in `share` (one more entry: where the last ends). */
+  start: Int32Array;
+  share: Float64Array;
+}
+
+function spans(size: number, r: number): Spans {
+  const first = new Int32Array(size),
+    start = new Int32Array(size + 1),
+    share: number[] = [];
+  for (let d = 0; d < size; d++) {
+    const a = (d * r) / size,
+      b = ((d + 1) * r) / size;
+    first[d] = Math.floor(a);
+    for (let k = Math.floor(a); k < Math.min(r, Math.ceil(b)); k++)
+      share.push((Math.min(b, k + 1) - Math.max(a, k)) / (b - a));
+    start[d + 1] = share.length;
+  }
+  return { first, start, share: Float64Array.from(share) };
 }
