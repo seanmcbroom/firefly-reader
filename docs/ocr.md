@@ -108,7 +108,10 @@ horizontal text, and vertical text too when that is turned on ([below](#vertical
   whose summed probability is under 0.65 of the fullest row on each side), grown back by the 0.2 shrink the model was
   trained with. `mergeRowFragments` joins pieces of one line that faint or dithered glyphs broke apart (sharing 60% of
   their height, at most half a line height apart). Lab, 15 hand-labelled game screenshots: line error rate 0.496 → 0.247
-  with the cut, the join and the 0.7 threshold. On the GPU it reads the same text as on the CPU.
+  with the cut, the join and the 0.7 threshold. On the GPU it reads the same text as on the CPU. The file is the same detector
+  as before, exported in a form the CPU runs about a quarter faster (lab, `training/det/export.py`).
+- **Shrinking the screen** (`resizeAreaInto`): a color screen shrunk to no less than half, as 1080p and 1440p are, takes
+  `shrinkALittle`, the same sums without inner loops: 1080p 49 → 34 ms, 1440p 62 → 40 ms, every value the same.
 - **Warm-up**: the first inference is slow (setup; shader compiles on the GPU, for each input size), so at load time it
   runs the detector at a 1080p screen's size and one full batch of each recognizer at each of its input lengths. "Ready" is announced after that.
 - **Buffers**: the detector's input and the region labels are kept between reads of the same size, not allocated anew.
@@ -145,7 +148,7 @@ as rows before), horizontal lines unchanged, ~4 ms slower per read.
   GPU stopped responding: MeikiOCR moved to the CPU", and MeikiOCR reloads on the CPU. The stuck session isn't released (it
   may still be running).
 - On the lab's 20 real screenshots (vertical text on, medians), GPU / CPU: a game screen 71 / 168 ms, a desktop page
-  114 / 298 ms; about 1.4 GB of GPU memory. The models are about half of a GPU read; the rest is mostly the scaling in
+  114 / 298 ms (before the faster detector file and `shrinkALittle`); about 1.4 GB of GPU memory. The models are about half of a GPU read; the rest is mostly the scaling in
   `resample.ts`.
 
 ## Testing OCR
