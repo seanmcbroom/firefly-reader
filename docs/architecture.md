@@ -110,7 +110,7 @@ src/web/           the page, compiled by tsc into dist/
   main.ts            builds and wires everything
   app/               page-level controllers: reader, sources, status bar, tabs, theme, window buttons, hotkeys
   capture/           the video, the text region, auto-read, the hoverable text over the video
-  text/              hoverable Japanese (jp-block), the popup
+  text/              hoverable Japanese (jp-block), the popup, what it shares with the word page (entry-view)
   panes/             the Lines and Lookups tabs, and Desktop mode's word page
   panels/            the sheets: dictionaries, hotkeys, credits, settings/ (one module per section)
   lib/               util (requests, chips, storage), tooltips

@@ -65,6 +65,7 @@ export async function markExisting(
   entries: DictEntry[],
   current: () => boolean,
 ): Promise<void> {
+  if (!entries.length) return; // a kanji view
   try {
     const out = await api<AnkiCheckResponse>('/api/anki/check', {
       json: {

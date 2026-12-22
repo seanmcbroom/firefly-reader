@@ -4,28 +4,31 @@
 // row returns to the previous one. Nested lookups: while the hold-to-read key is down, pointing at
 // Japanese inside a popup opens another popup on top for the word there (as many levels deep as you like). A click inside a
 // popup closes the ones above it; a click outside closes all. The native popup does the same (docs/popups.md).
-import {
-  type AnkiCardRequest,
-  type DictEntry,
-  type DictSettings,
-  type KanjiEntry,
-  type KanjiResponse,
-  type LookupRecordRequest,
-  type LookupResponse,
-  type PopupWidth,
+import type {
+  AnkiCardRequest,
+  DictEntry,
+  DictSettings,
+  LookupRecordRequest,
+  LookupResponse,
+  PopupWidth,
 } from '../../shared/api.ts';
-import { entryHtml } from '../../shared/entry.ts';
-import { escapeHtml } from '../../shared/html.ts';
-import { kanjiHtml } from '../../shared/kanji.ts';
 import { api } from '../lib/util.ts';
 import { addCard, entryOf, markExisting, openCard } from './anki.ts';
+import {
+  LookupCache,
+  exactWord,
+  longestWord,
+  lookUpKanji,
+  onViewClick,
+  viewHtml,
+  viewOf,
+  type EntryView,
+} from './entry-view.ts';
 import { blockChars } from './jp-block.ts';
 
 /** A character a lookup can start at: kana, kanji, halfwidth katakana, 々 and 〆. */
 const JP_CHAR = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ々〆]/;
 const MAX_QUERY = 16;
-/** Lookups remembered, so hovering back over a word answers at once. */
-const CACHE_MAX = 500;
 /** The popup's width (Settings > Dictionary popup), before its text size scales it. */
 const POPUP_WIDTH: Record<PopupWidth, string> = {
   narrow: '370px',
@@ -60,20 +63,10 @@ interface Context {
   len: number;
 }
 
-/**
- * What the popup shows: its entries, and where they were read (none for a word reached through a cross-reference). A kanji
- * view has no entries and `kanji` instead. `links`: the headwords' kanji can be clicked (a kanji dictionary is loaded).
- */
-interface View {
-  entries: DictEntry[];
+/** What the popup shows, and where it was read (null for a word reached through a cross-reference). */
+interface View extends EntryView {
   context: Context | null;
-  kanji?: KanjiEntry[];
-  links?: boolean;
 }
-
-/** What a back row to `v` says: its word, or its kanji. */
-const viewName = (v: View): string =>
-  v.kanji?.[0]?.char ?? v.entries[0]?.term ?? '';
 
 /** A run of one text node: characters [start, end) of `node`. */
 interface Piece {
@@ -120,16 +113,7 @@ class Layer {
   }
 
   render(anki: boolean): void {
-    const last = this.back[this.back.length - 1];
-    const prev = last ? viewName(last) : '';
-    const back = prev
-      ? `<button class="back" title="Back to ${escapeHtml(prev)}">← ${escapeHtml(prev)}</button>`
-      : '';
-    const { entries, kanji, links } = this.view;
-    const body = kanji
-      ? kanji.map(kanjiHtml).join('')
-      : entries.map((en, n) => entryHtml(en, n, anki, links)).join('');
-    this.el.innerHTML = `<div class="pz">${back}${body}</div>`;
+    this.el.innerHTML = viewHtml(this.view, this.back.at(-1), anki);
     this.el.scrollTop = 0;
     this.el.hidden = false;
     this.mark = null;
@@ -188,7 +172,7 @@ export class DictionaryPopup {
 
   /** The popups, the first one at the bottom (level 0). Closed ones keep their element for the next nested lookup. */
   readonly #layers: Layer[] = [];
-  readonly #cache = new Map<string, Promise<LookupResponse>>();
+  readonly #cache = new LookupCache();
   #token = 0;
   #seenTimer = 0;
   #highlighted: Element[] = [];
@@ -282,32 +266,12 @@ export class DictionaryPopup {
   #wire(el: HTMLElement): Layer {
     const layer = new Layer(el);
     this.#applyStyle(el);
-    el.addEventListener('click', e => {
-      const t = e.target instanceof Element ? e.target : null;
-      const btn = t?.closest<HTMLButtonElement>('.anki-add');
-      if (btn?.dataset.state === 'add') {
-        void this.#addToAnki(layer, btn);
-        return;
-      }
-      if (btn?.dataset.state === 'added') {
-        void this.#openInAnki(layer, btn);
-        return;
-      }
-      const kj = t?.closest<HTMLElement>('.kj');
-      if (kj?.dataset.kanji) {
-        void this.#showKanji(layer, kj.dataset.kanji);
-        return;
-      }
-      const refBtn = t?.closest<HTMLButtonElement>('.ref');
-      if (refBtn?.dataset.term) {
-        void this.#follow(
-          layer,
-          refBtn.dataset.term,
-          refBtn.dataset.reading ?? '',
-        );
-        return;
-      }
-      if (t?.closest('.back')) this.#goBack(layer);
+    onViewClick(el, {
+      addToAnki: btn => void this.#addToAnki(layer, btn),
+      openInAnki: btn => void this.#openInAnki(layer, btn),
+      showKanji: c => void this.#showKanji(layer, c),
+      follow: (term, reading) => void this.#follow(layer, term, reading),
+      goBack: () => this.#goBack(layer),
     });
     return layer;
   }
@@ -348,7 +312,7 @@ export class DictionaryPopup {
       if (chars[j] !== '\n') idx.push(j);
     }
     const query = idx.map(j => chars[j]).join('');
-    const res = await this.#fresh(`q=${encodeURIComponent(query)}`);
+    const res = await this.#fresh(longestWord(query));
     if (!res) return;
     if (!res.length) {
       this.#clearHighlight();
@@ -391,7 +355,7 @@ export class DictionaryPopup {
     const pieces = textFrom(layer.el, at.node, at.i);
     const query = pieces.map(p => p.node.data.slice(p.start, p.end)).join('');
     clearTimeout(this.#seenTimer);
-    const res = await this.#fresh(`q=${encodeURIComponent(query)}`);
+    const res = await this.#fresh(longestWord(query));
     if (!res || !layer.open || !res.length) return; // moved on, closed, or not a word: leave the popups alone
 
     const word = rangeOf(pieces, res.length);
@@ -432,37 +396,17 @@ export class DictionaryPopup {
   async #fresh(params: string): Promise<LookupResponse | null> {
     const token = ++this.#token;
     try {
-      const res = await this.#lookup(params);
+      const res = await this.#cache.get(params);
       return token === this.#token ? res : null;
     } catch {
       return null;
     }
   }
 
-  /** `params` is the query string of /api/lookup. A failed lookup is not kept: the next hover asks again. */
-  #lookup(params: string): Promise<LookupResponse> {
-    let p = this.#cache.get(params);
-    if (!p) {
-      const asked = api<LookupResponse>(`/api/lookup?${params}`);
-      asked.catch(() => {
-        if (this.#cache.get(params) === asked) this.#cache.delete(params);
-      });
-      p = asked;
-      this.#cache.set(params, p);
-      if (this.#cache.size > CACHE_MAX) {
-        const oldest = this.#cache.keys().next().value;
-        if (oldest !== undefined) this.#cache.delete(oldest);
-      }
-    }
-    return p;
-  }
-
   /** Show a cross-reference's target in place of the popup's entries (not counted as a lookup, no sentence for a card). */
   async #follow(layer: Layer, term: string, reading: string): Promise<void> {
     clearTimeout(this.#seenTimer);
-    const res = await this.#fresh(
-      `exact=1&q=${encodeURIComponent(term)}&r=${encodeURIComponent(reading)}`,
-    );
+    const res = await this.#fresh(exactWord(term, reading));
     if (!res || !layer.open || !res.entries.length) return;
     this.#closeAbove(this.#layers.indexOf(layer));
     layer.back.push(layer.view);
@@ -473,19 +417,14 @@ export class DictionaryPopup {
   async #showKanji(layer: Layer, c: string): Promise<void> {
     clearTimeout(this.#seenTimer);
     const token = ++this.#token;
-    let res: KanjiResponse;
-    try {
-      res = await api<KanjiResponse>(`/api/kanji?c=${encodeURIComponent(c)}`);
-    } catch {
-      return;
-    }
-    if (token !== this.#token || !layer.open || !res.entries.length) return;
+    const kanji = await lookUpKanji(c);
+    if (token !== this.#token || !layer.open || !kanji) return;
     this.#closeAbove(this.#layers.indexOf(layer));
     layer.back.push(layer.view);
     this.#present(layer, {
       entries: [],
       context: layer.view.context,
-      kanji: res.entries,
+      kanji,
     });
   }
 
@@ -546,15 +485,6 @@ export class DictionaryPopup {
     this.#highlighted.forEach(s => s.classList.remove('hl'));
     this.#highlighted = [];
   }
-}
-
-/** A lookup's answer as a view: its words, or the kanji it fell back to. */
-function viewOf(res: LookupResponse): Omit<View, 'context'> {
-  return {
-    entries: res.entries,
-    ...(res.kanji?.length ? { kanji: res.kanji } : {}),
-    ...(res.kanjiLinks ? { links: true } : {}),
-  };
 }
 
 /** The Japanese character under (x, y), as its text node and index, if the point is on it (not merely nearest to it). */
