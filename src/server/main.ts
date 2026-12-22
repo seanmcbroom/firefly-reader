@@ -22,6 +22,7 @@ import { WindowsOcr } from './ocr/windows.ts';
 import { Overlay } from './overlay/overlay.ts';
 import { overlayRoutes } from './overlay/routes.ts';
 import { Startup } from './startup.ts';
+import { Updater, isInstalled } from './update.ts';
 
 // ROOT holds the app files; DATA holds the user's config.json, data/ and dict/. They are the same folder in a dev
 // checkout; the packaged launcher passes --data %APPDATA%\Firefly.
@@ -68,6 +69,12 @@ const lookups = new LookupStore(path.join(DATA, 'data', 'lookups.json'));
 lookups.onRecord = item => events.emit({ type: 'lookup', item });
 const anki = new Anki(config, dict);
 const startup = new Startup(ROOT, MANAGED);
+const updater = new Updater({
+  version,
+  installed: isInstalled(ROOT, MANAGED),
+  dir: path.join(DATA, 'update'),
+});
+updater.onProgress = p => events.emit({ type: 'update', ...p });
 const overlay = new Overlay({
   root: ROOT,
   config,
@@ -90,6 +97,7 @@ const server = createServer(
     lookups,
     anki,
     startup,
+    updater,
     staticDirs: {
       '/': path.join(ROOT, 'static'),
       '/dist/': path.join(ROOT, 'dist'),

@@ -76,6 +76,16 @@ export async function readJson<T extends object>(
   return body as T;
 }
 
+/**
+ * Refuse a request another website's page sent (browsers name the page's address in Origin on every POST). Ours, and programs
+ * that aren't browsers, pass.
+ */
+export function requireOwnPage(req: http.IncomingMessage): void {
+  const { origin, host } = req.headers;
+  if (origin !== undefined && origin !== `http://${host}`)
+    throw new HttpError(403, 'Only the Firefly window can do this.');
+}
+
 export function json(
   res: http.ServerResponse,
   status: number,

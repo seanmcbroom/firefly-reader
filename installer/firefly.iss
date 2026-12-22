@@ -69,6 +69,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; System32's stub onnxruntime.dll over MeikiOCR's own, and MeikiOCR fails with "not a valid Win32 application". A
 ; program Explorer starts doesn't inherit it. (docs/packaging.md)
 Filename: "{win}\explorer.exe"; Parameters: """{app}\Firefly.exe"""; Description: "{cm:LaunchProgram,Firefly Reader}"; Flags: nowait postinstall skipifsilent
+; Settings > Update runs Setup silently with /UPDATE=1 (src/server/update.ts): start the new version again.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Firefly.exe"""; Flags: nowait; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{app}\Firefly.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitFirefly"
@@ -76,6 +78,11 @@ Filename: "{app}\Firefly.exe"; Parameters: "--quit"; Flags: runhidden waituntilt
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
 
 // Before upgrading, ask a running Firefly to quit and wait for it (it flushes the lookup history and stops the overlay).
 function PrepareToInstall(var NeedsRestart: Boolean): String;

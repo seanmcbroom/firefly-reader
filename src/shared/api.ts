@@ -39,6 +39,24 @@ export interface AboutResponse {
   version: string;
 }
 
+/** GET /api/update: the latest release on GitHub, looked up when asked. POST /api/update downloads and installs it. */
+export interface UpdateResponse {
+  /** The latest release's version. */
+  latest: string;
+  /** Whether it is another version than this one. */
+  available: boolean;
+  /** Whether Firefly can install it itself: only the installed app can (not the portable one or a source checkout). */
+  canInstall: boolean;
+  /** The release's page. */
+  url: string;
+}
+
+/** How an update is going: downloading, handed to its installer (which restarts Firefly), or failed. */
+export type UpdateProgress =
+  | { stage: 'download'; pct: number }
+  | { stage: 'install' }
+  | { stage: 'failed'; error: string };
+
 /**
  * The themes, in the order the theme button steps through them: Auto (Light or Dark, following Windows), Light, Cocoa, Dark,
  * Hanami. index.html's pre-paint script and the native palettes (Theme.cs) list them too.
@@ -97,6 +115,7 @@ export type ServerEvent =
   /** One history entry removed, or all of them when `key` is absent. */
   | { type: 'lookups-removed'; key?: string }
   | ({ type: 'anki-backfill' } & AnkiBackfillProgress)
+  | ({ type: 'update' } & UpdateProgress)
   /** A controller button was pressed while the Hotkeys sheet listens for one (POST /api/overlay/listen). */
   | { type: 'pad-button'; button: string }
   | ({ type: 'dict'; error?: string } & DictsResponse)

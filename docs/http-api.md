@@ -28,6 +28,8 @@ started in the background; its progress comes as events.
 | --- | --- | --- |
 | `GET /api/status` | | `StatusResponse`: OCR state, dictionaries, Anki configured |
 | `GET /api/about` | | `AboutResponse` (`version`) |
+| `GET /api/update` | | `UpdateResponse`: the latest release, asked from GitHub now; 502 if it can't be |
+| `POST /api/update` | | downloads and runs the latest installer: 202, progress as `update` events; 400 unless installed, 403 from another website's page, 409 while one is on its way |
 | `GET /api/events` | | the event stream (below) |
 | `GET /api/hotkeys` | | `Hotkeys` |
 | `POST /api/hotkeys` | any of `Hotkeys`, combos like `"Alt+Q"`, or `"Mouse4"` | `Hotkeys`; 400 if two actions share a key |
@@ -103,6 +105,7 @@ handles every type in one `switch` in `src/web/main.ts`.
 | `lookups-removed` | one history word (`key`) or all of them were removed |
 | `anki` | the card settings changed (`configured`) |
 | `anki-backfill` | a glossary backfill progressed or finished |
+| `update` | an update's download progressed, its installer started, or it failed |
 | `pad-button` | a controller button was pressed while the Hotkeys sheet listens for a new hold key |
 
 The overlay helper doesn't use HTTP; its JSON-lines messages are in [desktop-mode.md](desktop-mode.md).

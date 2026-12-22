@@ -1,5 +1,5 @@
 // App-wide routes: the status summary, the event stream, and settings shared by the page and the overlay helper (hotkeys,
-// theme, start with Windows).
+// theme, start with Windows), and updating the app.
 import {
   THEME_MODES,
   ankiConfigured,
@@ -11,7 +11,13 @@ import {
   type ThemeRequest,
 } from '../../shared/api.ts';
 import type { Routes } from './context.ts';
-import { HttpError, json, readJson } from './server.ts';
+import {
+  HttpError,
+  json,
+  readJson,
+  requireOwnPage,
+  upstream,
+} from './server.ts';
 import { bool, oneOf } from './validate.ts';
 
 /** A key combo as the page writes it ("Ctrl+Shift+F8", "Alt+Backquote"); see Hotkeys in src/shared/api.ts. */
@@ -29,6 +35,23 @@ export const appRoutes: Routes = {
 
   'GET /api/about': ({ version }, _req, res) =>
     json(res, 200, { version } satisfies AboutResponse),
+
+  // Asks GitHub, so only when the user clicks.
+  'GET /api/update': ({ updater }, _req, res) =>
+    upstream(res, () => updater.check()),
+
+  // It runs an installer: not for another website's page to start.
+  'POST /api/update': ({ updater }, req, res) => {
+    requireOwnPage(req);
+    let started: boolean;
+    try {
+      started = updater.start();
+    } catch (e) {
+      throw new HttpError(400, errorMessage(e)); // a portable copy or a source checkout
+    }
+    if (!started) throw new HttpError(409, 'The update is on its way.');
+    json(res, 202, {});
+  },
 
   'GET /api/events': ({ events }, _req, res) => events.subscribe(res),
 

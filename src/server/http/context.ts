@@ -8,6 +8,7 @@ import type { LookupStore } from '../lookups/store.ts';
 import type { OcrManager } from '../ocr/manager.ts';
 import type { Overlay } from '../overlay/overlay.ts';
 import type { Startup } from '../startup.ts';
+import type { Updater } from '../update.ts';
 
 export interface AppContext {
   /** The app's version, from package.json. */
@@ -24,6 +25,8 @@ export interface AppContext {
   anki: Anki;
   /** Start with Windows. */
   startup: Startup;
+  /** Looking for a new version and installing it. */
+  updater: Updater;
   /** URL prefix -> directory for static files, e.g. { '/': 'static', '/dist/': 'dist' } */
   staticDirs: Record<string, string>;
 }

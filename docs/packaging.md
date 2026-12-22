@@ -85,6 +85,9 @@ version from nuget.org.
   icon.
 - Before installing over an older copy and before uninstalling, it runs `Firefly.exe --quit` and waits. Upgrades replace
   `{app}\app` wholesale, so files dropped from a newer version don't linger.
+- **Updating from Settings** (`src/server/update.ts`) runs it with `/SILENT /NORESTART /MERGETASKS=!startup /UPDATE=1`: only the
+  progress window, Firefly started again at the end (`IsUpdate`), and "Start with Windows" left as Settings has it (Setup would
+  repeat the last install's choice).
 - Uninstalling removes the Run value only if it points at this copy. User data in `%APPDATA%\Firefly` is never touched.
 - **"Launch Firefly Reader"** on the last page starts `Firefly.exe` through Explorer (`explorer.exe "{app}\Firefly.exe"`),
   not from Setup. Setup can run with Windows' "prefer System32 images" DLL policy, from Setup itself or from what started

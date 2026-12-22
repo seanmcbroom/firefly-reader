@@ -1,5 +1,5 @@
 // The Settings sheet: one section per heading, each in its own module (text reader, hold to read, dictionary popup, Anki,
-// startup). Opening the sheet loads every section again; server events update the ones they concern. A section's
+// startup), and the update line at the bottom. Opening the sheet loads every section again; server events update the ones they concern. A section's
 // status is the chip in its heading, and its .note line shows only when something needs doing.
 import type { ServerEvent } from '../../../shared/api.ts';
 import { $ } from '../../lib/util.ts';
@@ -9,11 +9,12 @@ import { HoldSection } from './hold.ts';
 import { OcrSection } from './ocr.ts';
 import { PopupSection } from './popup.ts';
 import { StartupSection } from './startup.ts';
+import { UpdateLine } from './update.ts';
 
 /** The server events Settings shows. */
 type SettingsEvent = Extract<
   ServerEvent,
-  { type: 'ocr' | 'dict-settings' | 'anki-backfill' }
+  { type: 'ocr' | 'dict-settings' | 'anki-backfill' | 'update' }
 >;
 
 export class SettingsPanel {
@@ -22,6 +23,7 @@ export class SettingsPanel {
   readonly #popup = new PopupSection();
   readonly #anki = new AnkiSection();
   readonly #startup = new StartupSection();
+  readonly #update = new UpdateLine();
 
   constructor() {
     registerSheet($('#settings-panel'), $('#btn-settings'), {
@@ -51,6 +53,9 @@ export class SettingsPanel {
         break;
       case 'anki-backfill':
         this.#anki.backfillProgress(ev);
+        break;
+      case 'update':
+        this.#update.apply(ev);
         break;
     }
   }

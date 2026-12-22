@@ -93,6 +93,7 @@ function onServerEvent(ev: ServerEvent): void {
       word.anki = ev.configured;
       return;
     case 'anki-backfill':
+    case 'update':
       settings.apply(ev);
       return;
     case 'pad-button':

@@ -20,7 +20,7 @@ small services. The big features have their own pages: [ocr.md](ocr.md), [dictio
 1. `ROOT` (the app files: two folders up from `main.ts`) and `DATA` (`--data <dir>`, else `ROOT`). `dict/` is created.
 2. `loadConfig(DATA)`, and `saveConfig(patch)`, bound to that config and folder.
 3. `Events`, then the services: `OcrManager` (`WindowsOcr` + `MeikiOcr`), `Dictionary`, `LookupStore`, `Anki`,
-   `Startup`, `Overlay`.
+   `Startup`, `Updater`, `Overlay`.
 4. The wiring: `ocr.onChange` → `ocr` event; `dict.onChange` → `dict` event; `dict.onPrefs` → `saveConfig({ dicts })`;
    `lookups.onRecord` → `lookup` event. Services don't know about `Events` unless they emit their own progress.
 5. `createServer(context, ...routeTables)` and `listen(config.port, '127.0.0.1')`. Then the `Firefly running at <url>` line
@@ -130,6 +130,20 @@ The per-user Run value `Firefly` = `"<app>\Firefly.exe" --background`, written a
 tray launcher started the server (`--managed`) and `Firefly.exe` sits next to the app folder; a source checkout answers 400.
 `settings()` reads the registry every time, so a value the installer wrote shows up. The installer's own "Start with
 Windows" task writes the same value ([packaging.md](packaging.md)).
+
+### Updates (`update.ts`)
+
+`Updater` asks GitHub for the latest release and installs it, each only on a click (the bottom of Settings); nothing checks by
+itself.
+
+- `check()`: any version other than the running one is an update. Numbers aren't compared, because Firefly's don't sort (0.5.9
+  came after 0.5.81), so a build newer than the latest release is offered that release.
+- `start()`: only for the installed app (`isInstalled`: started by the tray launcher, with `unins000.exe` beside it). Downloads
+  the release's `-setup.exe` to `<data>\update`, compares its SHA-256 with the one GitHub's API gives, and runs it
+  ([packaging.md](packaging.md#the-installer-installerfireflyiss-inno-setup-6)). A release without a checksum isn't installed.
+  `update` events report it. A portable copy or a source checkout gets the release's page instead.
+- `<data>\update` is emptied at the start.
+- `POST /api/update` runs a program, so it refuses other websites' pages (`requireOwnPage`, `http/server.ts`).
 
 ## Logging
 
