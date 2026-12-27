@@ -6,7 +6,7 @@ Firefly Reader (蛍) is an open-source popup dictionary for Windows. Hold <kbd>A
 
 It does what [Yomitan](https://github.com/yomidevs/yomitan) does in a browser, but reads the screen with OCR, so it also works on text that can't be selected: games, videos, images, scanned PDFs. It is deliberately minimal: staying lightweight is the main design rule.
 
-https://github.com/user-attachments/assets/3c75792c-d7ab-44eb-b52b-94838348b5f2
+https://github.com/user-attachments/assets/00948c53-b562-4244-9b88-fa649e9f0f29
 
 <p align="center">
   <img src="docs/images/popup-light.png" width="49%" alt="The popup for 食べたかった in the light theme">
